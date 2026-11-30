@@ -21,11 +21,12 @@ function event() {
 const compiled = await build({ entryPoints: ['src/popup.ts'], bundle: true, write: false, format: 'iife' });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const account = { id: '11111111-1111-1111-1111-111111111111', title: '<Account>', username: 'synthetic', hasPassword: true, hasTotp: true };
-const discovery = accounts => ({ ok: true, result: { token: 'consent', origin: 'https://example.com', accounts, truncated: false } });
+const discovery = (accounts, origin = 'https://example.com') => ({ ok: true, result: { token: 'consent', origin, accounts, truncated: false } });
 async function scenario(result, resumed = { resumed: false }) {
   const elements = Object.fromEntries(['status', 'origin', 'accounts', 'show-app', 'refresh', 'totp-panel', 'totp-title', 'totp-username',
     'totp-code', 'totp-countdown', 'totp-progress', 'totp-copy', 'totp-close', 'cancel', 'integration-off', 'integration-off-guide',
-    'integration-off-open', 'open-app-feedback'].map(id => [id, new Element()]));
+    'integration-off-open', 'open-app-feedback', 'connection', 'section-label', 'state-card', 'state-title', 'state-detail', 'state-account',
+    'empty-open', 'retry', 'done', 'footer', 'footnote'].map(id => [id, new Element()]));
   const requests = [], callbacks = new Map(), timeouts = new Map(), windowEvents = {};
   let timerId = 0, now = 1900000010000, monotonic = 1000, replyHook, disconnected = false;
   const onMessage = event(), onDisconnect = event();
@@ -45,16 +46,22 @@ async function scenario(result, resumed = { resumed: false }) {
   };
   runInNewContext(compiled.outputFiles[0].text, {
     HTMLElement: Element, HTMLParagraphElement: Element, HTMLDivElement: Element, HTMLButtonElement: Element, HTMLProgressElement: Element,
-    document: { getElementById: id => elements[id], createElement: tag => { const element = new Element(); element.tag = tag; return element; } },
+    document: { getElementById: id => elements[id], createElement: tag => { const element = new Element(); element.tag = tag; return element; },
+      createElementNS: namespaceURI => Object.assign(new Element(), { namespaceURI }) },
     window: { addEventListener: (name, callback) => { windowEvents[name] = callback; } },
-    Date: { now: () => now }, performance: { now: () => monotonic }, crypto: { randomUUID: () => String(++timerId) },
-    setTimeout: callback => { const id = ++timerId; timeouts.set(id, callback); return id; }, clearTimeout: id => timeouts.delete(id),
+    URL, Date: { now: () => now }, performance: { now: () => monotonic }, crypto: { randomUUID: () => String(++timerId) },
+    setTimeout: (callback, delay) => { const id = ++timerId; timeouts.set(id, { callback, delay }); return id; }, clearTimeout: id => timeouts.delete(id),
     setInterval: callback => { const id = ++timerId; callbacks.set(id, callback); return id; }, clearInterval: id => callbacks.delete(id),
     chrome: { runtime: { connect: () => port } }
   });
   await settle();
   return { elements, requests, callbacks, windowEvents, port,
     setReply: value => { replyHook = value; },
+    pulseConnection: async () => {
+      const pulse = [...timeouts].find(([, item]) => [0, 5000].includes(item.delay));
+      assert(pulse, 'connection check is scheduled while the popup is open');
+      timeouts.delete(pulse[0]); pulse[1].callback(); await settle();
+    },
     tick: async (wallDelta, monoDelta = wallDelta) => { now += wallDelta; monotonic += monoDelta; [...callbacks.values()].forEach(callback => callback()); await settle(); },
     get disconnected() { return disconnected; }
   };
@@ -63,16 +70,27 @@ const ready = await scenario(discovery([account]));
 assert.equal(ready.elements.status.dataset.state, 'ready');
 assert.equal(ready.elements.accounts.children.length, 1);
 assert.deepEqual(ready.requests.map(request => request.action), ['resume', 'discover'], 'opening recovers or discovers metadata only');
+const switched = await scenario(discovery([account]));
+assert.equal(switched.elements.origin.textContent, 'https://example.com');
+let finishDiscovery;
+switched.setReply(message => message.action === 'discover' ? new Promise(resolve => { finishDiscovery = resolve; }) : undefined);
+switched.elements.refresh.click();
+assert.equal(switched.elements.origin.textContent, '', 'Refresh clears the previous website while checking the current tab');
+const newOrigin = 'https://login.other.example:8443';
+switched.port.onMessage.emit({ event: 'origin', origin: newOrigin });
+assert.equal(switched.elements.origin.textContent, newOrigin, 'show the current target before the desktop responds');
+finishDiscovery(discovery([account], newOrigin));
+await settle();
+assert.equal(switched.elements.origin.textContent, newOrigin, 'show the same origin returned with matching accounts');
 const buttons = ready.elements.accounts.querySelectorAll();
-assert.equal(buttons[0].textContent, 'Fill');
-assert.equal(buttons[1].textContent, 'View code');
+assert.deepEqual(buttons.map(button => button.textContent), ['View code', 'Fill'], 'Fill is rightmost and no copy credential icons are present');
 let finishFill;
 ready.setReply(message => message.action === 'select' ? new Promise(resolve => { finishFill = resolve; }) : undefined);
-buttons[0].click();
-assert.equal(ready.elements.status.textContent, 'Fill password for <Account> (synthetic). Approve in YourSafe on Windows.');
-assert.equal(buttons[0].disabled, true);
+buttons[1].click();
+assert.match(ready.elements.status.textContent, /Fill password for <Account>.*Approve in YourSafe on Windows/);
+assert.equal(buttons[1].disabled, true);
 assert.equal(ready.elements.refresh.disabled, true);
-buttons[0].click();
+buttons[1].click();
 assert.equal(ready.requests.filter(request => request.action === 'select').length, 1, 'pending Fill cannot be submitted twice');
 finishFill({ ok: true, result: { filled: true } });
 await settle();
@@ -80,6 +98,41 @@ assert.equal(ready.elements.status.dataset.state, 'success');
 assert.equal(ready.elements.accounts.children.length, 0);
 assert.equal(ready.requests[2].action, 'select');
 assert.equal(ready.elements.refresh.disabled, false);
+assert.equal(ready.elements['totp-copy'].hidden, false, 'post-fill copy is available for the selected TOTP account');
+assert.equal(ready.elements['totp-code'].textContent, '');
+ready.elements['totp-copy'].click();
+await settle();
+assert.deepEqual(ready.requests.slice(-2).map(request => request.action), ['select', 'copyTotp'], 'post-fill copy asks the desktop without reading a code first');
+assert.equal(ready.elements['state-title'].textContent, 'Code copied');
+assert.equal(ready.elements['totp-code'].textContent, '');
+const passwordOnly = await scenario(discovery([{ ...account, hasTotp: false }]));
+passwordOnly.setReply(message => message.action === 'select' ? { ok: true, result: { filled: true } } : undefined);
+passwordOnly.elements.accounts.querySelectorAll()[0].click();
+await settle();
+assert.equal(passwordOnly.elements['totp-copy'].hidden, true, 'password-only fill never offers copy OTP');
+
+const heartbeat = await scenario(discovery([account]));
+assert.equal(heartbeat.elements.connection.textContent, 'Connected');
+heartbeat.setReply(message => message.action === 'connectionStatus' ? { ok: false, error: 'desktopUnavailable' } : undefined);
+await heartbeat.pulseConnection();
+assert.equal(heartbeat.elements.connection.textContent, 'Disconnected');
+heartbeat.setReply(message => message.action === 'connectionStatus' ? { ok: true, result: { unlocked: false, integrationEnabled: true } } : undefined);
+await heartbeat.pulseConnection();
+assert.equal(heartbeat.elements.connection.textContent, 'Connected', 'a reachable locked desktop is connected');
+assert.deepEqual(heartbeat.requests.slice(-2).map(request => request.action), ['connectionStatus', 'connectionStatus']);
+
+const timedOut = await scenario(discovery([account]));
+timedOut.setReply(message => message.action === 'select' ? { ok: true, result: { timedOut: true } } : undefined);
+timedOut.elements.accounts.querySelectorAll()[1].click();
+await settle();
+assert.equal(timedOut.elements['state-title'].textContent, 'Approval timed out');
+assert.equal(timedOut.elements.retry.hidden, false);
+assert.equal(timedOut.requests.filter(request => request.action === 'select').length, 1);
+timedOut.setReply(message => message.action === 'select' ? { ok: true, result: { filled: true } } : undefined);
+timedOut.elements.retry.click();
+await settle();
+assert.equal(timedOut.elements['state-title'].textContent, 'Login details filled');
+assert.equal(timedOut.requests.filter(request => request.action === 'select').length, 2, 'Retry creates a new explicit request');
 const locked = await scenario({ ok: false, error: 'locked' });
 assert.equal(locked.elements.status.dataset.state, 'locked');
 assert.match(locked.elements.status.textContent, /unlock it, then reopen this popup.*use Refresh/);
@@ -103,7 +156,7 @@ for (const [reason, guidance] of [
 ]) {
   const failure = await scenario(discovery([account]));
   failure.setReply(message => message.action === 'select' ? { ok: false, error: reason } : undefined);
-  failure.elements.accounts.querySelectorAll()[0].click();
+  failure.elements.accounts.querySelectorAll()[1].click();
   await settle();
   assert.match(failure.elements.status.textContent, guidance);
   assert.equal(failure.requests.filter(request => request.action === 'select').length, 1);
@@ -157,22 +210,20 @@ await otp.tick(900);
 assert.equal(otp.requests.filter(request => request.action === 'refreshTotp').length, 0);
 await otp.tick(100);
 assert.equal(otp.requests.filter(request => request.action === 'refreshTotp').length, 0, 'countdown never requests another desktop approval');
-otp.elements['totp-copy'].click();
-await settle();
-assert.equal(otp.requests.at(-1).action, 'copyTotp', 'copy requests a fresh desktop code');
-assert.equal('code' in otp.requests.at(-1), false);
-assert.equal(otp.elements.status.textContent, 'Copied the current code.');
-await otp.tick(1000);
-assert.equal(otp.elements.status.textContent, 'Copied the current code.', 'countdown preserves copy confirmation');
-
 // Expired codes and accessible text disappear without starting a new read.
 const beforeExpiration = otp.requests.length;
-await otp.tick(8000);
+await otp.tick(9000);
 assert.equal(otp.elements['totp-code'].textContent, '—');
 assert.equal(otp.elements['totp-code'].attributes['aria-label'], undefined);
 assert.equal(otp.requests.length, beforeExpiration, 'expiry never refreshes or replays a code request');
 await otp.tick(-70000, 100);
 assert.equal(otp.elements['totp-code'].textContent, '—', 'backward clock changes clear the previous time-window code');
+otp.elements['totp-copy'].click();
+await settle();
+assert.equal(otp.requests.at(-1).action, 'copyTotp', 'copy after expiry requests a fresh desktop code');
+assert.equal('code' in otp.requests.at(-1), false);
+assert.equal(otp.elements['state-title'].textContent, 'Code copied');
+assert.equal(otp.elements['totp-code'].textContent, '');
 otp.port.onMessage.emit({ event: 'invalidated', error: 'targetChanged' });
 assert.equal(otp.elements['totp-panel'].hidden, true);
 assert.equal(otp.elements['totp-code'].textContent, '');
@@ -183,7 +234,7 @@ assert.equal(otp.requests.length, requestsBefore, 'invalidated sessions never re
 
 const failed = await scenario(discovery([account]));
 failed.setReply(message => message.action === 'viewTotp' ? { ok: false, error: 'locked' } : undefined);
-failed.elements.accounts.querySelectorAll()[1].click();
+failed.elements.accounts.querySelectorAll()[0].click();
 await settle();
 assert.equal(failed.elements['totp-panel'].hidden, true);
 assert.equal(failed.callbacks.size, 0);
@@ -192,7 +243,7 @@ assert.equal(failed.requests.length, 3, 'failed initial read does not retry');
 const closed = await scenario(discovery([account]));
 let afterClose;
 closed.setReply(message => message.action === 'viewTotp' ? new Promise(resolve => { afterClose = resolve; }) : undefined);
-closed.elements.accounts.querySelectorAll()[1].click();
+closed.elements.accounts.querySelectorAll()[0].click();
 await settle();
 closed.windowEvents.pagehide();
 afterClose({ ok: true, result: { code: '654321', periodSeconds: 30, expiresAtUnixMs: 1900000020000 } });
@@ -203,10 +254,10 @@ assert.equal(closed.callbacks.size, 0, 'popup closure clears the timer and late 
 const canceled = await scenario(discovery([account]));
 let afterCancel;
 canceled.setReply(message => message.action === 'viewTotp' ? new Promise(resolve => { afterCancel = resolve; }) : undefined);
-canceled.elements.accounts.querySelectorAll()[1].click();
+canceled.elements.accounts.querySelectorAll()[0].click();
 await settle();
-assert.equal(canceled.elements['totp-close'].disabled, false, 'local close remains available during a pending read');
-canceled.elements['totp-close'].click();
+assert.equal(canceled.elements.cancel.hidden, false, 'cancel remains available during a pending read');
+canceled.elements.cancel.click();
 assert.equal(canceled.elements['totp-code'].textContent, '');
 assert.equal(canceled.callbacks.size, 0);
 await settle();
@@ -214,7 +265,7 @@ afterCancel({ ok: true, result: { code: '654321', periodSeconds: 30, expiresAtUn
 await settle();
 assert.equal(canceled.elements['totp-panel'].hidden, true, 'late result cannot reopen a locally closed panel');
 assert.equal(canceled.elements.accounts.hidden, false);
-assert.equal(canceled.elements.accounts.querySelectorAll()[1].focused, true, 'focus returns to the selected account');
+assert.equal(canceled.elements.accounts.querySelectorAll()[0].focused, true, 'focus returns to the selected account');
 const state = { token: 'consent', origin: 'https://example.com', accounts: [account], truncated: false,
   busy: true, selectedId: account.id, action: 'viewTotp' };
 const recovered = await scenario(discovery([account]), { resumed: true, interaction: state });
@@ -222,7 +273,7 @@ assert.deepEqual(recovered.requests.map(request => request.action), ['resume'], 
 assert.equal(recovered.elements.cancel.hidden, false);
 assert.equal(recovered.elements.refresh.disabled, true);
 assert.equal(recovered.elements.status.dataset.state, 'pending');
-assert.equal(recovered.elements.status.textContent, 'View verification code for <Account> (synthetic). Approve in YourSafe on Windows.');
+assert.match(recovered.elements.status.textContent, /View verification code for <Account>.*Approve in YourSafe on Windows/);
 assert.equal(recovered.elements['show-app'].disabled, false, 'Open YourSafe remains available during approval');
 recovered.setReply(message => message.action === 'showApp' ? { ok: false, error: 'desktopUnavailable' } : undefined);
 recovered.elements['show-app'].click();
@@ -230,7 +281,7 @@ await settle();
 assert.equal(recovered.elements.status.dataset.state, 'pending', 'opening failure preserves the approval UI');
 assert.equal(recovered.elements.cancel.hidden, false);
 assert.equal(recovered.elements.cancel.disabled, false);
-assert.equal(recovered.elements['totp-panel'].hidden, false);
+assert.equal(recovered.elements['totp-panel'].hidden, true, 'pending approval does not show a verification code before approval');
 assert.match(recovered.elements['open-app-feedback'].textContent, /Could not connect/);
 assert.match(recovered.elements['open-app-feedback'].textContent, /Windows Start menu/);
 assert.deepEqual(recovered.requests.map(request => request.action), ['resume', 'showApp'], 'Open does not rediscover, cancel or repeat the secret request');
@@ -243,18 +294,19 @@ await recovered.tick(70000);
 assert.equal(recovered.elements['totp-code'].textContent, '—');
 assert.equal(recovered.requests.length, 2);
 const recoverFill = await scenario(discovery([account]), { resumed: true,
-  interaction: { ...state, action: 'select', accounts: [], busy: false, result: { filled: true } } });
+  interaction: { ...state, action: 'select', accounts: [], filledAccount: account, busy: false, result: { filled: true } } });
 assert.match(recoverFill.elements.status.textContent, /Login details filled/);
+assert.equal(recoverFill.elements['totp-copy'].hidden, false, 'the selected account enables copy when fill success is reopened');
 assert.equal(recoverFill.requests.length, 1);
 const recoverCopy = await scenario(discovery([account]), { resumed: true,
   interaction: { ...state, action: 'copyTotp', busy: false, result: { copied: true } } });
-assert.equal(recoverCopy.elements.status.textContent, 'Copied the current code.');
-assert.equal(recoverCopy.elements['totp-code'].textContent, '—', 'Copy recovery does not retain or recover the copied secret');
+assert.match(recoverCopy.elements.status.textContent, /Code copied/);
+assert.equal(recoverCopy.elements['totp-code'].textContent, '', 'Copy recovery does not retain or recover the copied secret');
 await recoverCopy.tick(1000);
-assert.equal(recoverCopy.elements.status.textContent, 'Copied the current code.');
+assert.match(recoverCopy.elements.status.textContent, /Code copied/);
 assert.deepEqual(recoverCopy.requests.map(request => request.action), ['resume'], 'Copy recovery never requests a code again');
 const cancelFill = await scenario(discovery([account]), { resumed: true, interaction: { ...state, action: 'select' } });
-assert.equal(cancelFill.elements.status.textContent, 'Fill password for <Account> (synthetic). Approve in YourSafe on Windows.');
+assert.match(cancelFill.elements.status.textContent, /Fill password for <Account>.*Approve in YourSafe on Windows/);
 cancelFill.elements.cancel.click();
 await settle();
 assert.equal(cancelFill.requests[1].action, 'cancel', 'reopened password approval can be explicitly cancelled');

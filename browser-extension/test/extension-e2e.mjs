@@ -189,7 +189,7 @@ async function openPopup(targetContext = context, cdp = browserCdp, fixturePage 
   await popup.locator('#status').waitFor();
   await popup.waitForFunction(pendingAllowed => {
     const state = document.getElementById('status')?.dataset.state;
-    return pendingAllowed && state === 'pending' || ['ready', 'empty', 'success', 'off', 'off-locked', 'locked', 'unavailable', 'incompatible', 'error'].includes(state ?? '')
+    return pendingAllowed && state === 'pending' || ['ready', 'empty', 'success', 'timeout', 'off', 'off-locked', 'locked', 'unavailable', 'incompatible', 'error'].includes(state ?? '')
       && document.getElementById('accounts')?.getAttribute('aria-busy') === 'false';
   }, allowPending, { timeout: 12000 });
   return popup;
@@ -211,7 +211,7 @@ async function copyApprovedCode(nearExpiry = false, title = passwordTitle) {
   await desktop('approve');
   await page.bringToFront();
   const copied = await openPopup();
-  assert.match(await copied.locator('#status').innerText(), /Copied the current code/, 'Copy must complete after its separate approval');
+  assert.match(await copied.locator('#status').innerText(), /Code copied/, 'Copy must complete after its separate approval');
   await desktop(title === totpTitle ? 'clipboardAssertTotpOnly' : nearExpiry ? 'clipboardAssertCurrentOtp' : 'clipboardAssertNumeric');
   await copied.close();
   await emptyPassword();
@@ -423,7 +423,7 @@ try {
     await desktop('cancel'); // A denied independent Copy must not be reported as copied.
     await page.bringToFront();
     const afterCopy = await openPopup();
-    assert.doesNotMatch(await afterCopy.locator('#status').innerText(), /Copied the current code/);
+    assert.doesNotMatch(await afterCopy.locator('#status').innerText(), /Code copied/);
     await afterCopy.close();
     await desktop('clipboardAssertSentinel');
     await emptyPassword();
@@ -465,7 +465,7 @@ try {
     await page.bringToFront();
     const popup = await openPopup();
     await popup.waitForFunction(() => document.getElementById('totp-code')?.textContent === '—', undefined, { timeout: 32000 });
-    assert.match(await popup.locator('#totp-countdown').innerText(), /Expired/);
+    assert.match(await popup.locator('#totp-countdown').innerText(), /Code expired/i);
     await desktop('assertNoApproval');
     await popup.close();
     await emptyPassword();

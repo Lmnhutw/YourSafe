@@ -138,7 +138,8 @@ public static class WireProtocol
         if (!response.Ok)
         {
             var validError = response.Error is "integrationDisabled" or "locked" or "unavailable" or "desktopUnavailable" or "invalidRequest" or "protocolMismatch"
-                || response.Error == "approvalDeclined" && request.Action is ("getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp");
+                || response.Error is ("approvalDeclined" or "approvalTimedOut")
+                    && request.Action is ("getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp");
             if (response.Result is not null || !validError)
                 throw new JsonException("Invalid error response.");
             return response;

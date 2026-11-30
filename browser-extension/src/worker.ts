@@ -13,7 +13,8 @@ type CancellationNotice = {
 type Interaction = {
   token: string; target: Target; accounts: Credential[]; truncated: boolean; busy: boolean; expiresAt: number; deadline: number;
   selectedId: string | undefined; action: 'select' | 'viewTotp' | 'copyTotp' | undefined;
-  result: { filled: true } | { copied: true } | Totp | undefined;
+  filledAccount: Credential | undefined;
+  result: { filled: true } | { copied: true } | { timedOut: true } | Totp | undefined;
 };
 let popup: Popup | undefined;
 let interaction: Interaction | undefined;
@@ -95,7 +96,10 @@ function deliver(target: Target, message: unknown): Promise<unknown> {
   return chrome.tabs.sendMessage(target.tabId, message, { documentId: target.documentId, frameId: target.frameId });
 }
 function native(): ReturnType<typeof nativeSession> {
-  connection ??= nativeSession(error => invalidate(error));
+  connection ??= nativeSession(error => {
+    if (error === 'approvalTimedOut') connection = undefined;
+    else invalidate(error);
+  });
   return connection;
 }
 function lifetime(active: Interaction, milliseconds: number): void {
@@ -108,12 +112,15 @@ function snapshot(active: Interaction): unknown {
   if (isTotp(active.result) && (active.result.expiresAtUnixMs <= Date.now()
     || Date.now() < active.result.expiresAtUnixMs - active.result.periodSeconds * 1000)) active.result = undefined;
   return { token: active.token, origin: active.target.origin, accounts: active.accounts, truncated: active.truncated,
-    busy: active.busy, selectedId: active.selectedId, action: active.action, result: active.result };
+    busy: active.busy, selectedId: active.selectedId, action: active.action, result: active.result,
+    filledAccount: active.filledAccount };
 }
 function accountFor(message: Record<string, unknown>, capability: 'hasPassword' | 'hasTotp'): Interaction {
   const active = interaction;
   if (!active || active.busy || expired(active) || message.token !== active.token || typeof message.id !== 'string'
-    || !active.accounts.some(account => account.id === message.id && account[capability])) throw new Error('targetChanged');
+    || (!active.accounts.some(account => account.id === message.id && account[capability])
+      && !(capability === 'hasTotp' && active.filledAccount?.id === message.id && active.filledAccount.hasTotp)))
+    throw new Error('targetChanged');
   return active;
 }
 async function popupAction(session: Popup, message: Record<string, unknown>): Promise<unknown> {
@@ -142,6 +149,7 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
       const expiresAt = Date.now() + 60000, deadline = performance.now() + 60000;
       const target = await currentTarget(true);
       if (popup !== session || epoch !== generation) throw new Error('targetChanged');
+      notify({ event: 'origin', origin: target.origin });
       const status = await native().request('getStatus');
       if (popup !== session || epoch !== generation) throw new Error('targetChanged');
       if (!isStatus(status)) throw new Error('invalidRequest');
@@ -152,7 +160,7 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
       if (popup !== session || epoch !== generation || !isDiscovery(discovery) || expiresAt <= Date.now()
         || deadline <= performance.now() || !sameTarget(target, current)) throw new Error('targetChanged');
       interaction = { token: crypto.randomUUID(), target, accounts: discovery.credentials, truncated: discovery.truncated,
-        busy: false, expiresAt, deadline, selectedId: undefined, action: undefined, result: undefined };
+        busy: false, expiresAt, deadline, selectedId: undefined, action: undefined, filledAccount: undefined, result: undefined };
       const active = interaction;
       expiry = setTimeout(() => { if (interaction === active) invalidate('targetChanged'); }, Math.max(0, deadline - performance.now()));
       return snapshot(active);
@@ -186,8 +194,10 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
           await requireCurrent(active);
           const filled = await deliver(active.target, { action: 'fill', token: active.token, url: active.target.url, secret });
           if (!record(filled) || filled.ok !== true) throw new Error('targetChanged');
+          active.filledAccount = active.accounts.find(account => account.id === active.selectedId);
           active.accounts = [];
           active.result = { filled: true };
+          lifetime(active, 60000);
         } else {
           const result = await native().request(action === 'copyTotp' ? 'copyCredentialTotp' : 'getCredentialTotp',
             { origin: active.target.origin, credentialId: active.selectedId });
@@ -195,6 +205,7 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
           if (action === 'copyTotp') {
             if (!record(result) || result.copied !== true) throw new Error('invalidRequest');
             active.result = { copied: true };
+            lifetime(active, 30000);
           } else {
             if (!isTotp(result)) throw new Error('invalidRequest');
             active.result = result;
@@ -202,8 +213,18 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
               Math.max(0, Math.min(70000, result.expiresAtUnixMs - Date.now())));
           }
         }
-        // Passwords are never retained. Only the bounded one-shot OTP result can survive popup closure.
+        // Passwords are never retained. A viewed code can survive popup closure only until expiry.
         active.busy = false;
+        if (popup !== session) notify({ event: 'updated', interaction: snapshot(active) });
+        return active.result;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'approvalTimedOut' || interaction !== active) throw error;
+        if (action === 'select') await deliver(active.target, { action: 'cancel', token: active.token, url: active.target.url }).catch(() => {});
+        await requireCurrent(active);
+        active.busy = false;
+        active.result = { timedOut: true };
+        // Retain the target for an explicit retry, without retaining approval or a secret.
+        lifetime(active, 30000);
         if (popup !== session) notify({ event: 'updated', interaction: snapshot(active) });
         return active.result;
       } finally { if (interaction === active) active.busy = false; }
@@ -218,6 +239,19 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
       const appConnection = nativeSession(() => {});
       try { return await appConnection.request('showApp'); }
       finally { appConnection.close(); }
+    }
+    case 'connectionStatus': {
+      const active = interaction;
+      const statusConnection = nativeSession(() => {}, 3000);
+      try {
+        const status = await statusConnection.request('getStatus');
+        if (!isStatus(status)) throw new Error('invalidRequest');
+        if (active && interaction === active && popup === session) {
+          if (!status.integrationEnabled) invalidate(status.unlocked ? 'integrationDisabled' : 'integrationLocked');
+          else if (!status.unlocked) invalidate('locked');
+        }
+        return status;
+      } finally { statusConnection.close(); }
     }
     default: throw new Error('invalidRequest');
   }
@@ -248,20 +282,20 @@ chrome.runtime.onConnect.addListener(port => {
       invalidate('invalidRequest'); return;
     }
     const requestId = message.requestId;
-    const openApp = message.message.action === 'showApp';
-    const control = ['resume', 'cancel', 'closeTotp', 'showApp'].includes(String(message.message.action));
+    const independent = message.message.action === 'showApp' || message.message.action === 'connectionStatus';
+    const control = independent || ['resume', 'cancel', 'closeTotp'].includes(String(message.message.action));
     if (inFlight && !control) { notify({ requestId, ok: false, error: 'invalidRequest' }); return; }
     const operation = popupAction(session, message.message);
     if (!control) inFlight = operation;
     const epoch = generation;
     void operation.then(result => {
       if (inFlight === operation) inFlight = undefined;
-      if (epoch === generation && popup === session) notify({ requestId, ok: true, result });
+      if ((independent || epoch === generation) && popup === session) notify({ requestId, ok: true, result });
     }, error => {
       if (inFlight === operation) inFlight = undefined;
-      if (epoch !== generation) return;
       const code = safeError(error);
-      if (openApp) { if (popup === session) notify({ requestId, ok: false, error: code }); return; }
+      if (independent) { if (popup === session) notify({ requestId, ok: false, error: code }); return; }
+      if (epoch !== generation) return;
       if (popup === session) { invalidate(); notify({ requestId, ok: false, error: code }); }
       else invalidate(code);
     });

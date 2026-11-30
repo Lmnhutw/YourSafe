@@ -2,7 +2,7 @@ import { isRequest, isResponse, maxFrameBytes, record, type Action, type Request
 declare const NATIVE_HOST: string;
 
 // One connection per worker interaction; queued operations are never retried.
-export function nativeSession(onFailure: (error: string) => void): {
+export function nativeSession(onFailure: (error: string) => void, requestTimeout = 70000): {
   request(action: Action, payload?: Request['payload']): Promise<unknown>;
   close(error?: string): void;
 } {
@@ -49,7 +49,7 @@ export function nativeSession(onFailure: (error: string) => void): {
       const result = queue.then(() => new Promise<unknown>((resolve, reject) => {
         if (!port) { reject(new Error('desktopUnavailable')); return; }
         pending = { request, resolve, reject };
-        timeout = setTimeout(() => fail('desktopUnavailable'), 70000);
+        timeout = setTimeout(() => fail('desktopUnavailable'), requestTimeout);
         try { port.postMessage(request); } catch { fail('desktopUnavailable'); }
       }));
       queue = result.then(() => {}, () => {});

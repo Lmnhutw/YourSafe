@@ -10,3 +10,7 @@ public sealed record AutofillApprovalRequest(AutofillCredential Credential, Auto
 public sealed class AutofillApprovalDeclinedException() : UnauthorizedAccessException("Desktop approval was declined.")
 {
 }
+
+public sealed class AutofillApprovalTimedOutException() : OperationCanceledException("Desktop approval timed out.")
+{
+}

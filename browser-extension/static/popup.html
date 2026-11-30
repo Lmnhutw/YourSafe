@@ -1,28 +1,72 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>YourSafe</title><link rel="stylesheet" href="popup.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YourSafe</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
 <body>
-  <header><img class="mark" src="icons/app-logo.png" alt=""><div><h1>YourSafe</h1><span class="caption">Your vault, on your device</span></div><span class="badge">LOCAL</span></header>
-  <main>
-    <section class="site" aria-label="Current website"><span class="eyebrow">CURRENT WEBSITE</span><p id="origin" class="origin"></p></section>
-    <p id="status" role="status" aria-live="polite"></p>
-    <section id="integration-off" class="integration-off" role="region" aria-labelledby="integration-off-title" hidden>
-      <svg class="integration-off-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-10 0V7Zm5 8v6M3 3l18 18" /></svg>
-      <h2 id="integration-off-title">Browser integration is off</h2>
-      <p id="integration-off-guide"></p>
-      <button id="integration-off-open" type="button">Open YourSafe <span aria-hidden="true">↗</span></button>
-    </section>
-    <p id="open-app-feedback" class="open-app-feedback" role="status" aria-live="polite" hidden></p>
-    <div id="accounts" aria-label="Saved accounts"></div>
-    <div id="totp-panel" class="totp-panel" role="region" aria-label="Selected account verification code" hidden>
-      <div class="totp-heading"><strong id="totp-title"></strong><button id="totp-close" type="button" aria-label="Close verification code and go back to accounts">Back to accounts</button></div>
-      <p id="totp-username" class="totp-username"></p>
-      <p class="totp-label">Verification code</p>
-      <div class="totp-value"><output id="totp-code" aria-live="off"></output><button id="totp-copy" type="button">Copy code</button></div>
-      <div class="totp-timing"><progress id="totp-progress" max="30000" value="0" aria-label="Time until code expires"></progress><span id="totp-countdown"></span></div>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M20 12A8 8 0 0 0 6.34 6.34M4 17v-5h5M4 12a8 8 0 0 0 13.66 5.66"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8m-7-11h6m-3-3v6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 4 8 7 10 3-2 7-5 7-10V6l-7-3Zm-9 0 18 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <div class="popup">
+    <header>
+      <div class="brand"><img class="mark" src="icons/app-logo.png" alt=""><h1>YourSafe</h1></div>
+      <span id="connection" class="connection" role="status" aria-label="Desktop connection" data-state="checking">Checking…</span>
+      <button id="refresh" class="icon-button" type="button" aria-label="Refresh accounts" title="Refresh accounts"><span class="refresh-icon" aria-hidden="true"></span></button>
+    </header>
+    <div class="site" role="region" aria-label="Current website">
+      <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><p id="origin" class="origin"></p>
     </div>
-  </main>
-  <footer><button id="cancel" type="button" hidden>Cancel request</button><div class="actions"><button id="show-app" type="button">Open YourSafe <span aria-hidden="true">↗</span></button><button id="refresh" type="button">Refresh</button></div><p class="footnote">Approve each request in YourSafe on the desktop.</p></footer>
+    <main>
+      <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+      <h2 id="section-label" class="section-label" hidden></h2>
+      <section id="state-card" class="state-card" aria-labelledby="state-title" hidden>
+        <div class="state-icon" aria-hidden="true">
+          <svg class="icon state-empty"><use href="#i-shield"/></svg>
+          <svg class="icon state-pending"><use href="#i-desktop"/></svg>
+          <svg class="icon state-timeout"><use href="#i-clock"/></svg>
+          <svg class="icon state-success"><use href="#i-check"/></svg>
+        </div>
+        <h2 id="state-title" tabindex="-1"></h2>
+        <p id="state-detail" class="state-detail"></p>
+        <div id="state-account" class="state-account" hidden></div>
+        <button id="empty-open" class="button-primary card-action" type="button" hidden>Open YourSafe <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></button>
+      </section>
+      <section id="integration-off" class="state-card" aria-labelledby="integration-off-title" hidden>
+        <h2 id="integration-off-title" tabindex="-1">Browser integration is off</h2>
+        <p id="integration-off-guide" class="state-detail"></p>
+        <button id="integration-off-open" class="button-primary card-action" type="button">Open YourSafe <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></button>
+      </section>
+      <div id="accounts" aria-label="Matching logins" hidden></div>
+      <section id="totp-panel" class="state-card totp-panel" aria-labelledby="totp-heading" hidden>
+        <h2 id="totp-heading" tabindex="-1">Verification code</h2>
+        <div class="totp-account"><strong id="totp-title"></strong><span id="totp-username"></span></div>
+        <div class="totp-value"><output id="totp-code" aria-live="off"></output><span id="totp-countdown"></span></div>
+        <progress id="totp-progress" max="30000" value="0" aria-label="Time until code expires"></progress>
+        <p id="totp-note" class="state-detail">Copying requests the current code and a separate approval.</p>
+      </section>
+      <p id="open-app-feedback" class="open-app-feedback" role="status" hidden></p>
+    </main>
+    <footer id="footer">
+      <button id="retry" class="button-primary" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Retry approval</button>
+      <button id="totp-copy" class="button-copy" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copy verification code</button>
+      <button id="done" class="button-primary" type="button" hidden>Done</button>
+      <button id="show-app" type="button">Open YourSafe <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg></button>
+      <button id="cancel" class="button-quiet" type="button" hidden>Cancel request</button>
+      <button id="totp-close" class="button-quiet" type="button" hidden>Back to logins</button>
+      <p id="footnote" class="footnote">Approve each request in YourSafe on Windows.</p>
+    </footer>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

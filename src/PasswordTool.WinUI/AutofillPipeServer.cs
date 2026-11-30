@@ -111,6 +111,10 @@ internal sealed class AutofillPipeServer
         {
             return WireProtocol.Failure(request.RequestId, "approvalDeclined");
         }
+        catch (AutofillApprovalTimedOutException)
+        {
+            return WireProtocol.Failure(request.RequestId, "approvalTimedOut");
+        }
         catch (Exception error) when (error is OperationCanceledException or InvalidOperationException or UnauthorizedAccessException or ArgumentException
             or System.Runtime.InteropServices.COMException)
         {

@@ -123,7 +123,9 @@ public sealed class AutofillApprovalTests
             case "disconnect": client.Cancel(); break;
         }
         consent.TrySetResult(true);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+        if (transition == "deadline") Assert.IsType<AutofillApprovalTimedOutException>(error);
+        else Assert.IsNotType<AutofillApprovalTimedOutException>(error);
         Assert.Equal(0, fixture.Clipboard.Writes);
     }
 

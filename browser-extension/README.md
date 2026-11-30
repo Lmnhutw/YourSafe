@@ -25,6 +25,8 @@ Enable browser integration in the desktop Settings; it starts disabled each app 
 
 The extension uses existing desktop entries; it does not automatically capture or save passwords from websites. Add or update the credential in YourSafe, including its website URL, then refresh the popup.
 
+The popup checks desktop reachability while open. **Connected** means the desktop responds, even if the vault is locked or browser integration is off. After filling an account with a verification code, **Copy verification code** requests separate approval on Windows. Choose **View code** from the account list to see the code and its time remaining.
+
 The extension uses `activeTab` and `scripting` instead of persistent website permissions. It injects its content script only into the selected top-level document after an explicit Fill action. It adds no automatic page hint. Its extension-page CSP forbids network connections, remote scripts, frames, and form submission.
 
 Chrome Web Store single-purpose text, permission justifications, data-category declarations, contact-email verification and Save Draft steps are in [CHROME-WEB-STORE.md](CHROME-WEB-STORE.md). These declarations describe the extension; the separate website's GA4 code is not bundled into it.

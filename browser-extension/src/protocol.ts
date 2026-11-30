@@ -73,7 +73,8 @@ export function isResponse(value: unknown, request: Request): value is Response 
     || value.version !== 3 || value.requestId !== request.requestId || typeof value.ok !== 'boolean') return false;
   if (!value.ok) return value.result === undefined && typeof value.error === 'string'
     && (['locked', 'integrationDisabled', 'protocolMismatch', 'unavailable', 'desktopUnavailable', 'invalidRequest'].includes(value.error)
-      || value.error === 'approvalDeclined' && ['getCredentialSecret', 'getCredentialTotp', 'copyCredentialTotp'].includes(request.action));
+      || ['approvalDeclined', 'approvalTimedOut'].includes(value.error)
+        && ['getCredentialSecret', 'getCredentialTotp', 'copyCredentialTotp'].includes(request.action));
   if (value.error !== undefined) return false;
   switch (request.action) {
     case 'findCredentials': return isDiscovery(value.result);

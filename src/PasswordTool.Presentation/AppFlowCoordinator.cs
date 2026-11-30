@@ -474,8 +474,16 @@ public sealed class AppFlowCoordinator
                     ?? throw new UnauthorizedAccessException("The credential is unavailable for this origin.");
                 return (Credential: candidate, Revision: vaultService.MutationVersion);
             }, lifetime.Token).ConfigureAwait(false);
-            if (!await approval(new(snapshot.Credential, action, origin), lifetime.Token).WaitAsync(lifetime.Token).ConfigureAwait(false))
-                throw new AutofillApprovalDeclinedException();
+            try
+            {
+                if (!await approval(new(snapshot.Credential, action, origin), lifetime.Token).WaitAsync(lifetime.Token).ConfigureAwait(false))
+                    throw new AutofillApprovalDeclinedException();
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested
+                && BrowserIntegrationEnabled && IsCurrentNormalUnlock(version))
+            {
+                throw new AutofillApprovalTimedOutException();
+            }
             var result = await RunUnlockedVaultAsync(() =>
             {
                 RequireBrowserIntegration();
