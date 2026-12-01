@@ -92,12 +92,6 @@ public sealed partial class MainPage
     private void RestoreAuditFilter() =>
         AuditFilter.SelectedItem = AuditFilter.Items[Array.IndexOf(AuditFilterTypes, ViewModel.SecurityCheck.SelectedType)];
 
-    private void SecurityBackToVault_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.Navigate(AppRoute.Vault);
-        ApplyRoute(AppRoute.Vault);
-    }
-
     private async void RunSecurityCheckButton_Click(object sender, RoutedEventArgs e) => await ViewModel.SecurityCheck.RunAsync();
 
     private void ReviewReusedPasswords_Click(object sender, RoutedEventArgs e)

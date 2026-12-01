@@ -96,27 +96,6 @@
 	</Page.KeyboardAccelerators>
 
 	<Grid x:Name="RootLayout">
-		<VisualStateManager.VisualStateGroups>
-			<VisualStateGroup>
-				<VisualState x:Name="WideBackup">
-					<VisualState.StateTriggers>
-						<AdaptiveTrigger MinWindowWidth="1100" />
-					</VisualState.StateTriggers>
-					<VisualState.Setters>
-						<Setter Target="BackupSecondaryColumn.Width" Value="*" />
-						<Setter Target="BackupSections.ColumnSpacing" Value="16" />
-						<Setter Target="CsvImportSection.(Grid.Row)" Value="0" />
-						<Setter Target="CsvImportSection.(Grid.Column)" Value="1" />
-					</VisualState.Setters>
-				</VisualState>
-				<VisualState x:Name="NarrowBackup">
-					<VisualState.StateTriggers>
-						<AdaptiveTrigger MinWindowWidth="0" />
-					</VisualState.StateTriggers>
-				</VisualState>
-			</VisualStateGroup>
-		</VisualStateManager.VisualStateGroups>
-
 		<Grid x:Name="AuthenticationPanel">
 			<ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
 				<Border
@@ -1051,16 +1030,56 @@
                         Title="Could not complete hash operation" />
 				</Grid>
 
-				<ScrollViewer x:Name="BackupPage" Grid.Row="1" HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed" IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Backup.IsBusy), Mode=OneWay}">
-					<StackPanel Style="{StaticResource PasswordToolFormStyle}">
-						<StackPanel Spacing="8">
+				<ScrollViewer x:Name="BackupPage" Grid.Row="1" Padding="24,8,48,20" HorizontalContentAlignment="Stretch"
+							  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"
+							  IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Backup.IsBusy), Mode=OneWay}">
+					<ScrollViewer.Resources>
+						<Style x:Key="BackupCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
+							<Setter Property="Padding" Value="20" />
+						</Style>
+						<Style x:Key="BackupSectionTitleStyle" TargetType="TextBlock">
+							<Setter Property="FontSize" Value="18" />
+							<Setter Property="FontWeight" Value="SemiBold" />
+							<Setter Property="TextWrapping" Value="Wrap" />
+							<Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+						</Style>
+						<Style x:Key="BackupSectionIconStyle" TargetType="Border">
+							<Setter Property="Width" Value="34" />
+							<Setter Property="Height" Value="34" />
+							<Setter Property="CornerRadius" Value="8" />
+							<Setter Property="VerticalAlignment" Value="Center" />
+							<Setter Property="Background" Value="{ThemeResource SystemFillColorAttentionBackgroundBrush}" />
+						</Style>
+						<Style x:Key="BackupNoticeStyle" TargetType="Border">
+							<Setter Property="Padding" Value="12,10" />
+							<Setter Property="CornerRadius" Value="8" />
+							<Setter Property="BorderThickness" Value="1" />
+							<Setter Property="Background" Value="{ThemeResource SystemFillColorAttentionBackgroundBrush}" />
+							<Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+						</Style>
+						<Style x:Key="BackupFileDropStyle" TargetType="Border">
+							<Setter Property="Padding" Value="12,10" />
+							<Setter Property="CornerRadius" Value="8" />
+							<Setter Property="BorderThickness" Value="1" />
+							<Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+							<Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+						</Style>
+					</ScrollViewer.Resources>
+					<StackPanel MaxWidth="1180" HorizontalAlignment="Stretch" Spacing="18">
+						<StackPanel Spacing="6">
+							<HyperlinkButton Content="← Back to Vault" Padding="0,4" HorizontalAlignment="Left" Click="BackToVault_Click" />
 							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Backup &amp; Recovery" />
-							<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Keep an encrypted copy of your vault outside this device." />
-							<ProgressBar IsIndeterminate="True" Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Backup.IsBusy), Mode=OneWay}" AutomationProperties.Name="Processing backup operation" />
-							<InfoBar AutomationProperties.AutomationId="StatusBackup" IsClosable="True" IsOpen="{x:Bind ViewModel.Backup.IsStatusOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.Backup.StatusMessage, Mode=OneWay}" Severity="Informational" Title="Backup &amp; Recovery" />
-							<TextBlock AutomationProperties.AutomationId="TxtBackupSummary" Style="{StaticResource PasswordToolDescriptionStyle}" Text="{x:Bind ViewModel.Backup.Summary, Mode=OneWay}" />
+							<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Create encrypted backups, import logins, or restore a local snapshot." />
+							<ProgressBar IsIndeterminate="True" Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Backup.IsBusy), Mode=OneWay}"
+										 AutomationProperties.Name="Processing backup operation" />
+							<InfoBar AutomationProperties.AutomationId="StatusBackup" IsClosable="True"
+									 IsOpen="{x:Bind ViewModel.Backup.IsStatusOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.Backup.StatusMessage, Mode=OneWay}"
+									 Severity="Informational" Title="Backup &amp; Recovery" />
+							<TextBlock AutomationProperties.AutomationId="TxtBackupSummary" Style="{StaticResource PasswordToolDescriptionStyle}"
+									   Visibility="{x:Bind local:MainPage.BackupTextVisibility(ViewModel.Backup.Summary), Mode=OneWay}"
+									   Text="{x:Bind ViewModel.Backup.Summary, Mode=OneWay}" />
 						</StackPanel>
-						<Grid x:Name="BackupSections" RowSpacing="16">
+						<Grid x:Name="BackupSections" RowSpacing="16" SizeChanged="BackupSections_SizeChanged">
 							<Grid.RowDefinitions>
 								<RowDefinition Height="Auto" />
 								<RowDefinition Height="Auto" />
@@ -1069,96 +1088,194 @@
 								<ColumnDefinition Width="*" />
 								<ColumnDefinition x:Name="BackupSecondaryColumn" Width="0" />
 							</Grid.ColumnDefinitions>
-							<Border Style="{StaticResource PasswordToolCardStyle}" VerticalAlignment="Top">
-								<StackPanel Spacing="20">
-									<Grid ColumnSpacing="8">
+							<Border Style="{StaticResource BackupCardStyle}">
+								<StackPanel Spacing="14">
+									<Grid ColumnSpacing="10">
 										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="Auto" />
 											<ColumnDefinition Width="*" />
 											<ColumnDefinition Width="Auto" />
 										</Grid.ColumnDefinitions>
-										<TextBlock AutomationProperties.AutomationId="TxtEncryptedBackupTitle" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center" Text="Encrypted backup" />
-										<Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnBackupHelp" AutomationProperties.Name="About encrypted backups" AutomationProperties.HelpText="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it.">
-											<FontIcon FontSize="16" Glyph="&#xE946;" />
-											<ToolTipService.ToolTip>
+										<Border Style="{StaticResource BackupSectionIconStyle}" AutomationProperties.AccessibilityView="Raw">
+											<FontIcon Glyph="&#xE74E;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+										</Border>
+										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+											<TextBlock AutomationProperties.AutomationId="TxtEncryptedBackupTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="Encrypted backup &amp; export" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Create and verify a portable encrypted backup file." />
+										</StackPanel>
+										<Button Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnBackupHelp" AutomationProperties.Name="About encrypted backups" AutomationProperties.HelpText="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it.">
+												<FontIcon FontSize="16" Glyph="&#xE946;" />
+												<ToolTipService.ToolTip>
 												<ToolTip>
-													<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it." />
+												<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it." />
 												</ToolTip>
-											</ToolTipService.ToolTip>
-										</Button>
+												</ToolTipService.ToolTip>
+												</Button>
 									</Grid>
+									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+									<Border Style="{StaticResource BackupNoticeStyle}">
+										<Grid ColumnSpacing="8">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap"
+													   Text="Keep a copy outside this device. You’ll need the backup password to open it." />
+										</Grid>
+									</Border>
 									<StackPanel Spacing="4">
-										<PasswordBox x:Name="BackupPassphrase" Password="{x:Bind ViewModel.Backup.BackupPassword, Mode=TwoWay}" AutomationProperties.AutomationId="TxtBackupPassword" AutomationProperties.Name="Backup password" Header="Backup password" />
+										<PasswordBox x:Name="BackupPassphrase" Password="{x:Bind ViewModel.Backup.BackupPassword, Mode=TwoWay}"
+													 AutomationProperties.AutomationId="TxtBackupPassword" AutomationProperties.Name="Backup password" Header="Backup password" />
 										<TextBlock x:Name="BackupPasswordError" AutomationProperties.AutomationId="BackupPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="At least 12 characters. Separate from your Master Password." />
+										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="At least 12 characters. Use a separate password from your Master Password." />
 									</StackPanel>
-									<PasswordBox x:Name="BackupPassphraseConfirmation" Password="{x:Bind ViewModel.Backup.ConfirmBackupPassword, Mode=TwoWay}" AutomationProperties.AutomationId="TxtConfirmBackupPassword" AutomationProperties.Name="Confirm backup password for creation" Header="Confirm backup password" ToolTipService.ToolTip="Confirmation is only required when creating a backup." AutomationProperties.HelpText="Confirmation is only required when creating a backup." />
-									<TextBlock x:Name="BackupConfirmationError" AutomationProperties.AutomationId="BackupConfirmationError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+									<StackPanel Spacing="4">
+										<PasswordBox x:Name="BackupPassphraseConfirmation" Password="{x:Bind ViewModel.Backup.ConfirmBackupPassword, Mode=TwoWay}"
+													 AutomationProperties.AutomationId="TxtConfirmBackupPassword" AutomationProperties.Name="Confirm backup password for creation"
+													 Header="Confirm backup password" ToolTipService.ToolTip="Confirmation is only required when creating a backup." />
+										<TextBlock x:Name="BackupConfirmationError" AutomationProperties.AutomationId="BackupConfirmationError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+									</StackPanel>
 									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-										<Button AutomationProperties.AutomationId="BtnVerifyBackup" AutomationProperties.Name="Verify backup file" Click="VerifyBackupButton_Click" Content="Verify file" ToolTipService.ToolTip="Check that an existing backup is still readable using its backup password." />
+										<Button AutomationProperties.AutomationId="BtnVerifyBackup" AutomationProperties.Name="Verify backup file"
+												Click="VerifyBackupButton_Click" Content="Verify file" ToolTipService.ToolTip="Check that an existing backup is still readable using its backup password." />
 										<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnCreateBackup" Click="ExportBackupButton_Click" Content="Create backup" />
 									</StackPanel>
 									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-									<StackPanel Spacing="12">
-										<TextBlock FontWeight="SemiBold" Text="Import from backup" />
-										<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-											<Button AutomationProperties.AutomationId="BtnPreviewBackup" AutomationProperties.Name="Preview backup import" Click="PreviewBackupImportButton_Click" Content="Preview import" ToolTipService.ToolTip="Choose a backup and preview new items using its backup password. Existing items will stay unchanged." />
-											<Button AutomationProperties.AutomationId="BtnImportBackup" AutomationProperties.Name="Import previewed new items from backup" Click="ImportBackupButton_Click" Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportBackup, Mode=OneWay}" ToolTipService.ToolTip="Import the new items from the latest backup preview." />
+									<TextBlock FontWeight="SemiBold" Text="Import from backup (.json)" TextWrapping="Wrap" />
+									<Border Style="{StaticResource BackupFileDropStyle}" AllowDrop="True" DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Backup">
+										<StackPanel HorizontalAlignment="Center" Spacing="2">
+											<TextBlock Text="{x:Bind local:MainPage.BackupFileLabel(ViewModel.Backup.BackupImportFileName, &quot;Drop an encrypted backup file here&quot;), Mode=OneWay}"
+													   FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+											<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseBackupImport" AutomationProperties.Name="Browse for backup file"
+															 Content="Browse local drive" Click="BrowseBackupImport_Click" Padding="4,2" HorizontalAlignment="Center" />
 										</StackPanel>
+									</Border>
+									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+										<Button AutomationProperties.AutomationId="BtnPreviewBackup" AutomationProperties.Name="Preview backup import"
+												Click="PreviewBackupImportButton_Click" Content="Preview import" ToolTipService.ToolTip="Preview new items using the backup password." />
+										<Button AutomationProperties.AutomationId="BtnImportBackup" AutomationProperties.Name="Import previewed new items from backup"
+												Click="ImportBackupButton_Click" Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportBackup, Mode=OneWay}" />
 									</StackPanel>
 								</StackPanel>
 							</Border>
-							<Border x:Name="CsvImportSection" Grid.Row="1" Style="{StaticResource PasswordToolCardStyle}" VerticalAlignment="Top">
-								<StackPanel Spacing="20">
-									<StackPanel Spacing="4">
-										<Grid ColumnSpacing="8">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*" />
-												<ColumnDefinition Width="Auto" />
-											</Grid.ColumnDefinitions>
-											<TextBlock AutomationProperties.AutomationId="TxtCsvImportTitle" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center" Text="CSV import" />
-											<Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnCsvImportHelp" AutomationProperties.Name="About CSV imports" AutomationProperties.HelpText="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged.">
+							<Border x:Name="CsvImportSection" Grid.Row="1" Style="{StaticResource BackupCardStyle}">
+								<StackPanel Spacing="14">
+									<Grid ColumnSpacing="10">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="Auto" />
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="Auto" />
+										</Grid.ColumnDefinitions>
+										<Border Style="{StaticResource BackupSectionIconStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" AutomationProperties.AccessibilityView="Raw">
+											<FontIcon Glyph="&#xE8A5;" FontSize="16" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+										</Border>
+										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+											<TextBlock AutomationProperties.AutomationId="TxtCsvImportTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="CSV import" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Bring logins over from browsers and password managers." />
+										</StackPanel>
+										<Button Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnCsvImportHelp" AutomationProperties.Name="About CSV imports" AutomationProperties.HelpText="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged.">
 												<FontIcon FontSize="16" Glyph="&#xE946;" />
 												<ToolTipService.ToolTip>
-													<ToolTip>
-														<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged." />
-													</ToolTip>
+												<ToolTip>
+												<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged." />
+												</ToolTip>
 												</ToolTipService.ToolTip>
-											</Button>
+												</Button>
+									</Grid>
+									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+									<Border Style="{StaticResource BackupNoticeStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}">
+										<Grid ColumnSpacing="8">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<FontIcon Glyph="&#xE7BA;" FontSize="15" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<StackPanel Grid.Column="1" Spacing="3">
+												<TextBlock Text="Plaintext CSV" FontWeight="SemiBold" />
+												<TextBlock Text="CSV files contain unencrypted data. Keep them safe and delete them when you’re done." FontSize="12" TextWrapping="Wrap" />
+											</StackPanel>
 										</Grid>
-										<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="CSV files are not encrypted. Keep them safe and delete them after import." />
+									</Border>
+									<StackPanel Spacing="4">
+										<TextBlock Text="Required CSV columns" FontWeight="SemiBold" />
+										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Name or Title, and Password or TOTP" />
 									</StackPanel>
+									<Border Style="{StaticResource BackupFileDropStyle}" Padding="12,20" AllowDrop="True" DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Csv">
+										<StackPanel HorizontalAlignment="Center" Spacing="5">
+											<FontIcon Glyph="&#xE8B5;" FontSize="21" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Text="{x:Bind local:MainPage.BackupFileLabel(ViewModel.Backup.CsvImportFileName, &quot;Drop your exported CSV here&quot;), Mode=OneWay}"
+													   TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+											<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseCsvImport" AutomationProperties.Name="Browse for CSV file"
+															 Content="Browse local drive" Click="BrowseCsvImport_Click" Padding="4,2" HorizontalAlignment="Center" />
+										</StackPanel>
+									</Border>
+									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
 										<Button AutomationProperties.AutomationId="BtnPreviewCsv" Click="PreviewCsvButton_Click" Content="Preview CSV" />
-										<Button AutomationProperties.AutomationId="BtnImportCsv" AutomationProperties.Name="Import previewed new items from CSV" Click="ImportCsvButton_Click" Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportCsv, Mode=OneWay}" ToolTipService.ToolTip="Import the new items from the latest CSV preview." />
+										<Button AutomationProperties.AutomationId="BtnImportCsv" AutomationProperties.Name="Import previewed new items from CSV" Click="ImportCsvButton_Click"
+												Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportCsv, Mode=OneWay}" />
 									</StackPanel>
 								</StackPanel>
 							</Border>
 						</Grid>
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="20">
-								<StackPanel Spacing="4">
-									<TextBlock AutomationProperties.AutomationId="TxtLocalSnapshotsTitle" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Local snapshots" />
-									<StackPanel Spacing="8">
-										<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Restore an earlier encrypted copy saved on this device. This replaces your vault and security settings and returns you to sign in." />
-										<TextBlock FontWeight="SemiBold" Text="Older snapshots can restore previous credentials." TextWrapping="Wrap" />
-									</StackPanel>
+						<Border Style="{StaticResource BackupCardStyle}">
+							<StackPanel Spacing="14">
+								<StackPanel Orientation="Horizontal" Spacing="10">
+									<Border Style="{StaticResource BackupSectionIconStyle}" AutomationProperties.AccessibilityView="Raw">
+										<FontIcon Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+									</Border>
+									<TextBlock AutomationProperties.AutomationId="TxtLocalSnapshotsTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="Local snapshots" VerticalAlignment="Center" />
 								</StackPanel>
-								<ListView AutomationProperties.AutomationId="ListLocalSnapshots" AutomationProperties.Name="Local snapshots" Height="180" ItemsSource="{x:Bind ViewModel.Backup.Snapshots}" SelectedItem="{x:Bind ViewModel.Backup.SelectedSnapshot, Mode=TwoWay}">
+								<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Restoring replaces this vault and its security settings, then returns you to sign in. Older snapshots can restore previous credentials." />
+								<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+								<TextBlock Text="Available recovery timestamps" FontWeight="SemiBold" />
+								<TextBlock Text="No local snapshots are available." Style="{StaticResource PasswordToolHintStyle}"
+										   Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Backup.Snapshots.Count), Mode=OneWay}" />
+								<ListView AutomationProperties.AutomationId="ListLocalSnapshots" AutomationProperties.Name="Local snapshots"
+										  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+										  ItemsSource="{x:Bind ViewModel.Backup.Snapshots}" SelectedItem="{x:Bind ViewModel.Backup.SelectedSnapshot, Mode=TwoWay}">
+									<ListView.ItemContainerStyle>
+										<Style TargetType="ListViewItem">
+											<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+											<Setter Property="Padding" Value="0,0,0,6" />
+										</Style>
+									</ListView.ItemContainerStyle>
 									<ListView.ItemTemplate>
 										<DataTemplate x:DataType="models:VaultSnapshotInfo">
-											<StackPanel Padding="0,6" Spacing="4" ToolTipService.ToolTip="{x:Bind Id}" AutomationProperties.HelpText="{x:Bind Id}">
-												<TextBlock FontWeight="SemiBold" Text="{x:Bind SecurityStateLabel}" TextWrapping="Wrap" />
-												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind CreatedAtUtc}" />
-											</StackPanel>
+											<Border Background="{ThemeResource ControlFillColorSecondaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+													BorderThickness="1" CornerRadius="8" Padding="12,9" ToolTipService.ToolTip="{x:Bind Id}" AutomationProperties.HelpText="{x:Bind Id}">
+												<Grid ColumnSpacing="10">
+													<Grid.ColumnDefinitions>
+														<ColumnDefinition Width="24" />
+														<ColumnDefinition Width="*" />
+														<ColumnDefinition Width="Auto" />
+													</Grid.ColumnDefinitions>
+													<FontIcon FontSize="16" Glyph="&#xE823;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+													<StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+														<TextBlock FontWeight="SemiBold" Text="{x:Bind SecurityStateLabel}" TextWrapping="Wrap" />
+														<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind local:MainPage.BackupSnapshotDate(CreatedAtUtc)}" />
+													</StackPanel>
+													<Button Grid.Column="2" Tag="{x:Bind}" Content="Select" VerticalAlignment="Center" Click="SelectBackupSnapshot_Click" />
+												</Grid>
+											</Border>
 										</DataTemplate>
 									</ListView.ItemTemplate>
 								</ListView>
-								<PasswordBox x:Name="SnapshotMasterPassword" AutomationProperties.AutomationId="TxtSnapshotMasterPassword" AutomationProperties.Name="Master Password for snapshot restore" Header="Current Master Password" />
-								<TextBlock x:Name="SnapshotCurrentPasswordError" AutomationProperties.AutomationId="SnapshotCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Enter your current Master Password to restore this snapshot. If the snapshot used a different Master Password, enter that password below. Otherwise, leave the second field blank." />
-								<PasswordBox x:Name="SnapshotPreviousMasterPassword" AutomationProperties.AutomationId="TxtSnapshotPreviousMasterPassword" AutomationProperties.Name="Snapshot Master Password if different" Header="Snapshot Master Password (if different)" />
-								<TextBlock x:Name="SnapshotRestoreError" AutomationProperties.AutomationId="SnapshotRestoreError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<Button AutomationProperties.AutomationId="BtnRestoreSnapshot" HorizontalAlignment="Right" Click="RestoreSnapshotButton_Click" Content="Restore selected snapshot" />
+								<Border Style="{StaticResource BackupFileDropStyle}" Padding="14">
+									<StackPanel Spacing="8">
+										<TextBlock Text="Restore selected snapshot" FontWeight="SemiBold" />
+										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Enter your current Master Password. If the snapshot used a different password, enter it in the second field." />
+										<PasswordBox x:Name="SnapshotMasterPassword" AutomationProperties.AutomationId="TxtSnapshotMasterPassword"
+													 AutomationProperties.Name="Master Password for snapshot restore" Header="Current Master Password" />
+										<TextBlock x:Name="SnapshotCurrentPasswordError" AutomationProperties.AutomationId="SnapshotCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+										<PasswordBox x:Name="SnapshotPreviousMasterPassword" AutomationProperties.AutomationId="TxtSnapshotPreviousMasterPassword"
+													 AutomationProperties.Name="Snapshot Master Password if different" Header="Snapshot Master Password (if different)" />
+										<TextBlock x:Name="SnapshotRestoreError" AutomationProperties.AutomationId="SnapshotRestoreError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+										<Button AutomationProperties.AutomationId="BtnRestoreSnapshot" HorizontalAlignment="Right" Click="RestoreSnapshotButton_Click"
+												IsEnabled="{x:Bind local:MainPage.HasSelection(ViewModel.Backup.SelectedSnapshot), Mode=OneWay}" Content="Restore selected snapshot" />
+									</StackPanel>
+								</Border>
 							</StackPanel>
 						</Border>
 					</StackPanel>
@@ -1182,7 +1299,7 @@
 						</ListView.ItemContainerStyle>
 						<ListView.Header>
 							<StackPanel>
-								<HyperlinkButton Content="← Back to Vault" Padding="0,4" HorizontalAlignment="Left" Click="SecurityBackToVault_Click" />
+								<HyperlinkButton Content="← Back to Vault" Padding="0,4" HorizontalAlignment="Left" Click="BackToVault_Click" />
 								<Grid Margin="0,8,0,18" ColumnSpacing="20">
 									<Grid.ColumnDefinitions>
 										<ColumnDefinition Width="*" />

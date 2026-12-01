@@ -916,6 +916,12 @@ public sealed partial class MainPage : Page
         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(png); }
     }
 
+    private void BackToVault_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.Navigate(AppRoute.Vault);
+        ApplyRoute(AppRoute.Vault);
+    }
+
     private void ApplyRoute(AppRoute route)
     {
         var returningFromEditor = route == AppRoute.Vault && EditorLayout.Visibility == Visibility.Visible;
