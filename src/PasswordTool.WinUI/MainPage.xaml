@@ -8,6 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:PasswordTool.Core.Models"
     xmlns:presentation="using:PasswordTool.Presentation"
+    xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
     Background="{ThemeResource WorkspaceBackgroundBrush}"
     KeyboardAcceleratorPlacementMode="Hidden"
     mc:Ignorable="d">
@@ -23,18 +24,43 @@
 			<Setter Property="HorizontalAlignment" Value="Stretch" />
 			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
 		</Style>
-		<Style x:Key="VaultTabButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+		<Style x:Key="VaultGroupChipStyle" BasedOn="{StaticResource DefaultToggleButtonStyle}" TargetType="ToggleButton">
 			<Setter Property="UseSystemFocusVisuals" Value="True" />
-			<Setter Property="Background" Value="{ThemeResource VaultGroupTabBackgroundBrush}" />
-			<Setter Property="Foreground" Value="{ThemeResource VaultGroupTabTextBrush}" />
-			<Setter Property="BorderBrush" Value="{ThemeResource VaultGroupTabBorderBrush}" />
+			<Setter Property="Padding" Value="10,4" />
+			<Setter Property="MinHeight" Value="32" />
+			<Setter Property="CornerRadius" Value="6" />
 		</Style>
-		<Style x:Key="VaultSelectedTabButtonStyle" BasedOn="{StaticResource VaultTabButtonStyle}" TargetType="Button">
-			<Setter Property="Background" Value="{ThemeResource VaultGroupBackgroundBrush}" />
-			<Setter Property="BorderBrush" Value="{ThemeResource VaultGroupSelectedBorderBrush}" />
+		<Style x:Key="CredentialSortHeaderStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderBrush" Value="Transparent" />
+			<Setter Property="HorizontalAlignment" Value="Center" />
+			<Setter Property="Padding" Value="6,0" />
+			<Setter Property="FontWeight" Value="SemiBold" />
+			<Setter Property="UseSystemFocusVisuals" Value="True" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Button">
+						<ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" Background="Transparent" VerticalAlignment="Center" />
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
 		</Style>
-		<Style x:Key="VaultGroupTableStyle" TargetType="Border">
-			<Setter Property="Background" Value="{ThemeResource VaultGroupBackgroundBrush}" />
+		<Style x:Key="CredentialResizeHandleStyle" TargetType="primitives:Thumb">
+			<Setter Property="Width" Value="12" />
+			<Setter Property="Margin" Value="0,0,-6,0" />
+			<Setter Property="HorizontalAlignment" Value="Right" />
+			<Setter Property="VerticalAlignment" Value="Stretch" />
+			<Setter Property="UseSystemFocusVisuals" Value="True" />
+			<Setter Property="AutomationProperties.HelpText" Value="Drag or use Left and Right arrows to resize. Press Escape to cancel a drag." />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="primitives:Thumb">
+						<Grid Background="Transparent">
+							<Border Width="1" VerticalAlignment="Stretch" Margin="0,4" HorizontalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+						</Grid>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
 		</Style>
 		<Style x:Key="VaultRowIconButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
 			<Setter Property="Width" Value="32" />
@@ -240,17 +266,17 @@
 					<RowDefinition Height="Auto" />
 					<RowDefinition Height="*" />
 				</Grid.RowDefinitions>
-				<StackPanel Margin="24,12,24,0" Spacing="8">
-					<InfoBar AutomationProperties.AutomationId="StatusWorkspace" IsClosable="True" IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="{x:Bind local:MainPage.StatusSeverity(ViewModel.IsStatusSuccess), Mode=OneWay}" Title="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" />
-					<InfoBar AutomationProperties.AutomationId="StatusBrowserIntegrationOff" IsClosable="True" IsOpen="{x:Bind ShowIntegrationReminder(ViewModel.CurrentRoute, ViewModel.Settings.BrowserIntegrationEnabled), Mode=OneWay}" Closing="IntegrationReminder_Closing" Background="{ThemeResource IntegrationReminderBackgroundBrush}" BorderBrush="{ThemeResource IntegrationReminderBorderBrush}" Title="Browser integration is off" Message="{x:Bind ViewModel.Settings.BrowserIntegrationDescription, Mode=OneWay}" Severity="Informational">
+				<StackPanel Margin="24,0">
+					<InfoBar x:Name="WorkspaceStatusInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(WorkspaceStatusInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusWorkspace" IsClosable="True" IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" Severity="{x:Bind local:MainPage.StatusSeverity(ViewModel.IsStatusSuccess), Mode=OneWay}" Title="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" />
+					<InfoBar x:Name="BrowserIntegrationInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(BrowserIntegrationInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusBrowserIntegrationOff" IsClosable="True" IsOpen="{x:Bind ShowIntegrationReminder(ViewModel.CurrentRoute, ViewModel.Settings.BrowserIntegrationEnabled), Mode=OneWay}" Closing="IntegrationReminder_Closing" Background="{ThemeResource IntegrationReminderBackgroundBrush}" BorderBrush="{ThemeResource IntegrationReminderBorderBrush}" Title="Browser integration is off" Message="{x:Bind ViewModel.Settings.BrowserIntegrationDescription, Mode=OneWay}" Severity="Informational">
 						<InfoBar.ActionButton>
 							<Button AutomationProperties.AutomationId="BtnIntegrationSettings" Content="Open Settings" Click="OpenIntegrationSettings_Click" />
 						</InfoBar.ActionButton>
 					</InfoBar>
-					<InfoBar x:Name="AutofillPendingInfoBar" AutomationProperties.AutomationId="StatusAutofillPending" AutomationProperties.LiveSetting="Polite" IsClosable="False" IsOpen="False" Title="Browser approval pending" Message="A browser request is waiting for review. Finish any open dialog to continue, or cancel it from the extension." Severity="Informational" />
-					<InfoBar x:Name="EditorLockWarning" AutomationProperties.AutomationId="StatusEditorLockWarning" AutomationProperties.LiveSetting="Polite"
+					<InfoBar x:Name="AutofillPendingInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(AutofillPendingInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusAutofillPending" AutomationProperties.LiveSetting="Polite" IsClosable="False" IsOpen="False" Title="Browser approval pending" Message="A browser request is waiting for review. Finish any open dialog to continue, or cancel it from the extension." Severity="Informational" />
+					<InfoBar x:Name="EditorLockWarning" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(EditorLockWarning.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusEditorLockWarning" AutomationProperties.LiveSetting="Polite"
                         IsClosable="False" IsOpen="False" Severity="Warning" Title="Vault locks soon" Message="Save your changes before it locks." />
-					<InfoBar x:Name="UpdateAvailableInfoBar" AutomationProperties.AutomationId="StatusUpdateAvailable" AutomationProperties.LiveSetting="Polite"
+					<InfoBar x:Name="UpdateAvailableInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(UpdateAvailableInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusUpdateAvailable" AutomationProperties.LiveSetting="Polite"
                         IsClosable="True" IsOpen="False" Severity="Informational" Message="Review the release and download it when you’re ready.">
 						<InfoBar.ActionButton>
 							<HyperlinkButton x:Name="UpdateBannerLink" AutomationProperties.AutomationId="LnkUpdateBanner" Content="View release" />
@@ -264,11 +290,16 @@
 						<RowDefinition Height="*" />
 					</Grid.RowDefinitions>
 
-					<Grid ColumnSpacing="12">
-						<Grid.ColumnDefinitions>
-							<ColumnDefinition Width="*" />
-							<ColumnDefinition Width="Auto" />
-						</Grid.ColumnDefinitions>
+				<Grid x:Name="VaultHeaderLayout" ColumnSpacing="16" SizeChanged="VaultHeaderLayout_SizeChanged">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="Auto" />
+					</Grid.RowDefinitions>
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+						<Grid x:Name="VaultLockShadowReceiver" Grid.Column="1" Margin="-14,-8,-10,-14" IsHitTestVisible="False" />
 						<StackPanel Spacing="4">
 							<TextBlock Text="Vault" Style="{StaticResource PasswordToolPageTitleStyle}" />
 							<TextBlock
@@ -284,67 +315,157 @@
 								</InfoBar.Content>
 							</InfoBar>
 						</StackPanel>
-						<StackPanel Grid.Column="1" Spacing="8" HorizontalAlignment="Right" MaxWidth="460">
-							<Button x:Name="VaultLockButton"
-								HorizontalAlignment="Right"
-								MinWidth="144"
-								MinHeight="44"
-								Padding="16,8"
-								AutomationProperties.AutomationId="BtnLockVault"
-								Style="{StaticResource AccentButtonStyle}"
-								AutomationProperties.Name="Lock vault"
-								Click="LockVaultButton_Click"
-								PointerEntered="VaultLockButton_PointerEntered"
-								PointerExited="VaultLockButton_PointerExited">
-								<StackPanel Orientation="Horizontal" Spacing="10">
-									<FontIcon x:Name="VaultLockIcon" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="18" Glyph="&#xE785;" />
-									<TextBlock x:Name="VaultLockLabel" FontSize="16" Text="Lock vault" VerticalAlignment="Center" />
+						<Border x:Name="VaultLockCard" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"
+							BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12"
+							Background="{ThemeResource VaultTableBackgroundBrush}" MaxWidth="448" MinHeight="88" Padding="16"
+							Translation="0,0,12" Loaded="VaultLockCard_Loaded">
+							<Border.Shadow>
+								<ThemeShadow x:Name="VaultLockShadow" />
+							</Border.Shadow>
+							<Grid ColumnSpacing="12">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="Auto" />
+								</Grid.ColumnDefinitions>
+								<StackPanel Spacing="4" VerticalAlignment="Center">
+									<StackPanel Orientation="Horizontal" Spacing="6">
+										<Grid Width="8" Height="8" VerticalAlignment="Center">
+											<Ellipse x:Name="VaultUnlockedIndicator" Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+											<Ellipse x:Name="VaultLockedIndicator" Fill="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+										</Grid>
+										<TextBlock x:Name="VaultLockStatus" AutomationProperties.AutomationId="TxtVaultLockStatus"
+											FontWeight="SemiBold" Text="Vault unlocked" />
+									</StackPanel>
+									<TextBlock x:Name="VaultLockHint" AutomationProperties.AutomationId="TxtVaultLockHint"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
 								</StackPanel>
-							</Button>
-							<TextBlock x:Name="VaultLockHint" AutomationProperties.AutomationId="TxtVaultLockHint"
-								Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Right" TextWrapping="Wrap"
-								Text="Your vault is locked. Enter your Master Password to view or edit saved items." />
-						</StackPanel>
+								<Button x:Name="VaultLockButton" Grid.Column="1" VerticalAlignment="Center" MinWidth="136" MinHeight="44"
+									AutomationProperties.AutomationId="BtnLockVault" AutomationProperties.Name="Lock vault"
+									Style="{StaticResource AccentButtonStyle}" Click="LockVaultButton_Click"
+									PointerEntered="VaultLockButton_PointerEntered" PointerExited="VaultLockButton_PointerExited">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<FontIcon x:Name="VaultLockIcon" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE785;" />
+										<TextBlock x:Name="VaultLockLabel" Text="Lock vault" VerticalAlignment="Center" />
+									</StackPanel>
+								</Button>
+							</Grid>
+						</Border>
 					</Grid>
 
-					<Grid Grid.Row="1" Margin="0,24,0,16" RowSpacing="12">
+					<Grid Grid.Row="1" Margin="0,24,0,22" ColumnSpacing="12">
 						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto" />
 							<RowDefinition Height="Auto" />
-						</Grid.RowDefinitions>
-						<Grid ColumnSpacing="12">
-							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="2*" />
-								<ColumnDefinition Width="Auto" />
-								<ColumnDefinition Width="3*" />
-							</Grid.ColumnDefinitions>
-							<TextBox x:Name="VaultSearchInput" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="TxtVaultSearch" Header="Search" PlaceholderText="Title, username, or URL" Text="{x:Bind ViewModel.Vault.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-							<Button Grid.Column="1" VerticalAlignment="Bottom" Content="Clear filters" AutomationProperties.AutomationId="BtnClearVaultFilters" Click="ClearVaultFilters_Click" IsEnabled="{x:Bind ViewModel.Vault.CanClearFilters, Mode=OneWay}" />
-						</Grid>
-						<VariableSizedWrapGrid Grid.Row="1" Orientation="Horizontal" MaximumRowsOrColumns="3">
-							<local:AppComboBox Width="150" Margin="0,0,12,8" AutomationProperties.Name="Item type filter" Header="View" DisplayMemberPath="Label" ItemsSource="{x:Bind ViewModel.Vault.ViewFilters}" SelectedItem="{x:Bind ViewModel.Vault.SelectedViewFilter, Mode=TwoWay}" />
-							<local:AppComboBox Width="160" Margin="0,0,12,8" AutomationProperties.Name="Sort order" Header="Sort" DisplayMemberPath="Label" ItemsSource="{x:Bind ViewModel.Vault.SortOrders}" SelectedItem="{x:Bind ViewModel.Vault.SelectedSortOrder, Mode=TwoWay}" />
-							<CheckBox Margin="0,24,12,8" VerticalAlignment="Center" Content="Filter by group" AutomationProperties.AutomationId="ChkFilterByGroup" IsChecked="{x:Bind ViewModel.Vault.FilterByGroup, Mode=TwoWay}" />
-						</VariableSizedWrapGrid>
-					</Grid>
-					<Grid x:Name="GroupContainer" Grid.Row="2" RowSpacing="0">
-						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto" />
-							<RowDefinition Height="*" />
 						</Grid.RowDefinitions>
 						<Grid.ColumnDefinitions>
 							<ColumnDefinition Width="*" />
 							<ColumnDefinition Width="Auto" />
 						</Grid.ColumnDefinitions>
-						<Border x:Name="GroupTableFrame" Style="{StaticResource VaultGroupTableStyle}" Grid.Row="1" Grid.ColumnSpan="2" Padding="10" CornerRadius="8">
-							<Border Background="{ThemeResource VaultTableBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
-								<ScrollViewer HorizontalContentAlignment="Stretch" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Credential table horizontal scroll">
-									<Grid x:Name="CredentialTable" MinWidth="1232" SizeChanged="CredentialTable_SizeChanged">
+						<StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+							<TextBox x:Name="VaultSearchInput" Width="310"
+								AutomationProperties.AutomationId="TxtVaultSearch" AutomationProperties.Name="Search vault"
+								PlaceholderText="Search title, username, or URL" ToolTipService.ToolTip="Search vault (Ctrl+F)"
+								Text="{x:Bind ViewModel.Vault.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+							<Button Content="Clear filters" AutomationProperties.AutomationId="BtnClearVaultFilters" VerticalAlignment="Center"
+								Click="ClearVaultFilters_Click" IsEnabled="{x:Bind ViewModel.Vault.CanClearFilters, Mode=OneWay}" />
+						</StackPanel>
+						<StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Orientation="Horizontal" Spacing="12">
+							<Button Content="Show columns" AutomationProperties.AutomationId="BtnCredentialColumns">
+								<Button.Flyout>
+									<MenuFlyout x:Name="CredentialColumnsFlyout" Placement="BottomEdgeAlignedLeft" Opening="CredentialColumnsFlyout_Opening" />
+								</Button.Flyout>
+							</Button>
+							<CheckBox MinWidth="0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+								AutomationProperties.AutomationId="ChkVaultFavorites" AutomationProperties.Name="Favorites"
+								IsChecked="{x:Bind ViewModel.Vault.FavoritesOnly, Mode=TwoWay}">
+								<TextBlock Text="Favorites" VerticalAlignment="Center">
+									<TextBlock.RenderTransform>
+										<TranslateTransform Y="-2" />
+									</TextBlock.RenderTransform>
+								</TextBlock>
+							</CheckBox>
+						</StackPanel>
+
+						<Grid Grid.Row="2" Margin="0,8,0,0" ColumnSpacing="6">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="Auto" />
+								<ColumnDefinition Width="Auto" />
+								<ColumnDefinition Width="*" />
+								<ColumnDefinition Width="Auto" />
+							</Grid.ColumnDefinitions>
+							<TextBlock Text="Filter" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+							<Button x:Name="PreviousGroupChip" Grid.Column="1" Visibility="Collapsed" Padding="6"
+								AutomationProperties.Name="Previous groups" ToolTipService.ToolTip="Previous groups" Click="PreviousGroupChip_Click">
+								<FontIcon FontSize="12" Glyph="&#xE76B;" />
+							</Button>
+							<ScrollViewer x:Name="GroupChipsScroller" Grid.Column="2" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+								VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False"
+								SizeChanged="GroupChipsScroller_SizeChanged" ViewChanged="GroupChipsScroller_ViewChanged">
+								<StackPanel x:Name="GroupChipContents" Orientation="Horizontal" Spacing="4" Padding="2" SizeChanged="GroupChipsScroller_SizeChanged">
+									<ToggleButton x:Name="AllGroupChip" Style="{StaticResource VaultGroupChipStyle}" AutomationProperties.AutomationId="Group_All"
+										AutomationProperties.Name="All" Tag="{x:Bind ViewModel.Vault.AllGroup}" Checked="GroupChip_Checked" Unchecked="GroupChip_Unchecked"
+										KeyDown="GroupChip_KeyDown" GotFocus="GroupChip_GotFocus" Loaded="GroupChip_Loaded">
+										<StackPanel Orientation="Horizontal" Spacing="6">
+											<TextBlock Text="All" />
+											<TextBlock Text="{x:Bind ViewModel.Vault.AllGroup.CountText, Mode=OneWay}" />
+										</StackPanel>
+									</ToggleButton>
+									<ItemsRepeater x:Name="GroupChipsRepeater" ItemsSource="{x:Bind ViewModel.Vault.Groups, Mode=OneWay}" ElementPrepared="GroupChipsRepeater_ElementPrepared">
+										<ItemsRepeater.Layout>
+											<StackLayout Orientation="Horizontal" Spacing="4" />
+										</ItemsRepeater.Layout>
+										<ItemsRepeater.ItemTemplate>
+											<DataTemplate x:DataType="presentation:VaultItemGroup">
+												<ToggleButton Style="{StaticResource VaultGroupChipStyle}" MaxWidth="216" Tag="{x:Bind}"
+													AutomationProperties.AutomationId="{x:Bind local:MainPage.GroupAutomationId(Id)}" AutomationProperties.Name="{x:Bind Name}"
+													ToolTipService.ToolTip="{x:Bind Name}" Checked="GroupChip_Checked" Unchecked="GroupChip_Unchecked"
+													KeyDown="GroupChip_KeyDown" GotFocus="GroupChip_GotFocus" Loaded="GroupChip_Loaded">
+													<Grid ColumnSpacing="6">
+														<Grid.ColumnDefinitions>
+															<ColumnDefinition Width="Auto" />
+															<ColumnDefinition Width="*" />
+															<ColumnDefinition Width="Auto" />
+														</Grid.ColumnDefinitions>
+														<Ellipse Width="8" Height="8" VerticalAlignment="Center" Visibility="Collapsed" />
+														<TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+														<TextBlock Grid.Column="2" Text="{x:Bind CountText, Mode=OneWay}" />
+													</Grid>
+													<ToggleButton.ContextFlyout>
+														<MenuFlyout>
+															<MenuFlyoutItem Click="RenameGroupMenuItem_Click" Tag="{x:Bind}" Text="Rename group" />
+															<MenuFlyoutItem Click="ChangeGroupColorMenuItem_Click" Tag="{x:Bind}" Text="Change group color" />
+															<MenuFlyoutItem Click="DeleteGroupMenuItem_Click" Tag="{x:Bind}" Text="Delete group" />
+														</MenuFlyout>
+													</ToggleButton.ContextFlyout>
+												</ToggleButton>
+											</DataTemplate>
+										</ItemsRepeater.ItemTemplate>
+									</ItemsRepeater>
+								</StackPanel>
+							</ScrollViewer>
+							<Button x:Name="NextGroupChip" Grid.Column="3" Visibility="Collapsed" Padding="6"
+								AutomationProperties.Name="Next groups" ToolTipService.ToolTip="Next groups" Click="NextGroupChip_Click">
+								<FontIcon FontSize="12" Glyph="&#xE76C;" />
+							</Button>
+						</Grid>
+						<StackPanel Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+							<Button AutomationProperties.AutomationId="BtnAddGroup" AutomationProperties.Name="Create group" Click="AddGroupButton_Click" Content="Create group" />
+							<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnAddItem" AutomationProperties.Name="Add vault item" Click="AddItemButton_Click" Content="Add item" />
+						</StackPanel>
+					</Grid>
+
+					<Border Grid.Row="2" Background="{ThemeResource VaultTableBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+						BorderThickness="1" CornerRadius="6">
+						<ScrollViewer x:Name="CredentialTableScroller" HorizontalContentAlignment="Stretch" HorizontalScrollMode="Enabled"
+							HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
+							AutomationProperties.Name="Credential table horizontal scroll" SizeChanged="CredentialTableScroller_SizeChanged">
+							<Grid x:Name="CredentialTable">
 										<Grid.RowDefinitions>
 											<RowDefinition Height="Auto" />
 											<RowDefinition Height="*" />
 										</Grid.RowDefinitions>
-										<Grid x:Name="CredentialHeader" Loaded="CredentialGrid_Loaded" Padding="12,8" ColumnSpacing="20" Background="{ThemeResource VaultTableHeaderBrush}">
+										<Grid x:Name="CredentialHeader" Loaded="CredentialGrid_Loaded" Padding="12,8" Background="{ThemeResource VaultTableHeaderBrush}">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="108" />
 												<ColumnDefinition Width="1.7*" />
@@ -354,24 +475,55 @@
 												<ColumnDefinition Width="1.2*" />
 												<ColumnDefinition Width="1.2*" />
 											</Grid.ColumnDefinitions>
-											<TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="Actions" />
-											<Border Grid.Column="1" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<Border Grid.Column="2" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<Border Grid.Column="3" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<Border Grid.Column="4" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<Border Grid.Column="5" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<Border Grid.Column="6" Width="1" Height="20" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.22" IsHitTestVisible="False" />
-											<TextBlock Grid.Column="1" HorizontalAlignment="Center" FontWeight="SemiBold" Text="Title" />
-											<TextBlock Grid.Column="2" HorizontalAlignment="Center" FontWeight="SemiBold" Text="Username" />
-											<TextBlock Grid.Column="3" HorizontalAlignment="Center" FontWeight="SemiBold" Text="Password" />
-											<TextBlock Grid.Column="4" HorizontalAlignment="Center" FontWeight="SemiBold" Text="2FA" />
-											<TextBlock Grid.Column="5" HorizontalAlignment="Center" FontWeight="SemiBold" Text="Notes" />
-											<TextBlock Grid.Column="6" HorizontalAlignment="Center" FontWeight="SemiBold" Text="Updated" />
+											<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Text="Actions"
+												AutomationProperties.AutomationId="CredentialActionsHeader" />
+											<Button x:Name="CredentialTitleHeader" Grid.Column="1" Content="Title" Tag="Title" Style="{StaticResource CredentialSortHeaderStyle}"
+												AutomationProperties.AutomationId="SortCredentialTitle" AutomationProperties.Name="Title" Click="CredentialSortHeader_Click" />
+											<Button x:Name="CredentialUsernameHeader" Grid.Column="2" Content="Username" Tag="Username" Style="{StaticResource CredentialSortHeaderStyle}"
+												AutomationProperties.AutomationId="SortCredentialUsername" AutomationProperties.Name="Username" Click="CredentialSortHeader_Click" />
+											<TextBlock Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Text="Password" />
+											<TextBlock Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Text="2FA" />
+											<Button Grid.Column="5" Content="Notes" Tag="Notes" Style="{StaticResource CredentialSortHeaderStyle}"
+												AutomationProperties.AutomationId="SortCredentialNotes" AutomationProperties.Name="Notes" Click="CredentialSortHeader_Click" />
+											<Button x:Name="CredentialUpdatedHeader" Grid.Column="6" Content="Updated" Tag="Updated" Style="{StaticResource CredentialSortHeaderStyle}"
+												AutomationProperties.AutomationId="SortCredentialUpdated" AutomationProperties.Name="Updated" Click="CredentialSortHeader_Click" />
+											<primitives:Thumb Grid.Column="1" Style="{StaticResource CredentialResizeHandleStyle}" Tag="Title" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialTitle" AutomationProperties.Name="Resize Title column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
+											<primitives:Thumb Grid.Column="2" Style="{StaticResource CredentialResizeHandleStyle}" Tag="Username" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialUsername" AutomationProperties.Name="Resize Username column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
+											<primitives:Thumb Grid.Column="3" Style="{StaticResource CredentialResizeHandleStyle}" Tag="Password" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialPassword" AutomationProperties.Name="Resize Password column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
+											<primitives:Thumb Grid.Column="4" Style="{StaticResource CredentialResizeHandleStyle}" Tag="TwoFactor" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialTwoFactor" AutomationProperties.Name="Resize 2FA column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
+											<primitives:Thumb Grid.Column="5" Style="{StaticResource CredentialResizeHandleStyle}" Tag="Notes" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialNotes" AutomationProperties.Name="Resize Notes column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
+											<primitives:Thumb Grid.Column="6" Style="{StaticResource CredentialResizeHandleStyle}" Tag="Updated" IsTabStop="True"
+												AutomationProperties.AutomationId="ResizeCredentialUpdated" AutomationProperties.Name="Resize Updated column"
+												DragStarted="CredentialResize_DragStarted" DragDelta="CredentialResize_DragDelta" DragCompleted="CredentialResize_DragCompleted"
+												KeyDown="CredentialResize_KeyDown" />
 										</Grid>
-										<ListView x:Name="CredentialList" Grid.Row="1" Margin="0,0,0,4" AutomationProperties.Name="Vault items" ItemContainerStyle="{StaticResource VaultDataRowContainerStyle}" ItemsSource="{x:Bind ViewModel.Vault.Items, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.Vault.SelectedItem, Mode=TwoWay}" SelectionMode="Single" DoubleTapped="VaultItems_DoubleTapped" KeyDown="VaultItems_KeyDown">
+										<ListView x:Name="CredentialList" Grid.Row="1" Margin="0,0,0,4" AutomationProperties.Name="Vault items"
+											ItemContainerStyle="{StaticResource VaultDataRowContainerStyle}" ItemsSource="{x:Bind ViewModel.Vault.Items, Mode=OneWay}"
+											SelectedItem="{x:Bind ViewModel.Vault.SelectedItem, Mode=TwoWay}" SelectionMode="Single"
+											DoubleTapped="VaultItems_DoubleTapped" PreviewKeyDown="VaultItems_PreviewKeyDown" GotFocus="CredentialList_GotFocus"
+											ContainerContentChanging="CredentialList_ContainerContentChanging">
+											<ListView.KeyboardAccelerators>
+												<KeyboardAccelerator Key="U" Modifiers="Control,Shift" ScopeOwner="{x:Bind CredentialList}" Invoked="CredentialCopy_Invoked" />
+												<KeyboardAccelerator Key="P" Modifiers="Control,Shift" ScopeOwner="{x:Bind CredentialList}" Invoked="CredentialCopy_Invoked" />
+											</ListView.KeyboardAccelerators>
 											<ListView.ItemTemplate>
 												<DataTemplate x:DataType="presentation:VaultItemListItem">
-													<Grid Loaded="VaultRow_Loaded" Padding="12,6" AutomationProperties.Name="{x:Bind Title}" ColumnSpacing="20">
+													<Grid Loaded="VaultRow_Loaded" Padding="12,6" AutomationProperties.Name="{x:Bind Title}">
 														<Grid.Resources>
 															<Style BasedOn="{StaticResource VaultRowIconButtonStyle}" TargetType="Button" />
 															<Style BasedOn="{StaticResource VaultRowSymbolStyle}" TargetType="FontIcon" />
@@ -406,7 +558,7 @@
 																<ColumnDefinition Width="Auto" />
 															</Grid.ColumnDefinitions>
 															<TextBlock VerticalAlignment="Center" Text="{x:Bind Username}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-															<Button Grid.Column="1" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyUsername', Id)}" AutomationProperties.Name="Copy username" Padding="0" Tag="{x:Bind Id}" Click="CopyUsernameRowButton_Click">
+															<Button Grid.Column="1" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyUsername', Id)}" AutomationProperties.Name="Copy username" ToolTipService.ToolTip="Copy username (Ctrl+Shift+U on a row)" Padding="0" Tag="{x:Bind Id}" Click="CopyUsernameRowButton_Click">
 																<FontIcon Glyph="&#xE8C8;" />
 															</Button>
 														</Grid>
@@ -420,7 +572,7 @@
 															<Button Grid.Column="1" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('ViewPassword', Id)}" AutomationProperties.Name="View password" Padding="0" Tag="{x:Bind Id}" Click="RevealPasswordRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasPassword), Mode=OneTime}">
 																<FontIcon Glyph="&#xE890;" />
 															</Button>
-															<Button Grid.Column="2" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyPassword', Id)}" AutomationProperties.Name="Copy password" Padding="0" Tag="{x:Bind Id}" Click="CopyPasswordRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasPassword), Mode=OneTime}">
+															<Button Grid.Column="2" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyPassword', Id)}" AutomationProperties.Name="Copy password" ToolTipService.ToolTip="Copy password (Ctrl+Shift+P on a row)" Padding="0" Tag="{x:Bind Id}" Click="CopyPasswordRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasPassword), Mode=OneTime}">
 																<FontIcon Glyph="&#xE8C8;" />
 															</Button>
 														</Grid>
@@ -455,102 +607,9 @@
 											</ListView.ItemTemplate>
 										</ListView>
 										<TextBlock Grid.Row="1" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{x:Bind ViewModel.Vault.EmptyMessage, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Vault.IsEmpty), Mode=OneWay}" />
-									</Grid>
-								</ScrollViewer>
-							</Border>
-						</Border>
-						<Grid x:Name="GroupTabStrip" Canvas.ZIndex="1" VerticalAlignment="Bottom" Margin="12,0,12,-1" SizeChanged="GroupTabStrip_SizeChanged">
-							<Grid.Resources>
-								<ResourceDictionary>
-									<ResourceDictionary.ThemeDictionaries>
-										<!-- Opaque fills prevent flashes during the native Button brush transition. -->
-										<ResourceDictionary x:Key="Light">
-											<StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="VaultGroupHoverBrush" />
-											<StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="VaultGroupBackgroundBrush" />
-											<StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="VaultGroupHoverTextBrush" />
-											<StaticResource x:Key="ButtonForegroundPressed" ResourceKey="VaultGroupTabTextBrush" />
-										</ResourceDictionary>
-										<ResourceDictionary x:Key="Dark">
-											<StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="VaultGroupHoverBrush" />
-											<StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="VaultGroupBackgroundBrush" />
-											<StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="VaultGroupHoverTextBrush" />
-											<StaticResource x:Key="ButtonForegroundPressed" ResourceKey="VaultGroupTabTextBrush" />
-										</ResourceDictionary>
-										<ResourceDictionary x:Key="HighContrast">
-											<StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="VaultGroupHoverBrush" />
-											<StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="VaultGroupBackgroundBrush" />
-											<StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="VaultGroupHoverTextBrush" />
-											<StaticResource x:Key="ButtonForegroundPressed" ResourceKey="VaultGroupTabTextBrush" />
-										</ResourceDictionary>
-									</ResourceDictionary.ThemeDictionaries>
-								</ResourceDictionary>
-							</Grid.Resources>
-							<Grid.RowDefinitions>
-								<RowDefinition Height="Auto" />
-								<RowDefinition Height="*" />
-							</Grid.RowDefinitions>
-							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="Auto" />
-								<ColumnDefinition Width="Auto" />
-								<ColumnDefinition Width="*" />
-								<ColumnDefinition Width="Auto" />
-							</Grid.ColumnDefinitions>
-							<Button x:Name="PreviousGroupTab" Grid.Column="1" Margin="4,0" MinWidth="32" Padding="8" AutomationProperties.AutomationId="BtnPreviousGroupTab" AutomationProperties.Name="Previous group tabs" ToolTipService.ToolTip="Previous group tabs" Click="PreviousGroupTab_Click">
-								<FontIcon FontSize="12" Glyph="&#xE76B;" />
-							</Button>
-							<ScrollViewer x:Name="GroupTabsScroller" Grid.Column="2" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" ViewChanged="GroupTabsScroller_ViewChanged" SizeChanged="GroupTabsScroller_SizeChanged" IsTabStop="False">
-								<StackPanel x:Name="ScrollableGroupTabs" Orientation="Horizontal" Spacing="4">
-									<Button x:Name="AllGroupTab" Style="{StaticResource VaultTabButtonStyle}" Padding="12,8,12,16" MinHeight="48" AutomationProperties.AutomationId="Group_All" AutomationProperties.Name="All credentials" ToolTipService.ToolTip="All credentials; appearance uses the app accent" Click="GroupHeaderButton_Click" Tag="{x:Bind ViewModel.Vault.AllGroup}" KeyDown="GroupTab_KeyDown" Loaded="GroupTab_Loaded" ActualThemeChanged="GroupTab_ActualThemeChanged" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0">
-										<Grid ColumnSpacing="8">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="Auto" />
-												<ColumnDefinition Width="*" />
-												<ColumnDefinition Width="Auto" />
-											</Grid.ColumnDefinitions>
-											<Border Width="8" Height="8" CornerRadius="2" VerticalAlignment="Center" Visibility="Collapsed" />
-											<TextBlock Grid.Column="1" Text="All" TextTrimming="CharacterEllipsis" />
-											<TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Vault.AllGroup.CountText, Mode=OneWay}" />
-										</Grid>
-									</Button>
-									<ItemsRepeater x:Name="GroupTabsRepeater" ItemsSource="{x:Bind ViewModel.Vault.GroupTabs, Mode=OneWay}" ElementPrepared="GroupTabsRepeater_ElementPrepared">
-										<ItemsRepeater.Layout>
-											<StackLayout Orientation="Horizontal" Spacing="4" />
-										</ItemsRepeater.Layout>
-										<ItemsRepeater.ItemTemplate>
-											<DataTemplate x:DataType="presentation:VaultItemGroup">
-												<Button Style="{StaticResource VaultTabButtonStyle}" Padding="12,8,12,16" MinHeight="48" MaxWidth="220" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="{x:Bind local:MainPage.GroupAutomationId(Id)}" AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}" Click="GroupHeaderButton_Click" Tag="{x:Bind}" KeyDown="GroupTab_KeyDown" Loaded="GroupTab_Loaded" ActualThemeChanged="GroupTab_ActualThemeChanged">
-													<Grid ColumnSpacing="8">
-														<Grid.ColumnDefinitions>
-															<ColumnDefinition Width="Auto" />
-															<ColumnDefinition Width="*" />
-															<ColumnDefinition Width="Auto" />
-														</Grid.ColumnDefinitions>
-														<Border Width="8" Height="8" CornerRadius="2" VerticalAlignment="Center" Visibility="Collapsed" />
-														<TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-														<TextBlock Grid.Column="2" Text="{x:Bind CountText, Mode=OneWay}" />
-													</Grid>
-													<Button.ContextFlyout>
-														<MenuFlyout>
-															<MenuFlyoutItem Click="RenameGroupMenuItem_Click" Tag="{x:Bind}" Text="Rename tab" />
-															<MenuFlyoutItem Click="ChangeGroupColorMenuItem_Click" Tag="{x:Bind}" Text="Change tab color" />
-															<MenuFlyoutItem Click="DeleteGroupMenuItem_Click" Tag="{x:Bind}" Text="Delete group" />
-														</MenuFlyout>
-													</Button.ContextFlyout>
-												</Button>
-											</DataTemplate>
-										</ItemsRepeater.ItemTemplate>
-									</ItemsRepeater>
-								</StackPanel>
-							</ScrollViewer>
-							<Button x:Name="NextGroupTab" Grid.Column="3" Margin="4,0" MinWidth="32" Padding="8" AutomationProperties.AutomationId="BtnNextGroupTab" AutomationProperties.Name="Next group tabs" ToolTipService.ToolTip="Next group tabs" Click="NextGroupTab_Click">
-								<FontIcon FontSize="12" Glyph="&#xE76C;" />
-							</Button>
-						</Grid>
-						<StackPanel x:Name="VaultActions" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
-							<Button AutomationProperties.AutomationId="BtnAddGroup" AutomationProperties.Name="Create group" Click="AddGroupButton_Click" Content="Create group" />
-							<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnAddItem" AutomationProperties.Name="Add vault item" Click="AddItemButton_Click" Content="Add item" />
-						</StackPanel>
-					</Grid>
+							</Grid>
+						</ScrollViewer>
+					</Border>
 				</Grid>
 
 				<Grid x:Name="TrashPage" Grid.Row="1" Padding="24" Visibility="Collapsed" RowSpacing="16">
@@ -1080,9 +1139,11 @@
 									<ComboBoxItem Content="Light" />
 									<ComboBoxItem Content="Dark" />
 								</local:AppComboBox>
-								<local:AppComboBox x:Name="GroupTabPlacement" Header="Vault layout" AutomationProperties.AutomationId="CmbGroupTabPlacement" AutomationProperties.Name="Vault layout" SelectionChanged="GroupTabPlacement_SelectionChanged">
-									<ComboBoxItem Content="Horizontal" />
-									<ComboBoxItem Content="Vertical" />
+								<local:AppComboBox x:Name="CredentialDensityInput" Header="Vault table density" AutomationProperties.Name="Vault table density"
+									AutomationProperties.AutomationId="CmbCredentialDensity" SelectionChanged="CredentialDensityInput_SelectionChanged">
+									<ComboBoxItem Content="Compact" />
+									<ComboBoxItem Content="Standard" />
+									<ComboBoxItem Content="Comfortable" />
 								</local:AppComboBox>
 							</StackPanel>
 						</Border>

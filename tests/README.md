@@ -23,9 +23,9 @@ The three opt-in Core fixture tests do nothing unless `PASSWORDTOOL_UI_TEST_DIRE
 
 | Script | Coverage |
 | --- | --- |
-| `Test-AppearanceUi.ps1` | Theme/tab persistence, ComboBox first-click selection and downward placement, two/three-button modal order, editor drafts and navigation |
+| `Test-AppearanceUi.ps1` | Theme persistence, group chips, header sorting, grid width, column visibility and density, modal order, editor drafts and navigation |
 | `Test-WorkspaceUi.ps1` | Inline generation defaults, option/type invalidation, copy and keyboard guards, hash/verify/inspect, sensitive output reset, backup/settings geometry and locked/unlocked Add/Ctrl+N |
-| `Test-VaultUi.ps1` | Search/filter defaults, read-only details, duplication, group moves, Trash/Restore/delete and password-only table re-unlock |
+| `Test-VaultUi.ps1` | Group chips with Search and Favorites, keyboard navigation and copy, read-only details, duplication, group moves, Trash/Restore/delete and password-only table re-unlock |
 | `Test-TotpFlyoutUi.ps1` | Code grouping, timer renewal, setup validation and accessible help |
 | `Test-EditorLockSecurityUi.ps1` | Real one-minute timeout with/without draft TOTP, draft dismissal, cancelled/incorrect re-unlock and a fresh empty editor |
 | `Test-SnapshotRestoreSecurityUi.ps1` | Current/historical password clearing after cancel, retained-input retries after validation failures, paired restore, session end and restored sign-in credentials |
@@ -47,6 +47,8 @@ Remove-Item Env:PASSWORDTOOL_UI_TEST_DIRECTORY
 ```
 
 Use a fresh fixture for independent batches, and keep the app in the foreground for pointer/keyboard checks. Vault tests permanently delete only the copy they create. Scripts verify the exact `YourSafeDisposableUiTest` HelpText directory before driving the app and treat a WinApp wait timeout as failure even when its exit code is zero. Captures/results are ignored; Vault, Appearance and Workspace write under `<TestDirectory>/ui-results`, TOTP writes under `<TestDirectory>`.
+
+Pass `-SkipScreenshots` to the Vault or Appearance batch to run functional checks without captures. Use `-GridOnly` for the Appearance checks that exercise sorting, resizing, column visibility and density. To verify grid settings after relaunch, rerun the Appearance batch with `-VerifyGridPreferencesAfterRelaunch` against the same fixture, window width and capture label.
 
 Authentication Validation starts before sign-in. `Setup` needs a fresh empty directory launched with `PASSWORDTOOL_UI_TEST_DIRECTORY`; do not seed it. `Recovery` uses `Create_opt_in_disposable_ui_vault`, which writes `ui-test-credentials.json` containing its synthetic Recovery Key. That receipt is test data only and never contains a real user's credentials. Build and launch explicitly with `-c Debug`; Release ignores the disposable-vault environment variable.
 

@@ -88,7 +88,8 @@ public sealed partial class MainPage : Page
             autofillApproval.PendingChanged += AutofillApproval_PendingChanged;
             AutofillApproval_PendingChanged();
             SyncAppearanceInputs();
-            ApplyGroupTabPlacement();
+            UpdateGroupChips();
+            UpdateCredentialSortHeaders();
             ApplyShellState();
             FocusCurrentAuthenticationStep();
         };
@@ -128,30 +129,6 @@ public sealed partial class MainPage : Page
             Convert.ToByte(value.Substring(5, 2), 16)));
     private static Brush GroupTextBrush(string value) => GroupBrush(AppearanceSettings.TextColorFor(value));
 
-    private void VaultRow_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is not DependencyObject row) return;
-        ApplyVaultIconHover(row);
-        if (row is Grid grid) ApplyCredentialColumns(grid);
-    }
-
-    private void CredentialGrid_Loaded(object sender, RoutedEventArgs e) => ApplyCredentialColumns((Grid)sender);
-
-    private void CredentialTable_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        ApplyCredentialColumns(CredentialHeader);
-        for (var index = 0; index < CredentialList.Items.Count; index++)
-            if (CredentialList.ContainerFromIndex(index) is ListViewItem { ContentTemplateRoot: Grid row }) ApplyCredentialColumns(row);
-    }
-
-    private void ApplyCredentialColumns(Grid grid)
-    {
-        if (grid is null || CredentialTable is null) return;
-        var widths = CredentialColumns.Calculate(CredentialTable.ActualWidth - 16);
-        for (var index = 0; index < widths.Length; index++)
-            grid.ColumnDefinitions[index].Width = new GridLength(widths[index]);
-    }
-
     private void ApplyVaultIconHover(DependencyObject parent)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
@@ -169,83 +146,26 @@ public sealed partial class MainPage : Page
 
     private void Vault_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(VaultWorkspaceViewModel.IsVerticalTabs)) ApplyGroupTabPlacement();
         if (e.PropertyName == nameof(VaultWorkspaceViewModel.SelectedGroup))
         {
-            UpdateGroupTabs();
+            UpdateGroupChips();
             DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
         }
+
+        if (e.PropertyName == nameof(VaultWorkspaceViewModel.SelectedSortOrder))
+            UpdateCredentialSortHeaders();
     }
 
     private void UiSettings_ColorValuesChanged(Windows.UI.ViewManagement.UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(UpdateGroupTabs);
+        DispatcherQueue.TryEnqueue(UpdateGroupChips);
 
     private static string DisplayGroupName(VaultItemGroup group) => group.Name;
-    private static string? GroupColor(VaultItemGroup group) => group.IsAll ? null : group.AccentColor;
-    private string? DisplayGroupColor(VaultItemGroup group) => accessibility.HighContrast ? null : GroupColor(group);
-
-    private void UpdateGroupTab(Button button)
-    {
-        if (button.Tag is not VaultItemGroup group) return;
-        var selected = group == ViewModel.Vault.SelectedGroup;
-        button.ClearValue(Control.BackgroundProperty);
-        button.ClearValue(Control.ForegroundProperty);
-        button.ClearValue(Control.BorderBrushProperty);
-        button.Style = (Style)Resources[selected ? "VaultSelectedTabButtonStyle" : "VaultTabButtonStyle"];
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, DisplayGroupName(group));
-        ToolTipService.SetToolTip(button, DisplayGroupName(group));
-        if (button.Content is Grid label && label.Children.OfType<TextBlock>().FirstOrDefault() is { } title)
-            title.Text = DisplayGroupName(group);
-        if (button.Content is Grid content && content.Children.OfType<Border>().FirstOrDefault() is { } marker)
-        {
-            marker.Visibility = DisplayGroupColor(group) is null ? Visibility.Collapsed : Visibility.Visible;
-            if (DisplayGroupColor(group) is { } markerColor) marker.Background = GroupBrush(markerColor);
-        }
-        if (selected && DisplayGroupColor(group) is { Length: > 0 } color)
-        {
-            button.Background = GroupBrush(color);
-            button.BorderBrush = button.Background;
-            button.Foreground = GroupTextBrush(color);
-        }
-        button.MinHeight = ViewModel.Vault.IsVerticalTabs ? 40 : 48;
-        button.Padding = ViewModel.Vault.IsVerticalTabs ? new Thickness(12, 8, 12, 8) : new Thickness(12, 8, 12, 16);
-        button.BorderThickness = ViewModel.Vault.IsVerticalTabs ? new Thickness(1, 1, selected ? 0 : 1, 1) : new Thickness(1, 1, 1, selected ? 0 : 1);
-        button.CornerRadius = ViewModel.Vault.IsVerticalTabs ? new CornerRadius(6, 0, 0, 6) : new CornerRadius(6, 6, 0, 0);
-        button.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, selected ? "Selected" : "Not selected");
-    }
-
-    private void UpdateGroupTabs()
-    {
-        if (GroupTabsRepeater is null) return;
-        UpdateGroupTab(AllGroupTab);
-        for (var index = 0; index < ViewModel.Vault.GroupTabs.Count; index++)
-            if (GroupTabsRepeater.TryGetElement(index) is Button button) UpdateGroupTab(button);
-        GroupTableFrame.ClearValue(Border.BackgroundProperty);
-    }
-
-    private void GroupTab_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button button) UpdateGroupTab(button);
-    }
-
-    private void GroupTab_ActualThemeChanged(FrameworkElement sender, object args) => UpdateGroupTabs();
-
-    private void GroupTabsRepeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
-    {
-        if (args.Element is Button button) UpdateGroupTab(button);
-    }
-
-    private void GroupTabPlacement_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!updatingAppearanceInputs && GroupTabPlacement.SelectedIndex >= 0)
-            SaveAppearance(appearance.Settings with { IsVerticalTabs = GroupTabPlacement.SelectedIndex == 1 });
-    }
+    private static string? GroupColor(VaultItemGroup group) => group.AccentColor;
 
     private void Appearance_Changed(object? sender, EventArgs e)
     {
         SyncAppearanceInputs();
-        UpdateGroupTabs();
+        UpdateGroupChips();
     }
 
     private void SyncAppearanceInputs()
@@ -254,8 +174,8 @@ public sealed partial class MainPage : Page
         try
         {
             AppThemeInput.SelectedIndex = (int)appearance.Settings.Theme;
-            GroupTabPlacement.SelectedIndex = appearance.Settings.IsVerticalTabs ? 1 : 0;
-            ViewModel.Vault.IsVerticalTabs = appearance.Settings.IsVerticalTabs;
+            CredentialDensityInput.SelectedIndex = (int)appearance.Settings.Grid.Density;
+            UpdateCredentialLayout();
         }
         finally { updatingAppearanceInputs = false; }
     }
@@ -277,92 +197,6 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void ApplyGroupTabPlacement()
-    {
-        if (GroupTabStrip is null) return;
-        var vertical = ViewModel.Vault.IsVerticalTabs;
-        GroupContainer.RowSpacing = vertical ? 8 : 0;
-        GroupTabStrip.VerticalAlignment = vertical ? VerticalAlignment.Stretch : VerticalAlignment.Bottom;
-        Grid.SetRow(GroupTableFrame, 1);
-        Grid.SetColumn(GroupTableFrame, vertical ? 1 : 0);
-        Grid.SetRowSpan(GroupTableFrame, 1);
-        Grid.SetColumnSpan(GroupTableFrame, vertical ? 1 : 2);
-        Grid.SetRow(GroupTabStrip, vertical ? 1 : 0);
-        Grid.SetRowSpan(GroupTabStrip, 1);
-        Grid.SetColumnSpan(GroupTabStrip, 1);
-        GroupContainer.ColumnDefinitions[0].Width = new GridLength(1, vertical ? GridUnitType.Auto : GridUnitType.Star);
-        GroupContainer.ColumnDefinitions[1].Width = new GridLength(1, vertical ? GridUnitType.Star : GridUnitType.Auto);
-        GroupTabStrip.Width = vertical ? 180 : double.NaN;
-        GroupTabStrip.Margin = vertical ? new Thickness(0, 12, -1, 12) : new Thickness(12, 0, 12, -1);
-        AllGroupTab.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        ScrollableGroupTabs.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        Grid.SetRow(GroupTabsScroller, vertical ? 1 : 0);
-        Grid.SetColumn(GroupTabsScroller, vertical ? 0 : 2);
-        Grid.SetColumnSpan(GroupTabsScroller, vertical ? 4 : 1);
-        GroupTabsScroller.Margin = vertical ? new Thickness(0, 4, 0, 0) : new Thickness(4, 0, 0, 0);
-        GroupTabsScroller.HorizontalScrollMode = vertical ? ScrollMode.Disabled : ScrollMode.Enabled;
-        GroupTabsScroller.HorizontalScrollBarVisibility = vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden;
-        GroupTabsScroller.VerticalScrollMode = vertical ? ScrollMode.Enabled : ScrollMode.Disabled;
-        GroupTabsScroller.VerticalScrollBarVisibility = vertical ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        ((StackLayout)GroupTabsRepeater.Layout).Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        GroupTabsScroller.ChangeView(0, 0, null, disableAnimation: true);
-        UpdateGroupTabs();
-        DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
-    }
-
-    private void BringActiveGroupIntoView()
-    {
-        var index = ViewModel.Vault.GroupTabs.IndexOf(ViewModel.Vault.SelectedGroup);
-        if (index >= 0)
-        {
-            var element = GroupTabsRepeater.GetOrCreateElement(index);
-            GroupTabsRepeater.UpdateLayout();
-            element.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-        }
-        else AllGroupTab.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-        UpdateTabOverflow();
-    }
-
-    private void UpdateTabOverflow()
-    {
-        if (GroupTabsScroller is null) return;
-        var show = !ViewModel.Vault.IsVerticalTabs && GroupTabsScroller.ScrollableWidth > 1;
-        PreviousGroupTab.Visibility = NextGroupTab.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        PreviousGroupTab.IsEnabled = GroupTabsScroller.HorizontalOffset > 1;
-        NextGroupTab.IsEnabled = GroupTabsScroller.HorizontalOffset < GroupTabsScroller.ScrollableWidth - 1;
-    }
-
-    private void GroupTabsScroller_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e) => UpdateTabOverflow();
-    private void GroupTabsScroller_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTabOverflow();
-    private void GroupTabStrip_SizeChanged(object sender, SizeChangedEventArgs e) => DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
-    private void PreviousGroupTab_Click(object sender, RoutedEventArgs e) => ScrollGroupTabs(-1);
-    private void NextGroupTab_Click(object sender, RoutedEventArgs e) => ScrollGroupTabs(1);
-    private void ScrollGroupTabs(int direction) => GroupTabsScroller.ChangeView(
-        Math.Clamp(GroupTabsScroller.HorizontalOffset + direction * Math.Max(120, GroupTabsScroller.ViewportWidth * 0.75), 0, GroupTabsScroller.ScrollableWidth), null, null);
-    private void ClearVaultFilters_Click(object sender, RoutedEventArgs e) => ViewModel.Vault.ResetToDefaultView();
-
-    private void GroupTab_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: VaultItemGroup group }) return;
-        var vertical = ViewModel.Vault.IsVerticalTabs;
-        var index = group.IsAll ? 0 : ViewModel.Vault.GroupTabs.IndexOf(group) + 1;
-        var next = e.Key switch
-        {
-            Windows.System.VirtualKey.Home => 0,
-            Windows.System.VirtualKey.End => ViewModel.Vault.GroupTabs.Count,
-            Windows.System.VirtualKey.Left when !vertical => index - 1,
-            Windows.System.VirtualKey.Right when !vertical => index + 1,
-            Windows.System.VirtualKey.Up when vertical => index - 1,
-            Windows.System.VirtualKey.Down when vertical => index + 1,
-            _ => -1
-        };
-        if (next < 0 || next > ViewModel.Vault.GroupTabs.Count) return;
-        e.Handled = true;
-        ViewModel.Vault.SelectGroup(next == 0 ? ViewModel.Vault.AllGroup : ViewModel.Vault.GroupTabs[next - 1]);
-        var target = next == 0 ? AllGroupTab : (Button)GroupTabsRepeater.GetOrCreateElement(next - 1);
-        target.Focus(FocusState.Keyboard);
-        BringActiveGroupIntoView();
-    }
 
     private async void UnlockButton_Click(object sender, RoutedEventArgs e)
     {
@@ -483,17 +317,36 @@ public sealed partial class MainPage : Page
         finally { VaultLockButton.IsEnabled = true; UpdateVaultLockButton(); }
     }
 
-    private void UpdateVaultLockButton(bool hover = false)
+    private bool vaultLockButtonHovered;
+
+    private void VaultLockButton_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        vaultLockButtonHovered = true;
+        UpdateVaultLockButton();
+    }
+
+    private void VaultLockButton_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        vaultLockButtonHovered = false;
+        UpdateVaultLockButton();
+    }
+
+    private void UpdateVaultLockButton()
     {
         var locked = ViewModel.IsTableLocked;
         VaultLockLabel.Text = locked ? "Unlock vault" : "Lock vault";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(VaultLockButton, VaultLockLabel.Text);
-        VaultLockIcon.Glyph = locked != hover ? "\uE72E" : "\uE785";
+        VaultLockIcon.Glyph = locked != vaultLockButtonHovered ? "\uE72E" : "\uE785";
         UpdateVaultLockStatus();
     }
 
     private void UpdateVaultLockStatus()
     {
+        var locked = ViewModel.IsTableLocked;
+        var status = locked ? "Vault locked" : "Vault unlocked";
+        if (VaultLockStatus.Text != status) VaultLockStatus.Text = status;
+        VaultLockedIndicator.Visibility = BoolToVisibility(locked);
+        VaultUnlockedIndicator.Visibility = InvertBoolToVisibility(locked);
         var remaining = ViewModel.VaultLockRemaining;
         if (remaining is { } time)
         {
@@ -510,9 +363,6 @@ public sealed partial class MainPage : Page
         }
         EditorLockWarning.IsOpen = ViewModel.CurrentRoute == AppRoute.ItemEditor && remaining is { TotalSeconds: <= 15 };
     }
-
-    private void VaultLockButton_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => UpdateVaultLockButton(true);
-    private void VaultLockButton_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => UpdateVaultLockButton();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1065,6 +915,7 @@ public sealed partial class MainPage : Page
 
     private void ApplyRoute(AppRoute route)
     {
+        var returningFromEditor = route == AppRoute.Vault && EditorPage.Visibility == Visibility.Visible;
         if (route != AppRoute.Settings && SettingsPage.Visibility == Visibility.Visible) ClearSettingsInputs();
         if (route != AppRoute.Backup && BackupPage.Visibility == Visibility.Visible) ClearBackupInputs();
         if (route != AppRoute.HashTool) ResetToolGenerator();
@@ -1085,6 +936,8 @@ public sealed partial class MainPage : Page
         BackupPage.Visibility = route == AppRoute.Backup ? Visibility.Visible : Visibility.Collapsed;
         SecurityCheckPage.Visibility = route == AppRoute.SecurityCheck ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = route == AppRoute.Settings ? Visibility.Visible : Visibility.Collapsed;
+        if (returningFromEditor)
+            DispatcherQueue.TryEnqueue(RestoreCredentialFocus);
         if (route == AppRoute.Settings)
         {
             RefreshStartupSetting();
@@ -1115,29 +968,17 @@ public sealed partial class MainPage : Page
         if (sender is ListView { SelectedItem: VaultItemListItem item }) await OpenEditorAsync(item.Id);
     }
 
-    private async void VaultItems_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != Windows.System.VirtualKey.Enter) return;
-        e.Handled = true;
-        if (sender is ListView { SelectedItem: VaultItemListItem item }) await OpenEditorAsync(item.Id);
-    }
-
     private async Task OpenSelectedEditorAsync()
     {
         if (ViewModel.Vault.SelectedItem is not { } selected) return;
         await OpenEditorAsync(selected.Id);
     }
 
-    private void GroupHeaderButton_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is VaultItemGroup group) ViewModel.Vault.SelectGroup(group);
-    }
-
     private async void RenameGroupMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not VaultItemGroup { Id: { } id, IsAll: false } group) return;
         var version = ViewModel.LifecycleVersion;
-        var name = await PromptAsync("Rename tab", "Tab name", DisplayGroupName(group), "Confirm", "TxtTabName", id);
+        var name = await PromptAsync("Rename group", "Group name", DisplayGroupName(group), "Confirm", "TxtTabName", id);
         if (name is null || !ViewModel.IsCurrentUnlock(version)) return;
         await ViewModel.UpdateGroupAsync(id, name, group.AccentColor);
     }
@@ -1151,7 +992,7 @@ public sealed partial class MainPage : Page
         await ViewModel.UpdateGroupAsync(id, group.Name, chosen.Color);
     }
 
-    private async Task<(bool Confirmed, string? Color)> PickColorAsync(string tabName, string? current)
+    private async Task<(bool Confirmed, string? Color)> PickColorAsync(string groupName, string? current)
     {
         var picker = new ColorPicker
         {
@@ -1166,14 +1007,14 @@ public sealed partial class MainPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, "Choose a color");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(input, "TxtGroupColorHex");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(error, "GroupColorError");
-        var previewText = new TextBlock { Text = tabName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var previewText = new TextBlock { Text = groupName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         var preview = new Border { Child = previewText, Padding = new Thickness(16, 8, 16, 8), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(preview, "TabColorPreview");
         void UpdatePreview(string color)
         {
             preview.Background = GroupBrush(color);
             previewText.Foreground = GroupTextBrush(color);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, $"Preview: {tabName}, {color}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, $"Preview: {groupName}, {color}");
         }
         UpdatePreview(current ?? AppearanceSettings.DefaultAccent);
         var panel = new StackPanel { Spacing = 12 };
@@ -1183,7 +1024,7 @@ public sealed partial class MainPage : Page
         panel.Children.Add(picker);
         var dialog = new AppContentDialog
         {
-            Title = $"Color for {tabName}", Content = panel, PrimaryButtonText = "Save",
+            Title = $"Color for {groupName}", Content = panel, PrimaryButtonText = "Save",
             SecondaryButtonText = "Reset color", CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary
         };
@@ -1237,7 +1078,7 @@ public sealed partial class MainPage : Page
         {
             var name = input.Text.Trim();
             var message = name.Length == 0 ? "Enter a group name."
-                : ViewModel.Vault.GroupTabs.Any(group => group.Id != groupId && string.Equals(group.Name, name, StringComparison.CurrentCultureIgnoreCase))
+                : ViewModel.Vault.Groups.Any(group => group.Id != groupId && string.Equals(group.Name, name, StringComparison.CurrentCultureIgnoreCase))
                     ? "A group with this name already exists." : string.Empty;
             args.Cancel = message.Length > 0;
             if (args.Cancel) InlineValidation.SetError(input, error, message);

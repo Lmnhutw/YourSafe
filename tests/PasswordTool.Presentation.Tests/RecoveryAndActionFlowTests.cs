@@ -144,7 +144,7 @@ public sealed class RecoveryAndActionFlowTests
         using var context = new Context();
         var original = context.Vault.AddGroup("Original");
         await context.Shell.Vault.RefreshAsync();
-        context.Shell.Vault.SelectGroup(context.Shell.Vault.GroupTabs.Single(group => group.Id == original.Id));
+        context.Shell.Vault.SelectGroup(context.Shell.Vault.Groups.Single(group => group.Id == original.Id));
 
         var created = await context.Shell.CreateGroupAsync("New group");
 

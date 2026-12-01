@@ -22,7 +22,7 @@ public sealed class VaultWorkspaceViewModelTests : IDisposable
         personal = vault.AddGroup("Personal");
         vault.AddGroup("Empty");
         vault.AddItem(new VaultItem { Title = "GitHub work", Username = "work-user", Password = "test-password", GroupId = work.Id, IsFavorite = true });
-        vault.AddItem(new VaultItem { Title = "Alpha", Password = "test-password", GroupId = work.Id });
+        vault.AddItem(new VaultItem { Title = "Alpha", Username = "alpha-user", Password = "test-password", GroupId = work.Id });
         vault.AddItem(new VaultItem { Title = "GitHub personal", Password = "test-password", GroupId = personal.Id });
         vault.AddItem(new VaultItem { Title = "Recovery", Type = VaultItemType.RecoveryCodes, RecoveryCodes = ["test-code-1", "test-code-2"] });
         workspace = new(new AppFlowCoordinator(vault, runner, totp));
@@ -47,172 +47,153 @@ public sealed class VaultWorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Clear_filters_availability_tracks_resettable_state_without_changing_layout()
+    public async Task Clear_filters_resets_group_search_favorites_and_sort()
     {
         await workspace.RefreshAsync();
         Assert.False(workspace.CanClearFilters);
-        workspace.IsVerticalTabs = true;
+        var defaultSort = Sort(VaultSortOrder.TitleAscending);
+        var sort = Sort(VaultSortOrder.TitleDescending);
+        workspace.SelectedSortOrder = sort;
+        Assert.True(workspace.CanClearFilters);
+        workspace.SelectedSortOrder = defaultSort;
+        Assert.True(workspace.CanClearFilters);
+        workspace.SelectedSortOrder = sort;
+
         workspace.SearchText = "github";
+        workspace.FavoritesOnly = true;
+        workspace.SelectGroup(Group(work.Id));
         Assert.True(workspace.CanClearFilters);
-        workspace.ResetToDefaultView();
-        Assert.False(workspace.CanClearFilters);
-        Assert.True(workspace.IsVerticalTabs);
-        workspace.SearchText = "   ";
-        Assert.True(workspace.CanClearFilters);
-        workspace.ResetToDefaultView();
+        workspace.ClearFilters();
+
+        Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
         Assert.Equal(string.Empty, workspace.SearchText);
-        workspace.SelectedSortOrder = workspace.SortOrders[1];
-        Assert.True(workspace.CanClearFilters);
-        workspace.ResetToDefaultView();
-        workspace.SelectGroup(Tab(work.Id));
-        Assert.True(workspace.CanClearFilters);
+        Assert.False(workspace.FavoritesOnly);
+        Assert.Same(defaultSort, workspace.SelectedSortOrder);
+        Assert.False(workspace.CanClearFilters);
+        Assert.Equal(["Alpha", "GitHub personal", "GitHub work", "Recovery"], workspace.Items.Select(item => item.Title));
     }
 
     [Fact]
-    public async Task Defaults_show_all_sorted_and_tabs_include_empty_groups()
+    public async Task Defaults_show_all_sorted_and_chips_include_empty_groups()
     {
         await workspace.RefreshAsync();
         Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
-        Assert.False(workspace.FilterByGroup);
-        Assert.False(workspace.IsVerticalTabs);
+        Assert.False(workspace.FavoritesOnly);
         Assert.Equal(["Alpha", "GitHub personal", "GitHub work", "Recovery"], workspace.Items.Select(item => item.Title));
-        Assert.Equal(["Work", "Personal", "Empty"], workspace.GroupTabs.Select(group => group.Name));
+        Assert.Equal(["Work", "Personal", "Empty"], workspace.Groups.Select(group => group.Name));
         Assert.Equal(["All", "Work", "Personal", "Empty"], workspace.GroupOptions.Select(group => group.Label));
         Assert.Null(workspace.GroupOptions[0].GroupId);
-        Assert.All(workspace.GroupTabs, group => Assert.NotNull(group.Id));
+        Assert.All(workspace.Groups, group => Assert.NotNull(group.Id));
         Assert.Equal(4, workspace.AllGroup.Count);
-        Assert.Equal(0, workspace.GroupTabs.Single(group => group.Name == "Empty").Count);
-        workspace.SelectGroup(workspace.GroupTabs.Single(group => group.Name == "Empty"));
+        var empty = workspace.Groups.Single(group => group.Name == "Empty");
+        Assert.Equal(0, empty.Count);
+        workspace.SelectGroup(empty);
         Assert.Empty(workspace.Items);
         Assert.True(workspace.IsEmpty);
-    }
-
-    [Fact]
-    public async Task Scoped_search_and_view_filter_stay_in_selected_group_and_all_includes_unassigned_items()
-    {
-        await workspace.RefreshAsync();
-        workspace.FilterByGroup = true;
-        workspace.SelectGroup(Tab(work.Id));
-        workspace.SearchText = "github";
-        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
-        Assert.Equal(work.Id, workspace.SelectedGroup.Id);
-        workspace.SelectedViewFilter = workspace.ViewFilters[1];
-        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
-        workspace.SelectGroup(Tab(personal.Id));
-        Assert.Empty(workspace.Items);
-        workspace.ResetToDefaultView();
-        workspace.FilterByGroup = true;
-        workspace.SelectedViewFilter = workspace.ViewFilters[3];
-        Assert.Equal("Recovery", Assert.Single(workspace.Items).Title);
-        Assert.True(workspace.SelectedGroup.IsAll);
-        Assert.Null(Assert.Single(workspace.Items).GroupId);
-    }
-
-    [Fact]
-    public async Task Global_filter_moves_to_all_and_group_click_starts_fresh_scoped_view()
-    {
-        await workspace.RefreshAsync();
-        workspace.SelectGroup(Tab(work.Id));
-        Assert.Equal(2, workspace.Items.Count);
-        workspace.SearchText = "github";
-        Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
-        Assert.Equal(2, workspace.Items.Count);
-        workspace.SelectedSortOrder = workspace.SortOrders[1];
-        workspace.SelectedViewFilter = workspace.ViewFilters[2];
-        workspace.SelectGroup(Tab(work.Id));
-        Assert.True(workspace.FilterByGroup);
-        Assert.Equal(work.Id, workspace.SelectedGroup.Id);
-        Assert.Equal(string.Empty, workspace.SearchText);
-        Assert.Equal(VaultViewFilter.All, workspace.SelectedViewFilter.Value);
-        Assert.Equal(VaultSortOrder.TitleAscending, workspace.SelectedSortOrder.Value);
-        Assert.Equal(["Alpha", "GitHub work"], workspace.Items.Select(item => item.Title));
-    }
-
-    [Fact]
-    public async Task Flag_toggle_resets_view_but_keeps_the_new_flag()
-    {
-        await workspace.RefreshAsync();
-        foreach (var flag in new[] { true, false })
-        {
-            workspace.SelectGroup(Tab(work.Id));
-            workspace.SearchText = "github";
-            workspace.SelectedSortOrder = workspace.SortOrders[1];
-            workspace.FilterByGroup = flag;
-            AssertDefaultView();
-            Assert.Equal(flag, workspace.FilterByGroup);
-        }
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("  ")]
-    public async Task Clearing_search_preserves_group_filter_and_sort(string clearedSearch)
-    {
-        await workspace.RefreshAsync();
-        workspace.FilterByGroup = true;
-        workspace.SelectGroup(Tab(work.Id));
-        workspace.SelectedViewFilter = workspace.ViewFilters[1];
-        workspace.SelectedSortOrder = workspace.SortOrders[1];
-        workspace.SearchText = "no matching title";
-        Assert.Empty(workspace.Items);
-        Assert.Equal("No items match this view.", workspace.EmptyMessage);
-        workspace.SearchText = clearedSearch;
-        Assert.True(workspace.FilterByGroup);
-        Assert.Equal(work.Id, workspace.SelectedGroup.Id);
-        Assert.Equal(VaultViewFilter.Favorites, workspace.SelectedViewFilter.Value);
-        Assert.Equal(VaultSortOrder.TitleDescending, workspace.SelectedSortOrder.Value);
-        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task View_reset_and_clear_filters_keep_their_explicit_reset_behavior(bool clearAll)
+    public async Task Group_search_favorites_and_sort_compose_in_either_order(bool groupFirst)
     {
         await workspace.RefreshAsync();
-        workspace.FilterByGroup = true;
-        workspace.SelectGroup(Tab(work.Id));
+        var group = Group(work.Id);
+        var sort = Sort(VaultSortOrder.UsernameDescending);
+        if (groupFirst) workspace.SelectGroup(group);
+
         workspace.SearchText = "github";
-        workspace.SelectedViewFilter = workspace.ViewFilters[1];
-        workspace.SelectedSortOrder = workspace.SortOrders[1];
-        if (clearAll) workspace.ResetToDefaultView();
-        else workspace.SelectedViewFilter = workspace.ViewFilters[0];
-        AssertDefaultView();
-        Assert.Equal(!clearAll, workspace.FilterByGroup);
+        workspace.FavoritesOnly = true;
+        workspace.SelectedSortOrder = sort;
+        if (!groupFirst) workspace.SelectGroup(group);
+
+        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
+        workspace.SelectGroup(Group(personal.Id));
+        Assert.Empty(workspace.Items);
+        workspace.SelectGroup(workspace.AllGroup);
+        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
+        Assert.Equal("github", workspace.SearchText);
+        Assert.True(workspace.FavoritesOnly);
+        Assert.Same(sort, workspace.SelectedSortOrder);
+
+        workspace.FavoritesOnly = false;
+        Assert.Equal("github", workspace.SearchText);
+        Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
+        Assert.Equal(["GitHub work", "GitHub personal"], workspace.Items.Select(item => item.Title));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Clearing_search_preserves_group_favorites_and_sort(string clearedSearch)
+    {
+        await workspace.RefreshAsync();
+        workspace.SelectGroup(Group(work.Id));
+        workspace.FavoritesOnly = true;
+        var sort = Sort(VaultSortOrder.TitleDescending);
+        workspace.SelectedSortOrder = sort;
+        workspace.SearchText = "no matching title";
+        Assert.Empty(workspace.Items);
+        Assert.True(workspace.IsEmpty);
+        workspace.SearchText = clearedSearch;
+        Assert.Equal(work.Id, workspace.SelectedGroup.Id);
+        Assert.True(workspace.FavoritesOnly);
+        Assert.Same(sort, workspace.SelectedSortOrder);
+        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
     }
 
     [Fact]
-    public async Task Layout_changes_preserve_collection_selection_filters_and_sort_in_both_directions()
+    public async Task Notes_sort_uses_only_visible_notes()
     {
-        await workspace.RefreshAsync();
-        workspace.FilterByGroup = true;
-        workspace.SelectGroup(Tab(work.Id));
-        workspace.SearchText = "github";
-        workspace.SelectedViewFilter = workspace.ViewFilters[1];
-        workspace.SelectedSortOrder = workspace.SortOrders[1];
-        workspace.SelectedItem = workspace.Items[0];
-        var selected = workspace.SelectedItem;
-        var tab = workspace.SelectedGroup;
-        var rows = workspace.Items.ToArray();
-        foreach (var vertical in new[] { true, false })
+        const string withPassword = "Column sort account";
+        const string withoutPassword = "Column sort recovery entry";
+        vault.AddItem(new VaultItem
         {
-            workspace.IsVerticalTabs = vertical;
-            Assert.Same(tab, workspace.SelectedGroup);
-            Assert.Same(selected, workspace.SelectedItem);
-            Assert.Equal(rows, workspace.Items);
-            Assert.True(workspace.FilterByGroup);
-            Assert.Equal("github", workspace.SearchText);
-            Assert.Equal(VaultViewFilter.Favorites, workspace.SelectedViewFilter.Value);
-            Assert.Equal(VaultSortOrder.TitleDescending, workspace.SelectedSortOrder.Value);
+            Title = withPassword, Password = "synthetic-password", Notes = "zeta", HideNotes = true
+        });
+        vault.AddItem(new VaultItem
+        {
+            Title = withoutPassword, Type = VaultItemType.RecoveryCodes,
+            RecoveryCodes = ["test-code-1", "test-code-2"], Notes = "alpha"
+        });
+        await workspace.RefreshAsync();
+        workspace.SearchText = "Column sort";
+
+        AssertSort(VaultSortOrder.NotesAscending, withPassword, withoutPassword);
+        AssertSort(VaultSortOrder.NotesDescending, withoutPassword, withPassword);
+
+        void AssertSort(VaultSortOrder order, string first, string second)
+        {
+            workspace.SelectedSortOrder = Sort(order);
+            Assert.Equal([first, second], workspace.Items.Select(item => item.Title));
         }
     }
 
     [Fact]
-    public async Task Refresh_preserves_active_group_and_selection_after_rename_and_select_item_can_escape_scope()
+    public async Task Username_sort_and_filter_keep_selection_by_id_until_row_is_excluded()
     {
         await workspace.RefreshAsync();
-        workspace.FilterByGroup = true;
-        workspace.SelectGroup(Tab(work.Id));
+        workspace.SelectGroup(Group(work.Id));
+        var selected = workspace.Items.Single(item => item.Title == "Alpha");
+        workspace.SelectedItem = selected;
+
+        workspace.SelectedSortOrder = Sort(VaultSortOrder.UsernameDescending);
+        Assert.Equal(["work-user", "alpha-user"], workspace.Items.Select(item => item.Username));
+        Assert.Equal(selected.Id, workspace.SelectedItem?.Id);
+        workspace.SelectedSortOrder = Sort(VaultSortOrder.UsernameAscending);
+        Assert.Equal(["alpha-user", "work-user"], workspace.Items.Select(item => item.Username));
+        Assert.Equal(selected.Id, workspace.SelectedItem?.Id);
+
+        workspace.FavoritesOnly = true;
+        Assert.Equal("GitHub work", Assert.Single(workspace.Items).Title);
+        Assert.Null(workspace.SelectedItem);
+    }
+
+    [Fact]
+    public async Task Refresh_preserves_group_and_selection_after_rename_and_select_item_can_escape_scope()
+    {
+        await workspace.RefreshAsync();
+        workspace.SelectGroup(Group(work.Id));
         workspace.SelectedItem = workspace.Items[0];
         var selectedId = workspace.SelectedItem.Id;
         vault.UpdateGroup(work.Id, "Renamed", "#224466");
@@ -221,10 +202,16 @@ public sealed class VaultWorkspaceViewModelTests : IDisposable
         Assert.Equal("Renamed", workspace.SelectedGroup.Name);
         Assert.Equal("#224466", workspace.SelectedGroup.AccentColor);
         Assert.Equal(selectedId, workspace.SelectedItem?.Id);
+
+        workspace.SearchText = "github";
+        workspace.FavoritesOnly = true;
+        workspace.SelectedSortOrder = Sort(VaultSortOrder.UsernameDescending);
         var other = vault.GetItems().Single(item => item.GroupId == personal.Id);
         Assert.True(workspace.SelectItem(other.Id));
-        Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
+        AssertDefaultView();
         Assert.Equal(other.Id, workspace.SelectedItem?.Id);
+        Assert.Contains(workspace.Items, item => item.GroupId is null);
+
         workspace.Clear();
         AssertDefaultView();
         Assert.Null(workspace.SelectedItem);
@@ -234,13 +221,15 @@ public sealed class VaultWorkspaceViewModelTests : IDisposable
         Assert.Null(allOption.GroupId);
     }
 
-    private VaultItemGroup Tab(Guid? id) => workspace.GroupTabs.Single(group => group.Id == id);
+    private VaultItemGroup Group(Guid? id) => workspace.Groups.Single(group => group.Id == id);
+
+    private VaultSortOption Sort(VaultSortOrder order) => workspace.SortOrders.Single(option => option.Value == order);
 
     private void AssertDefaultView()
     {
         Assert.Same(workspace.AllGroup, workspace.SelectedGroup);
         Assert.Equal(string.Empty, workspace.SearchText);
-        Assert.Equal(VaultViewFilter.All, workspace.SelectedViewFilter.Value);
+        Assert.False(workspace.FavoritesOnly);
         Assert.Equal(VaultSortOrder.TitleAscending, workspace.SelectedSortOrder.Value);
     }
 

@@ -14,13 +14,6 @@
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="#40204BDB" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="VaultTableHeaderBrush" Color="#F5F5F5" />
-            <SolidColorBrush x:Key="VaultGroupBackgroundBrush" Color="#E6E6E6" />
-            <SolidColorBrush x:Key="VaultGroupHoverBrush" Color="#D5D5D5" />
-            <SolidColorBrush x:Key="VaultGroupTabBackgroundBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="VaultGroupTabTextBrush" Color="#E4000000" />
-            <SolidColorBrush x:Key="VaultGroupHoverTextBrush" Color="#E4000000" />
-            <SolidColorBrush x:Key="VaultGroupTabBorderBrush" Color="#E5E5E5" />
-            <SolidColorBrush x:Key="VaultGroupSelectedBorderBrush" Color="#E6E6E6" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#202020" />
@@ -32,13 +25,6 @@
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="#66204BDB" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="#2D2D2D" />
             <SolidColorBrush x:Key="VaultTableHeaderBrush" Color="#333333" />
-            <SolidColorBrush x:Key="VaultGroupBackgroundBrush" Color="#333333" />
-            <SolidColorBrush x:Key="VaultGroupHoverBrush" Color="#454545" />
-            <SolidColorBrush x:Key="VaultGroupTabBackgroundBrush" Color="#2B2B2B" />
-            <SolidColorBrush x:Key="VaultGroupTabTextBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="VaultGroupHoverTextBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="VaultGroupTabBorderBrush" Color="#414141" />
-            <SolidColorBrush x:Key="VaultGroupSelectedBorderBrush" Color="#333333" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -50,13 +36,6 @@
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="VaultTableHeaderBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="VaultGroupBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
-            <SolidColorBrush x:Key="VaultGroupHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
-            <SolidColorBrush x:Key="VaultGroupTabBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
-            <SolidColorBrush x:Key="VaultGroupTabTextBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
-            <SolidColorBrush x:Key="VaultGroupHoverTextBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
-            <SolidColorBrush x:Key="VaultGroupTabBorderBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
-            <SolidColorBrush x:Key="VaultGroupSelectedBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
