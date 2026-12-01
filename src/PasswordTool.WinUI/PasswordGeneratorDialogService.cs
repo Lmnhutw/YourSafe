@@ -9,16 +9,17 @@ internal sealed class PasswordGeneratorDialogService(PasswordGeneratorService ge
 {
     private readonly SemaphoreSlim dialogGate = new(1, 1);
 
-    public async Task<string?> ShowAsync(CancellationToken cancellationToken = default)
+    public async Task<string?> ShowAsync(CancellationToken cancellationToken = default, bool startInPassphraseMode = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await dialogGate.WaitAsync(cancellationToken);
         string generated = string.Empty;
         try
         {
-            var mode = new AppComboBox { Header = "Password type", SelectedIndex = 0 };
+            var mode = new AppComboBox { Header = "Password type" };
             mode.Items.Add("Password");
             mode.Items.Add("Passphrase");
+            mode.SelectedIndex = startInPassphraseMode ? 1 : 0;
 
             var length = new NumberBox { Header = "Number of characters", Minimum = 8, Maximum = 128, Value = 24, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
             var chunks = new NumberBox { Header = "Number of word pairs", Minimum = 4, Maximum = 12, Value = 6, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Visibility = Visibility.Collapsed };
@@ -80,14 +81,15 @@ internal sealed class PasswordGeneratorDialogService(PasswordGeneratorService ge
                 }
             }
 
-            mode.SelectionChanged += (_, _) =>
+            void UpdateMode()
             {
                 var passphrase = mode.SelectedIndex == 1;
                 length.Visibility = passphrase ? Visibility.Collapsed : Visibility.Visible;
                 characterOptions.Visibility = passphrase ? Visibility.Collapsed : Visibility.Visible;
                 chunks.Visibility = passphrase ? Visibility.Visible : Visibility.Collapsed;
                 Generate();
-            };
+            }
+            mode.SelectionChanged += (_, _) => UpdateMode();
             generateButton.Click += (_, _) => Generate();
 
             var content = new StackPanel { Spacing = 12, MinWidth = 440 };
@@ -113,7 +115,7 @@ internal sealed class PasswordGeneratorDialogService(PasswordGeneratorService ge
                 DefaultButton = ContentDialogButton.Primary
             };
             dialog.PrimaryButtonClick += (_, args) => args.Cancel = string.IsNullOrEmpty(generated);
-            Generate();
+            UpdateMode();
             var result = await lifetime.ShowAsync(dialog, cancellationToken);
             generatedText.Text = string.Empty;
             cancellationToken.ThrowIfCancellationRequested();

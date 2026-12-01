@@ -740,6 +740,9 @@ public sealed class AppFlowCoordinator
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.GetSecurityFindings(totpCode), cancellationToken);
 
+    public Task<VaultSecurityReport> GetSecurityReportAsync(CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.GetSecurityReport(string.Empty), cancellationToken);
+
     public async Task<OperationResult> RestoreSnapshotAsync(
         string snapshotId,
         string masterPassword,

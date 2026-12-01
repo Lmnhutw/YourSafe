@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Automation;
+using PasswordTool.Core.Models;
+using PasswordTool.Core.Services;
 using PasswordTool.Presentation;
 
 namespace PasswordTool_WinUI;
@@ -11,6 +13,9 @@ public sealed partial class MainPage
 {
     private TotpPanel? activeTotpPanel;
     private Flyout? activeTotpFlyout;
+    private readonly TotpService editorTotpService = App.Services.GetRequiredService<TotpService>();
+    private int editorTotpRevision;
+    private bool editorTotpIsReadOnly;
 
     private void CloseTotpPanel()
     {
@@ -74,35 +79,147 @@ public sealed partial class MainPage
         if (ViewModel.CurrentRoute == AppRoute.ItemEditor && editingItemId == id)
         {
             EditorPage.UpdateLayout();
-            EditorTotpButton.Focus(FocusState.Programmatic);
+            Control action = editorTotpIsReadOnly ? EditorRemoveTotpButton : EditorTotpSecret;
+            action.Focus(FocusState.Programmatic);
+            action.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
         }
     }
 
-    private void UpdateTotpEditorStatus()
+    private void SetEditorTotpConfiguration(TotpConfiguration? configuration, bool readOnly = false)
     {
-        EditorTotpStatus.Visibility = draftTotp is null ? Visibility.Collapsed : Visibility.Visible;
-        EditorTotpButton.Content = draftTotp is null ? "Add verification code" : "Edit verification code";
-        EditorRemoveTotpButton.Visibility = draftTotp is null ? Visibility.Collapsed : Visibility.Visible;
+        editorTotpRevision++;
+        draftTotp = configuration;
+        editorTotpIsReadOnly = configuration is not null && readOnly;
+        EditorTotpSecret.PasswordRevealMode = editorTotpIsReadOnly ? PasswordRevealMode.Hidden : PasswordRevealMode.Peek;
+        EditorTotpSecret.Password = configuration?.Secret ?? string.Empty;
+        EditorTotpSecret.IsEnabled = !editorTotpIsReadOnly;
+        EditorScanTotpButton.IsEnabled = !editorTotpIsReadOnly && editorScan is null;
+        EditorTotpButton.IsEnabled = !editorTotpIsReadOnly;
+        EditorRemoveTotpButton.Visibility = BoolToVisibility(configuration is not null);
+        if (editorValidationAttempted) ValidateEditor();
+    }
+
+    private bool TryReadEditorTotp(out TotpConfiguration? configuration, out string error)
+    {
+        configuration = null;
+        error = string.Empty;
+        if (editorTotpIsReadOnly)
+        {
+            configuration = draftTotp;
+            return true;
+        }
+        var setupKey = EditorTotpSecret.Password;
+        if (string.IsNullOrWhiteSpace(setupKey))
+        {
+            if (draftTotp is null) return true;
+            error = "Enter the setup key or choose Remove to delete the verification code.";
+            return false;
+        }
+        if (setupKey.TrimStart().StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "To paste a setup link, open Advanced setup.";
+            return false;
+        }
+        if (!editorTotpService.TryNormalizeWebsiteSecret(setupKey, out var normalized))
+        {
+            error = "Enter a valid setup key from the website.";
+            return false;
+        }
+        configuration = draftTotp is null
+            ? new TotpConfiguration(normalized, EditorItemTitle.Text.Trim(), EditorUsername.Text.Trim())
+            : draftTotp with { Secret = normalized };
+        return true;
+    }
+
+    private void SetEditorTotpStatus(string message)
+    {
+        if (EditorTotpStatus is null) return;
+        EditorTotpStatus.Text = message;
+        EditorTotpStatus.Visibility = BoolToVisibility(message.Length != 0);
+    }
+
+    private void EditorTotpSecret_Changed(object sender, RoutedEventArgs e)
+    {
+        editorTotpRevision++;
+        SetEditorTotpStatus(string.Empty);
+        EditorField_Changed(sender, e);
     }
 
     private async void EditTotpButton_Click(object sender, RoutedEventArgs e)
     {
         var version = ViewModel.LifecycleVersion;
-        if (!ViewModel.IsCurrentNormalUnlock(version)) return;
-        var configuration = await TotpConfigurationDialog.ShowAsync(draftTotp, EditorItemTitle.Text, EditorUsername.Text);
-        if (configuration is null || !ViewModel.IsCurrentNormalUnlock(version) || ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
-        draftTotp = configuration;
-        UpdateTotpEditorStatus();
+        var revision = editorRevision;
+        if (editorTotpIsReadOnly || editorScan is not null || !IsCurrentEditor(version, revision)
+            || !ViewModel.IsCurrentNormalUnlock(version)) return;
+        TryReadEditorTotp(out var edited, out _);
+        var configuration = await TotpConfigurationDialog.ShowAsync(edited ?? draftTotp, EditorItemTitle.Text,
+            EditorUsername.Text, EditorTotpSecret.Password);
+        if (configuration is null || !IsCurrentEditor(version, revision) || !ViewModel.IsCurrentNormalUnlock(version)) return;
+        SetEditorTotpConfiguration(configuration);
+        SetEditorTotpStatus("Authenticator setup updated.");
     }
 
     private async void RemoveTotpButton_Click(object sender, RoutedEventArgs e)
     {
         var version = ViewModel.LifecycleVersion;
-        if (draftTotp is null || !ViewModel.IsCurrentNormalUnlock(version)) return;
-        if (!await dialogs.ConfirmAsync("Remove verification code?", $"Remove the verification code from '{EditorItemTitle.Text}'? Select Save item to keep this change.", "Remove")
-            || !ViewModel.IsCurrentNormalUnlock(version) || ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
-        draftTotp = null;
-        UpdateTotpEditorStatus();
+        var revision = editorRevision;
+        if (editorScan is not null || draftTotp is null || !IsCurrentEditor(version, revision) || !ViewModel.IsCurrentNormalUnlock(version)) return;
+        if (!await dialogs.ConfirmAsync("Remove verification code?", $"Remove the setup key from '{EditorItemTitle.Text}'? You can add a new key before saving.", "Remove")
+            || !IsCurrentEditor(version, revision) || !ViewModel.IsCurrentNormalUnlock(version)) return;
+        SetEditorTotpConfiguration(null);
+        SetEditorTotpStatus(string.Empty);
+        EditorTotpSecret.Focus(FocusState.Programmatic);
+    }
+
+    private async void ScanTotpButton_Click(object sender, RoutedEventArgs e)
+    {
+        var version = ViewModel.LifecycleVersion;
+        var revision = editorRevision;
+        var keyRevision = editorTotpRevision;
+        bool CanApplyScan() => IsCurrentEditor(version, revision) && ViewModel.IsCurrentNormalUnlock(version)
+            && !editorTotpIsReadOnly && !ViewModel.IsSavingItem && keyRevision == editorTotpRevision;
+        if (editorScan is not null || !CanApplyScan()) return;
+        using var cancellation = new CancellationTokenSource();
+        editorScan = cancellation;
+        EditorScanTotpButton.IsEnabled = false;
+        SetEditorTotpStatus("Choose the window or display that shows the authenticator QR code.");
+        try
+        {
+            var codes = await TotpQrScreenCapture.ScanAsync(App.WindowHandle, cancellation.Token);
+            if (!CanApplyScan()) return;
+            if (codes is null)
+            {
+                SetEditorTotpStatus(string.Empty);
+                return;
+            }
+            var matches = codes
+                .Select(code => code.StartsWith("otpauth://totp/", StringComparison.OrdinalIgnoreCase)
+                    && editorTotpService.TryParseWebsiteConfiguration(code, out var configuration, out _) ? configuration : null)
+                .OfType<TotpConfiguration>().Distinct().Take(2).ToArray();
+            if (matches.Length != 1)
+            {
+                SetEditorTotpStatus(matches.Length == 0
+                    ? "No authenticator QR code found. Show the full QR code and try again."
+                    : "More than one authenticator QR code was found. Show only the code for this item and try again.");
+                return;
+            }
+            SetEditorTotpConfiguration(matches[0]);
+            SetEditorTotpStatus("Authenticator QR code imported.");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (CanApplyScan())
+                SetEditorTotpStatus("Could not scan the screen. Try again or enter the setup key.");
+        }
+        finally
+        {
+            if (editorScan == cancellation)
+            {
+                editorScan = null;
+                EditorScanTotpButton.IsEnabled = !editorTotpIsReadOnly;
+            }
+        }
     }
 
     private async Task CopyRecoveryCodesAsync(Guid id)

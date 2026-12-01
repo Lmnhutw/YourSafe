@@ -1139,7 +1139,11 @@ public sealed class VaultService : IDisposable
         }
     }
 
-    public IReadOnlyList<VaultSecurityFinding> GetSecurityFindings(string totpCode)
+    public IReadOnlyList<VaultSecurityFinding> GetSecurityFindings(string totpCode) =>
+        GetSecurityReport(totpCode).Findings.Where(finding => finding.Type != VaultSecurityFindingType.MissingAuthenticator)
+            .OrderBy(finding => finding.Type).ToList();
+
+    public VaultSecurityReport GetSecurityReport(string totpCode)
     {
         ThrowIfDisposed();
         EnsureOpen();
@@ -1147,47 +1151,53 @@ public sealed class VaultService : IDisposable
         var activePasswordItems = vaultData!.Items
             .Where(item => !item.IsDeleted && item.Type == VaultItemType.Password && !string.IsNullOrWhiteSpace(item.Password))
             .ToList();
-        var reusedIds = activePasswordItems
-            .Where(item => !string.IsNullOrEmpty(item.Password))
+        var reusedGroups = activePasswordItems
             .GroupBy(item => item.Password, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
-            .SelectMany(group => group.Select(item => item.Id))
-            .ToHashSet();
+            .ToArray();
+        var relatedItems = reusedGroups.SelectMany(group =>
+        {
+            var relatedCount = group.Count() - 1;
+            return group.Select(item => (item.Id, Count: relatedCount));
+        }).ToDictionary(item => item.Id, item => item.Count);
         var now = utcNow().ToUniversalTime();
         var oldBefore = now.AddDays(-365);
         var findings = new List<VaultSecurityFinding>();
 
         foreach (var item in activePasswordItems)
         {
+            var passwordChangedAt = PasswordLifecycle.GetEffectivePasswordChangedAt(item, now);
+            var isWebsite = Uri.TryCreate(item.Url, UriKind.Absolute, out var url)
+                && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp) && url.Host.Length > 0;
+            var domain = isWebsite && !item.HideUrl ? url!.IdnHost : string.Empty;
+            void AddFinding(VaultSecurityFindingType type, string description, int relatedCount = 0) =>
+                findings.Add(new(item.Id, item.Title, type, description)
+                {
+                    Username = item.Username,
+                    Domain = domain,
+                    PasswordChangedAt = passwordChangedAt,
+                    RelatedItemCount = relatedCount
+                });
+
             var strength = passwordGeneratorService.EstimatePasswordStrength(item.Password);
             if (item.Password.Length < 12 || strength.EstimatedEntropyBits < 60)
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.WeakPassword,
-                    "Use a longer, randomly generated password."));
-            }
-            if (reusedIds.Contains(item.Id))
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.ReusedPassword,
-                    "This password is also used by another active item."));
-            }
-            var passwordChangedAt = PasswordLifecycle.GetEffectivePasswordChangedAt(item, now);
+                AddFinding(VaultSecurityFindingType.WeakPassword, "Use a longer, randomly generated password.");
+            if (relatedItems.TryGetValue(item.Id, out var relatedCount))
+                AddFinding(VaultSecurityFindingType.ReusedPassword, "This password is also used by another active item.", relatedCount);
             if (passwordChangedAt <= oldBefore)
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.OldPassword,
-                    "Change this password because it is at least one year old.")
-                {
-                    PasswordChangedAt = passwordChangedAt
-                });
-            }
+                AddFinding(VaultSecurityFindingType.OldPassword, "Change this password because it is at least one year old.");
+            if (isWebsite && string.IsNullOrWhiteSpace(item.TotpSecretBase32))
+                AddFinding(VaultSecurityFindingType.MissingAuthenticator,
+                    "YourSafe has no authenticator key saved for this login. Two-factor authentication may be configured elsewhere.");
         }
 
         var result = findings
-            .OrderBy(finding => finding.Type)
+            .OrderBy(finding => finding.Type == VaultSecurityFindingType.ReusedPassword ? -1 : (int)finding.Type)
             .ThenBy(finding => finding.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(finding => finding.ItemId)
             .ToList();
         EnsureOpen();
-        return result;
+        return new VaultSecurityReport(now, activePasswordItems.Count, reusedGroups.Length, result);
     }
 
     public string GetUsername(Guid id)

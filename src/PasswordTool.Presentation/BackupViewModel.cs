@@ -13,8 +13,13 @@ public sealed partial class BackupViewModel(
     IUserErrorMapper errorMapper,
     VaultWorkspaceViewModel vault) : ObservableObject
 {
+    private string backupImportSource = string.Empty;
+    private string csvImportSource = string.Empty;
+
     [ObservableProperty] public partial string SelectedBackupPath { get; set; } = string.Empty;
     [ObservableProperty] public partial string SelectedCsvPath { get; set; } = string.Empty;
+    [ObservableProperty] public partial string BackupImportFileName { get; private set; } = string.Empty;
+    [ObservableProperty] public partial string CsvImportFileName { get; private set; } = string.Empty;
     [ObservableProperty] public partial string Summary { get; set; } = string.Empty;
     [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsStatusOpen { get; set; }
@@ -86,6 +91,44 @@ public sealed partial class BackupViewModel(
         }, encryptedBackup: true);
     }
 
+    public Task BrowseImportSourceAsync(bool csv) => RunAsync(async version =>
+    {
+        var path = await filePicker.PickOpenPathAsync();
+        EnsureCurrent(version);
+        if (path is not null) SetImportSource(csv, path);
+    });
+
+    public void SelectDroppedImportSource(bool csv, string? path)
+    {
+        if (IsBusy) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            ShowStatus("Choose one local file to preview for import.");
+            return;
+        }
+        SetImportSource(csv, path);
+    }
+
+    private void SetImportSource(bool csv, string path)
+    {
+        IsStatusOpen = false;
+        Summary = string.Empty;
+        if (csv)
+        {
+            csvImportSource = path;
+            CsvImportFileName = Path.GetFileName(path);
+            SelectedCsvPath = string.Empty;
+            CanImportCsv = false;
+        }
+        else
+        {
+            backupImportSource = path;
+            BackupImportFileName = Path.GetFileName(path);
+            SelectedBackupPath = string.Empty;
+            CanImportBackup = false;
+        }
+    }
+
     public async Task PreviewImportAsync()
     {
         if (IsBusy) return;
@@ -93,9 +136,10 @@ public sealed partial class BackupViewModel(
         if (!ValidateBackupPassword()) return;
         await RunAsync(async version =>
         {
-            var path = await filePicker.PickOpenPathAsync();
+            var path = backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickOpenPathAsync();
             EnsureCurrent(version);
             if (path is null) return;
+            BackupImportFileName = Path.GetFileName(path);
             CanImportBackup = false;
             SelectedBackupPath = Summary = string.Empty;
             var plan = await flow.PreviewBackupImportAsync(path, BackupPassword, string.Empty);
@@ -128,9 +172,10 @@ public sealed partial class BackupViewModel(
     {
         await RunAsync(async version =>
         {
-            var path = await filePicker.PickOpenPathAsync();
+            var path = csvImportSource.Length > 0 ? csvImportSource : await filePicker.PickOpenPathAsync();
             EnsureCurrent(version);
             if (path is null) return;
+            CsvImportFileName = Path.GetFileName(path);
             CanImportCsv = false;
             SelectedCsvPath = Summary = string.Empty;
             var plan = await flow.PreviewCsvImportAsync(path, string.Empty);
@@ -237,6 +282,8 @@ public sealed partial class BackupViewModel(
 
     public void Clear()
     {
+        backupImportSource = csvImportSource = string.Empty;
+        BackupImportFileName = CsvImportFileName = string.Empty;
         BackupPassword = ConfirmBackupPassword = string.Empty;
         SelectedBackupPath = SelectedCsvPath = Summary = StatusMessage = string.Empty;
         CanImportBackup = CanImportCsv = IsStatusOpen = false;

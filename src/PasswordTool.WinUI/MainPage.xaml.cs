@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -47,6 +48,8 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        EditorShowPassword.RegisterPropertyChangedCallback(
+            ButtonBase.IsPressedProperty, (_, _) => SetEditorPasswordRevealed(EditorShowPassword.IsPressed && EditorShowPassword.IsEnabled));
         SubscribeFormValidation();
         InitializeAuthenticationValidation();
         InitializeUpdateChecks();
@@ -915,7 +918,7 @@ public sealed partial class MainPage : Page
 
     private void ApplyRoute(AppRoute route)
     {
-        var returningFromEditor = route == AppRoute.Vault && EditorPage.Visibility == Visibility.Visible;
+        var returningFromEditor = route == AppRoute.Vault && EditorLayout.Visibility == Visibility.Visible;
         if (route != AppRoute.Settings && SettingsPage.Visibility == Visibility.Visible) ClearSettingsInputs();
         if (route != AppRoute.Backup && BackupPage.Visibility == Visibility.Visible) ClearBackupInputs();
         if (route != AppRoute.HashTool) ResetToolGenerator();
@@ -930,11 +933,12 @@ public sealed partial class MainPage : Page
         finally { updatingNavigation = false; }
         VaultPage.Visibility = route == AppRoute.Vault ? Visibility.Visible : Visibility.Collapsed;
         TrashPage.Visibility = route == AppRoute.Trash ? Visibility.Visible : Visibility.Collapsed;
-        EditorPage.Visibility = route == AppRoute.ItemEditor ? Visibility.Visible : Visibility.Collapsed;
+        EditorLayout.Visibility = route == AppRoute.ItemEditor ? Visibility.Visible : Visibility.Collapsed;
         UpdateVaultLockStatus();
         HashToolPage.Visibility = route == AppRoute.HashTool ? Visibility.Visible : Visibility.Collapsed;
         BackupPage.Visibility = route == AppRoute.Backup ? Visibility.Visible : Visibility.Collapsed;
         SecurityCheckPage.Visibility = route == AppRoute.SecurityCheck ? Visibility.Visible : Visibility.Collapsed;
+        if (route == AppRoute.SecurityCheck) RestoreAuditFilter();
         SettingsPage.Visibility = route == AppRoute.Settings ? Visibility.Visible : Visibility.Collapsed;
         if (returningFromEditor)
             DispatcherQueue.TryEnqueue(RestoreCredentialFocus);
@@ -1100,11 +1104,10 @@ public sealed partial class MainPage : Page
         editingItemId = duplicate ? null : item.Id;
         EditorTitle.Text = duplicate ? "Duplicate item" : "Edit item";
         EditorItemTitle.Text = item.Title + (duplicate ? " (copy)" : string.Empty);
-        EditorUsername.Text = item.Username;
-        EditorPassword.Password = item.Password;
+        SetEditorUsername(item.Username);
+        SetEditorPassword(item.Password);
         EditorRecoveryCodes.Text = string.Join(Environment.NewLine, item.RecoveryCodes);
-        draftTotp = item.GetTotpConfiguration();
-        UpdateTotpEditorStatus();
+        SetEditorTotpConfiguration(item.GetTotpConfiguration(), readOnly: true);
         EditorUrl.Text = item.Url;
         EditorNoUrl.IsChecked = string.IsNullOrWhiteSpace(item.Url);
         EditorUrl.IsEnabled = EditorNoUrl.IsChecked != true;
@@ -1117,6 +1120,7 @@ public sealed partial class MainPage : Page
         editorBaseline = ReadEditorInput();
         ViewModel.Navigate(AppRoute.ItemEditor);
         ApplyRoute(AppRoute.ItemEditor);
+        EditorPage.ChangeView(null, 0, null, disableAnimation: true);
         EditorItemTitle.Focus(FocusState.Programmatic);
     }
 
@@ -1230,48 +1234,54 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void SaveEditorButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveEditorButton_Click(object sender, RoutedEventArgs e) => await SaveEditorAsync();
+
+    private async Task SaveEditorAsync()
     {
-        if (sender is not Button saveButton || !saveButton.IsEnabled || ViewModel.IsSavingItem) return;
-        saveButton.IsEnabled = false;
-        try
-        {
-            var version = ViewModel.LifecycleVersion;
-            if (!ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
-            editorValidationAttempted = true;
-            if (!ValidateEditor(focusFirstError: true)) return;
-            var saved = await ViewModel.SaveItemAsync(ReadEditorInput());
-            if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
-            ClearEditor();
-            ApplyRoute(AppRoute.Vault);
-        }
-        finally { saveButton.IsEnabled = true; }
+        var version = ViewModel.LifecycleVersion;
+        if (!IsCurrentEditor(version, editorRevision) || ViewModel.IsSavingItem || confirmingEditorDiscard) return;
+        editorValidationAttempted = true;
+        if (!ValidateEditor(focusFirstError: true)) return;
+        var saved = await ViewModel.SaveItemAsync(ReadEditorInput());
+        if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
+        ClearEditor();
+        ApplyRoute(AppRoute.Vault);
     }
 
-    private async void CancelEditorButton_Click(object sender, RoutedEventArgs e)
+    private async void CancelEditorButton_Click(object sender, RoutedEventArgs e) => await CancelEditorAsync();
+
+    private async Task CancelEditorAsync()
     {
+        if (ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
         if (!await CanLeaveEditorAsync()) return;
         ClearEditor();
         ViewModel.Navigate(AppRoute.Vault);
         ApplyRoute(AppRoute.Vault);
     }
 
-    private VaultItemEditorInput ReadEditorInput() => new(
-        editingItemId, EditorItemTitle.Text, EditorUsername.Text, EditorPassword.Password,
-        EditorRecoveryCodes.Text, string.Empty, EditorUrl.Text, EditorNotes.Text,
-        (EditorGroup.SelectedItem as VaultGroupOption)?.GroupId,
-        EditorFavorite.IsChecked == true, EditorHideUrl.IsChecked == true, EditorHideNotes.IsChecked == true, draftTotp);
+    private VaultItemEditorInput ReadEditorInput()
+    {
+        var hasValidTotp = TryReadEditorTotp(out var configuration, out _);
+        var setupKey = hasValidTotp ? configuration?.Secret ?? string.Empty : EditorTotpSecret.Password.Trim();
+        return new VaultItemEditorInput(editingItemId, EditorItemTitle.Text, EditorUsername.Text, EditorPassword.Password,
+            EditorRecoveryCodes.Text, setupKey, EditorUrl.Text, EditorNotes.Text,
+            (EditorGroup.SelectedItem as VaultGroupOption)?.GroupId,
+            EditorFavorite.IsChecked == true, EditorHideUrl.IsChecked == true, EditorHideNotes.IsChecked == true, configuration);
+    }
 
     private bool ValidateEditor(bool focusFirstError = false)
     {
         var errors = new Dictionary<string, string>(ReadEditorInput().Validate());
         if (EditorNoUrl.IsChecked != true && string.IsNullOrWhiteSpace(EditorUrl.Text))
             errors.Add(nameof(VaultItemEditorInput.Url), "Enter a URL or select No URL.");
+        if (!TryReadEditorTotp(out _, out var totpError))
+            errors.Add(nameof(VaultItemEditorInput.TotpSecretBase32), totpError);
         var fields = new (string Name, Control Input, TextBlock Error)[]
         {
             (nameof(VaultItemEditorInput.Title), EditorItemTitle, EditorTitleError),
             (nameof(VaultItemEditorInput.Username), EditorUsername, EditorUsernameError),
             (nameof(VaultItemEditorInput.Password), EditorPassword, EditorPasswordError),
+            (nameof(VaultItemEditorInput.TotpSecretBase32), EditorTotpSecret, EditorTotpError),
             (nameof(VaultItemEditorInput.RecoveryCodesText), EditorRecoveryCodes, EditorRecoveryCodesError),
             (nameof(VaultItemEditorInput.Url), EditorUrl, EditorUrlError)
         };
@@ -1284,24 +1294,30 @@ public sealed partial class MainPage : Page
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(input, message);
             if (message.Length > 0) firstInvalid ??= input;
         }
-        if (focusFirstError) firstInvalid?.Focus(FocusState.Programmatic);
+        if (focusFirstError && firstInvalid is not null)
+        {
+            firstInvalid.Focus(FocusState.Programmatic);
+            firstInvalid.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        }
         return errors.Count == 0;
     }
 
     private void ResetEditorValidation()
     {
         editorValidationAttempted = false;
-        foreach (var error in new[] { EditorTitleError, EditorUsernameError, EditorPasswordError, EditorRecoveryCodesError, EditorUrlError })
+        foreach (var error in new[] { EditorTitleError, EditorUsernameError, EditorPasswordError, EditorTotpError, EditorRecoveryCodesError, EditorUrlError })
         {
             error.Text = string.Empty;
             error.Visibility = Visibility.Collapsed;
         }
-        foreach (var input in new Control[] { EditorItemTitle, EditorUsername, EditorPassword, EditorRecoveryCodes, EditorUrl })
+        foreach (var input in new Control[] { EditorItemTitle, EditorUsername, EditorPassword, EditorTotpSecret, EditorRecoveryCodes, EditorUrl })
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(input, string.Empty);
     }
 
     private void EditorField_Changed(object sender, RoutedEventArgs e)
     {
+        if (sender is TextBox input && input == EditorUsername)
+            RefreshEditorUsernameCopyButton();
         if (editorValidationAttempted) ValidateEditor();
     }
 
@@ -1349,24 +1365,17 @@ public sealed partial class MainPage : Page
         finally { confirmingEditorDiscard = false; }
     }
 
-    private async void GeneratePasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        var generated = await passwordGeneratorDialog.ShowAsync();
-        if (generated is not null && ViewModel.IsCurrentUnlock(version)) EditorPassword.Password = generated;
-    }
-
     private void ClearEditor()
     {
+        ResetEditorInteractions();
         ResetEditorValidation();
         editorBaseline = null;
         editingItemId = null;
-        draftTotp = null;
-        UpdateTotpEditorStatus();
+        SetEditorTotpConfiguration(null);
         EditorTitle.Text = "Add item";
         EditorItemTitle.Text = string.Empty;
-        EditorUsername.Text = string.Empty;
-        EditorPassword.Password = string.Empty;
+        SetEditorUsername(string.Empty);
+        SetEditorPassword(string.Empty);
         EditorRecoveryCodes.Text = string.Empty;
         EditorUrl.Text = string.Empty;
         EditorNoUrl.IsChecked = false;
@@ -1784,12 +1793,4 @@ public sealed partial class MainPage : Page
         FocusCurrentAuthenticationStep();
     }
 
-    private async void RunSecurityCheckButton_Click(object sender, RoutedEventArgs e) => await ViewModel.SecurityCheck.RunAsync();
-
-    private async void EditSecurityFindingButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.SecurityCheck.SelectedFinding is not { } finding) return;
-        ViewModel.Vault.SelectItem(finding.ItemId);
-        await OpenSelectedEditorAsync();
-    }
 }

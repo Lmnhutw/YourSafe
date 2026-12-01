@@ -11,6 +11,7 @@ internal sealed class DialogLifetime
     private int generation;
 
     public int Generation => Volatile.Read(ref generation);
+    public bool IsDialogOpen => active is not null;
     public bool IsCurrent(int expectedGeneration) => expectedGeneration == Generation;
 
     public void DismissAll()
