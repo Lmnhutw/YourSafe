@@ -830,6 +830,11 @@ public sealed class RecoveryAndActionFlowTests
         Assert.Contains(context.Vault.GetDeletedItems(), item => item.Id == source.Id);
         await context.Shell.Trash.LoadAsync();
         context.Shell.Trash.SelectedItem = Assert.Single(context.Shell.Trash.Items);
+        context.Dialogs.Confirmed = false;
+        await context.Shell.Trash.RestoreSelectedAsync();
+        Assert.Equal(source.Id, Assert.Single(context.Vault.GetDeletedItems()).Id);
+        Assert.Contains("Restore item", context.Dialogs.ConfirmationTitles);
+        context.Dialogs.Confirmed = true;
         await context.Shell.Trash.RestoreSelectedAsync();
         var restored = context.Vault.GetItemForEditing(source.Id, "");
         Assert.Equal(group.Id, restored.GroupId);

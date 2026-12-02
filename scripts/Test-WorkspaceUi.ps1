@@ -19,7 +19,6 @@ $captures = [System.Collections.Generic.List[string]]::new()
 $geometry = [System.Collections.Generic.List[object]]::new()
 $captureName = $CaptureLabel -replace '[^A-Za-z0-9_-]', '_'
 $outputDirectory = Join-Path $testRoot 'ui-results'
-$hashPassword = 'synthetic-test-password'
 
 function Ui {
     $target = if ($args[0] -eq 'screenshot') { @('-w', $windowHandle.ToInt64()) } else { @('-a', $ProcessId) }
@@ -132,9 +131,11 @@ try {
         Ui invoke NavHashTool | Out-Null
         Ui invoke HashModeGenerate | Out-Null
         Ui wait-for TxtPasswordToolTitle --value 'Password Tool' -t 5000 | Out-Null
-        Ui wait-for ChkGenerateHash --value Off -t 5000 | Out-Null
+        Ui wait-for ExpToolAdvanced -t 5000 | Out-Null
+        Ui wait-for ChkGenerateHash --gone -t 5000 | Out-Null
+        Ui wait-for ChkEnableBase64 --gone -t 5000 | Out-Null
         Ui wait-for BtnToolGeneratePassword -t 5000 | Out-Null
-        Ui wait-for CmbHashAlgorithm --gone -t 5000 | Out-Null
+        Ui wait-for GridHashAlgorithms --gone -t 5000 | Out-Null
         Ui wait-for ToolUsePassword -t 5000 | Out-Null
         Ui wait-for 'Number of characters Minimum8 Maximum128' --value '24' -t 5000 | Out-Null
         Ui wait-for BtnCopyToolGeneratedPassword -p IsEnabled --value False -t 5000 | Out-Null
@@ -172,19 +173,23 @@ try {
         if (((Ui get-value TxtToolGeneratedPassword).text -split '-').Count -ne 6) { throw 'Passphrase did not use six word pairs.' }
         Capture 'tool-inline-passphrase'
     }
-    Test 'Hash generation validates missing input and accepts a password' {
+    Test 'Generate fills both enabled result cards from the same password' {
         Ui invoke NavHashTool | Out-Null
         Ui invoke HashModeGenerate | Out-Null
+        Ui invoke ExpToolAdvanced | Out-Null
         Ui invoke ChkGenerateHash | Out-Null
-        Ui wait-for CmbHashAlgorithm -t 5000 | Out-Null
-        Ui wait-for BtnToolGeneratePassword -t 5000 | Out-Null
-        Ui invoke BtnGenerateHash | Out-Null
-        Ui wait-for 'Enter a password and select an algorithm.' -t 5000 | Out-Null
-        Ui set-value TxtHashGeneratePassword $hashPassword | Out-Null
-        Ui invoke BtnGenerateHash | Out-Null
+        Ui invoke ChkEnableBase64 | Out-Null
+        Ui wait-for GridHashAlgorithms -t 5000 | Out-Null
+        Ui wait-for BtnCopyGeneratedHash -p IsEnabled --value False -t 5000 | Out-Null
+        Ui wait-for BtnToolBase64Copy -p IsEnabled --value False -t 5000 | Out-Null
+        Ui invoke BtnToolGeneratePassword | Out-Null
         Ui wait-for TxtGeneratedHash --value '$' --contains -t 15000 | Out-Null
+        $script:hashPassword = (Ui get-value TxtToolGeneratedPassword).text
         $script:storedHash = (Ui get-value TxtGeneratedHash).text
         if ([string]::IsNullOrWhiteSpace($script:storedHash)) { throw 'Generated hash is empty.' }
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:hashPassword))
+        Ui wait-for TxtToolBase64Result --value $encoded -t 5000 | Out-Null
+        Ui wait-for BtnToolBase64Copy -p IsEnabled --value True -t 5000 | Out-Null
         Capture 'tool-hash'
     }
     Test 'Verify starts empty and shows only a submitted result in the adjacent panel' {
@@ -232,6 +237,8 @@ try {
         Ui invoke ChkGenerateHash | Out-Null
         if ((Ui get-property TxtGeneratedHash -p Value).properties.Value -ne '') { throw 'Mode switch retained an old hash.' }
         Ui invoke ChkGenerateHash | Out-Null
+        if ((Ui get-property TxtToolBase64Result -p Value).properties.Value -ne '') { throw 'Mode switch retained an old Base64 result.' }
+        Ui invoke ChkEnableBase64 | Out-Null
         Capture 'tool-reset'
     }
     Test 'Backup and CSV actions stay horizontal without overlap' {

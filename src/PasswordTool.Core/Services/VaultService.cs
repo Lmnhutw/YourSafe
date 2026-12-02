@@ -8,6 +8,8 @@ namespace PasswordTool.Core.Services;
 
 public sealed class VaultService : IDisposable
 {
+    public const int TrashRetentionDays = 30;
+
     private readonly EncryptionService encryptionService;
     private readonly MasterPasswordService masterPasswordService;
     private readonly TotpService totpService;
@@ -1096,47 +1098,69 @@ public sealed class VaultService : IDisposable
         return items;
     }
 
-    public void RestoreDeletedItem(Guid id)
+    public void RestoreDeletedItem(Guid id) => RestoreDeletedItems([id]);
+
+    public void RestoreDeletedItems(IReadOnlyCollection<Guid> ids)
     {
         ThrowIfDisposed();
         EnsureOpen();
-        var item = FindAnyItem(id);
-        if (!item.IsDeleted) throw new InvalidOperationException("The selected item is not in Trash.");
+        if (ids.Count == 0) return;
+
+        var items = FindDeletedItems(ids, "The selected item is not in Trash.");
         var data = vaultData!;
-        var previousDeletedAt = item.DeletedAt;
-        var previousUpdatedAt = item.UpdatedAt;
-        item.IsDeleted = false;
-        item.DeletedAt = null;
-        item.UpdatedAt = utcNow();
+        var previousDates = items.Select(item => (Item: item, item.DeletedAt, item.UpdatedAt)).ToArray();
+        var restoredAt = utcNow();
+        foreach (var item in items)
+        {
+            item.IsDeleted = false;
+            item.DeletedAt = null;
+            item.UpdatedAt = restoredAt;
+        }
+
         try { SaveVault(); }
         catch
         {
             if (ReferenceEquals(data, vaultData))
             {
-                item.IsDeleted = true;
-                item.DeletedAt = previousDeletedAt;
-                item.UpdatedAt = previousUpdatedAt;
+                foreach (var entry in previousDates)
+                {
+                    entry.Item.IsDeleted = true;
+                    entry.Item.DeletedAt = entry.DeletedAt;
+                    entry.Item.UpdatedAt = entry.UpdatedAt;
+                }
             }
             throw;
         }
     }
 
-    public void PermanentlyDeleteItem(Guid id, string totpCode)
+    public void PermanentlyDeleteItem(Guid id, string totpCode) => PermanentlyDeleteItems([id], totpCode);
+
+    public void PermanentlyDeleteItems(IReadOnlyCollection<Guid> ids, string totpCode)
     {
         ThrowIfDisposed();
         EnsureOpen();
         RequireSensitiveTotp(totpCode);
-        var item = FindAnyItem(id);
-        if (!item.IsDeleted) throw new InvalidOperationException("Move the item to Trash before permanently deleting it.");
+        if (ids.Count == 0) return;
+
+        var deletedIds = FindDeletedItems(ids, "Move the item to Trash before permanently deleting it.").Select(item => item.Id).ToHashSet();
         var data = vaultData!;
-        var index = data.Items.IndexOf(item);
-        data.Items.RemoveAt(index);
+        var previousItems = data.Items;
+        data.Items = previousItems.Where(item => !deletedIds.Contains(item.Id)).ToList();
         try { SaveVault(); }
         catch
         {
-            if (ReferenceEquals(data, vaultData)) data.Items.Insert(index, item);
+            if (ReferenceEquals(data, vaultData)) data.Items = previousItems;
             throw;
         }
+    }
+
+    private List<VaultItem> FindDeletedItems(IReadOnlyCollection<Guid> ids, string notDeletedMessage)
+    {
+        var requestedIds = ids.ToHashSet();
+        var items = vaultData!.Items.Where(item => requestedIds.Contains(item.Id)).ToList();
+        if (items.Count != requestedIds.Count) throw new InvalidOperationException("The selected vault item no longer exists.");
+        if (items.Any(item => !item.IsDeleted)) throw new InvalidOperationException(notDeletedMessage);
+        return items;
     }
 
     public IReadOnlyList<VaultSecurityFinding> GetSecurityFindings(string totpCode) =>
@@ -1703,7 +1727,7 @@ public sealed class VaultService : IDisposable
 
     private void PurgeExpiredTrash()
     {
-        var cutoff = utcNow().AddDays(-30);
+        var cutoff = utcNow().AddDays(-TrashRetentionDays);
         var data = vaultData!;
         var previousItems = data.Items;
         var retainedItems = previousItems.Where(item => !item.IsDeleted || item.DeletedAt is not { } deletedAt || deletedAt > cutoff).ToList();

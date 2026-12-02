@@ -38,7 +38,6 @@ public sealed partial class MainPage
         HashVerifyPanel.Visibility = BoolToVisibility(mode == 1);
         HashInspectPanel.Visibility = BoolToVisibility(mode == 2);
         ResetToolGenerator();
-        HashGeneratePassword.Password = string.Empty;
         HashVerifyPassword.Password = string.Empty;
         ResetHashVerification();
         HashErrorInfoBar.IsOpen = false;
@@ -51,27 +50,13 @@ public sealed partial class MainPage
         var showHash = BoolToVisibility(HashGenerationToggle.IsChecked == true);
         HashGenerationFields.Visibility = showHash;
         HashGeneratedCard.Visibility = showHash;
-        HashGeneratePassword.Password = string.Empty;
         ClearGeneratedHash();
         HashErrorInfoBar.IsOpen = false;
     }
 
-    private void HashAlgorithmShortcuts_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
-    {
-        if (HashAlgorithmPicker is null || sender.SelectedItem?.Tag is not string key) return;
-
-        var algorithm = ViewModel.HashTool.Algorithms.FirstOrDefault(option => option.AlgorithmName == key);
-        if (algorithm is not null) HashAlgorithmPicker.SelectedItem = algorithm;
-    }
-
     private void HashAlgorithmPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (HashAlgorithmShortcuts is null || HashErrorInfoBar is null) return;
-
-        var key = (HashAlgorithmPicker.SelectedItem as HashAlgorithmOption)?.AlgorithmName;
-        var correspondingItem = HashAlgorithmShortcuts.Items.FirstOrDefault(item => item.Tag is string tag && tag == key);
-        if (HashAlgorithmShortcuts.SelectedItem != correspondingItem)
-            HashAlgorithmShortcuts.SelectedItem = correspondingItem;
+        if (HashErrorInfoBar is null) return;
 
         ClearGeneratedHash();
         HashErrorInfoBar.IsOpen = false;
@@ -90,6 +75,7 @@ public sealed partial class MainPage
         ToolGeneratorStatus.IsOpen = false;
         ToolGeneratorStatus.Message = string.Empty;
         ClearGeneratedHash();
+        ClearBase64Result();
     }
 
     private void ClearGeneratedHash()
@@ -172,6 +158,7 @@ public sealed partial class MainPage
             ToolStrengthMeter.Visibility = Visibility.Visible;
             ToolCopyGeneratedPassword.IsEnabled = true;
 
+            if (Base64GenerationToggle.IsChecked == true) GenerateToolBase64(generated);
             if (HashGenerationToggle.IsChecked == true) GenerateToolHash(generated);
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -230,13 +217,6 @@ public sealed partial class MainPage
             value = string.Empty;
             if (CanCopy()) ToolCopyGeneratedPassword.IsEnabled = true;
         }
-    }
-
-    private void GenerateHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        var typedPassword = HashGeneratePassword.Password;
-        HashGeneratePassword.Password = string.Empty;
-        GenerateToolHash(string.IsNullOrEmpty(typedPassword) ? ToolGeneratedPassword.Text : typedPassword);
     }
 
     private void GenerateToolHash(string password)

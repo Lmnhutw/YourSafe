@@ -309,7 +309,9 @@ try {
         Ui invoke 'NavTrash' | Out-Null
         Ui wait-for $copyTitle -t 5000 | Out-Null
         SelectTrashItem
-        Button 'Restore selected item'
+        Ui invoke BtnRestoreTrashSelected | Out-Null
+        Ui wait-for PrimaryButton -p Name --value 'Restore' -t 5000 | Out-Null
+        Ui invoke PrimaryButton | Out-Null
         Ui wait-for $copyTitle --gone -t 5000 | Out-Null
         Ui invoke 'NavVault' | Out-Null
         Ui wait-for $script:copyMore -t 5000 | Out-Null
@@ -320,11 +322,11 @@ try {
         Ui invoke 'NavTrash' | Out-Null
         Ui wait-for $copyTitle -t 5000 | Out-Null
         SelectTrashItem
-        Button 'Delete permanently'
+        Ui invoke BtnDeleteTrashSelected | Out-Null
         WaitText 'This cannot be undone'
         Button 'Cancel' 'This cannot be undone'
         Ui wait-for $copyTitle -t 5000 | Out-Null
-        Button 'Delete permanently'
+        Ui invoke BtnDeleteTrashSelected | Out-Null
         WaitText 'This cannot be undone'
         Ui invoke PrimaryButton | Out-Null
         Ui wait-for $copyTitle --gone -t 5000 | Out-Null

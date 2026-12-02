@@ -916,12 +916,6 @@ public sealed partial class MainPage : Page
         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(png); }
     }
 
-    private void BackToVault_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.Navigate(AppRoute.Vault);
-        ApplyRoute(AppRoute.Vault);
-    }
-
     private void ApplyRoute(AppRoute route)
     {
         var returningFromEditor = route == AppRoute.Vault && EditorLayout.Visibility == Visibility.Visible;
@@ -1469,15 +1463,6 @@ public sealed partial class MainPage : Page
     }
 
     private static Guid? GetItemId(object sender) => (sender as FrameworkElement)?.Tag is Guid id ? id : null;
-
-    private void CloseTrashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.Navigate(AppRoute.Vault);
-        ApplyRoute(AppRoute.Vault);
-    }
-
-    private async void RestoreTrashButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Trash.RestoreSelectedAsync();
-    private async void DeleteTrashPermanentlyButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Trash.PermanentlyDeleteSelectedAsync();
 
     private void SearchKeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

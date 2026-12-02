@@ -246,15 +246,11 @@
 				<NavigationViewItem AutomationProperties.AutomationId="NavTrash" Content="Trash" Tag="Trash">
 					<NavigationViewItem.Icon>
 						<PathIcon Width="20" Height="20"
-						          Data="F0 M9.02,0 L10.98,0 L10.98,0.16 L11.64,0.33 L12.3,0.98 L12.62,1.97 L15.57,1.97 L15.57,2.13 L16.07,2.13 L17.05,3.11 L17.05,3.61 L17.21,3.61 L17.21,4.59 L16.89,4.75 L16.72,5.74 L15.9,6.39 L14.92,19.02 L13.93,20 L6.07,20 L6.07,19.84 L5.41,19.67 L5.08,19.18 L4.1,6.39 L3.28,5.9 L3.11,4.75 L2.79,4.75 L2.79,3.44 L3.44,2.46 L3.77,2.46 L3.93,2.13 L4.43,2.13 L4.43,1.97 L7.38,1.97 L7.54,1.15 L8.52,0.16 L9.02,0.16 Z
-						                   M9.02,1.31 L8.69,1.64 Z
-						                   M11.15,1.31 L10.98,1.48 L11.48,1.97 Z
-						                   M4.92,2.95 L4.43,3.11 L3.93,3.77 L15.9,3.77 L15.9,3.44 L15.08,3.11 L15.08,2.95 Z
-						                   M4.26,4.75 L4.1,4.75 L4.1,5.08 L4.43,5.41 L15.57,5.41 L15.9,4.92 L15.9,4.75 Z
-						                   M5.25,6.39 L5.08,6.39 L5.08,7.7 L5.25,7.7 L5.25,9.67 L5.41,9.67 L5.41,11.64 L5.57,11.64 L6.07,18.69 L6.39,19.02 L13.44,19.02 L13.44,18.85 L13.77,18.85 L13.93,17.05 L14.1,17.05 L14.1,15.08 L14.26,15.08 L14.26,13.11 L14.43,13.11 L14.43,11.15 L14.59,11.15 L14.92,6.39 Z
-						                   M9.34,8.85 L10.82,9.02 L11.48,10.49 L11.97,10.98 L11.8,11.8 L10.98,11.8 L10.98,11.48 L10.66,11.31 L10.66,10.98 L10,10 L9.84,10 L9.84,10.33 L9.34,10.82 L9.02,11.64 L8.03,11.48 L8.03,10.98 L8.2,10.98 L8.36,10.33 L8.69,10.16 L8.69,9.84 Z
-						                   M7.54,11.8 L8.36,11.8 L8.36,12.13 L8.52,12.13 L8.52,12.62 L8.03,13.11 L7.7,13.93 L9.51,13.93 L9.67,14.75 L9.34,14.75 L9.34,14.92 L7.38,14.92 L6.72,14.43 L6.72,13.28 L6.89,13.28 L7.21,12.3 L7.54,12.13 Z
-						                   M11.64,11.97 L12.62,12.13 L12.79,12.79 L13.28,13.28 L13.28,14.43 L12.62,14.92 L10.33,14.92 L10.33,14.75 L10,14.75 L10.16,13.93 L12.13,13.93 L12.13,13.44 L11.8,13.28 L11.8,12.95 L11.48,12.62 Z" />
+						          Data="F0 M7,1 L13,1 L13,2.5 L7,2.5 Z
+						                   M2,4 L18,4 L18,5.5 L17,5.5 L16,17 L15.5,18 L14,19 L6,19 L4.5,18 L4,17 L3,5.5 L2,5.5 Z
+						                   M4.5,5.5 L5.5,16.5 L6,17.5 L14,17.5 L14.5,16.5 L15.5,5.5 Z
+						                   M7,8 L8.5,8 L8.5,15 L7,15 Z
+						                   M11.5,8 L13,8 L13,15 L11.5,15 Z" />
 					</NavigationViewItem.Icon>
 				</NavigationViewItem>
 				<NavigationViewItem AutomationProperties.AutomationId="NavSettings" Content="Settings" Icon="Setting" Tag="Settings" />
@@ -610,49 +606,191 @@
 					</Border>
 				</Grid>
 
-				<Grid x:Name="TrashPage" Grid.Row="1" Padding="24" Visibility="Collapsed" RowSpacing="16">
+				<Grid x:Name="TrashPage" Grid.Row="1" Visibility="Collapsed">
+					<Grid.Resources>
+						<Style x:Key="TrashColumnHeaderStyle" TargetType="TextBlock">
+							<Setter Property="FontSize" Value="12" />
+							<Setter Property="FontWeight" Value="SemiBold" />
+							<Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+							<Setter Property="VerticalAlignment" Value="Center" />
+							<Setter Property="TextWrapping" Value="Wrap" />
+						</Style>
+						<Style x:Key="TrashRowActionStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+							<Setter Property="Padding" Value="0" />
+							<Setter Property="Width" Value="34" />
+							<Setter Property="Height" Value="34" />
+							<Setter Property="VerticalAlignment" Value="Center" />
+						</Style>
+					</Grid.Resources>
 					<Grid.RowDefinitions>
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="*" />
-						<RowDefinition Height="Auto" />
-						<RowDefinition Height="Auto" />
 					</Grid.RowDefinitions>
-					<Grid ColumnSpacing="12">
-						<Grid.ColumnDefinitions>
-							<ColumnDefinition Width="*" />
-							<ColumnDefinition Width="Auto" />
-						</Grid.ColumnDefinitions>
-						<StackPanel Spacing="4">
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Trash" />
-							<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Restore deleted items or remove them permanently from this vault." />
-						</StackPanel>
-						<Button Grid.Column="1" VerticalAlignment="Top" AutomationProperties.AutomationId="BtnCloseTrash" Click="CloseTrashButton_Click" Content="Back to Vault" />
+					<Border Background="{ThemeResource PasswordToolCardBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="24,10,24,18">
+						<Grid ColumnSpacing="12">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*" />
+								<ColumnDefinition Width="Auto" />
+							</Grid.ColumnDefinitions>
+							<StackPanel Spacing="5">
+								<TextBlock AutomationProperties.AutomationId="TxtTrashTitle" Style="{StaticResource PasswordToolPageTitleStyle}" Text="Trash" />
+								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Restore deleted items to your vault or remove them permanently from local storage." />
+							</StackPanel>
+							<Button Grid.Column="1" AutomationProperties.AutomationId="BtnEmptyTrash" AutomationProperties.Name="Empty Trash" Click="EmptyTrashButton_Click"
+							        IsEnabled="{x:Bind local:MainPage.TrashActionEnabled(ViewModel.Trash.Items.Count, ViewModel.Trash.IsBusy), Mode=OneWay}"
+							        VerticalAlignment="Center" Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+								<StackPanel Orientation="Horizontal" Spacing="7">
+									<Path Fill="{ThemeResource SystemFillColorCriticalBrush}" Width="16" Height="16" Stretch="Uniform"
+									      VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+									      Data="F0 M5.5,1 L10.5,1 L10.5,2.25 L5.5,2.25 Z
+									               M1.5,3.5 L14.5,3.5 L14.5,4.75 L13.5,4.75 L12.75,13.25 L12.25,14.25 L11.25,15 L4.75,15 L3.75,14.25 L3.25,13.25 L2.5,4.75 L1.5,4.75 Z
+									               M3.75,4.75 L4.5,13 L5,13.75 L11,13.75 L11.5,13 L12.25,4.75 Z
+									               M5.75,6.5 L7,6.5 L7,12 L5.75,12 Z
+									               M9,6.5 L10.25,6.5 L10.25,12 L9,12 Z" />
+									<TextBlock Text="Empty Trash" />
+								</StackPanel>
+							</Button>
+						</Grid>
+					</Border>
+					<Grid Grid.Row="1" Margin="24,24,24,18" RowSpacing="14">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="*" />
+							<RowDefinition Height="Auto" />
+						</Grid.RowDefinitions>
+						<InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Message="{x:Bind local:MainPage.TrashRetentionNotice()}" />
+						<Border Grid.Row="1" Style="{StaticResource PasswordToolCardStyle}" Padding="0" VerticalAlignment="Top">
+							<Grid>
+								<Grid.RowDefinitions>
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="*" />
+								</Grid.RowDefinitions>
+								<Border Padding="16,12" Background="{ThemeResource ControlFillColorSecondaryBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0">
+									<Grid ColumnSpacing="12" SizeChanged="TrashToolbar_SizeChanged">
+										<Grid.RowDefinitions>
+											<RowDefinition Height="Auto" />
+											<RowDefinition Height="Auto" />
+										</Grid.RowDefinitions>
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="Auto" />
+										</Grid.ColumnDefinitions>
+										<Grid>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*" MaxWidth="440" />
+												<ColumnDefinition Width="0.7*" />
+											</Grid.ColumnDefinitions>
+											<Grid>
+												<TextBox AutomationProperties.AutomationId="TxtTrashFilter" AutomationProperties.Name="Search deleted items"
+												         Text="{x:Bind ViewModel.Trash.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+												         PlaceholderText="Search deleted items..." Padding="34,5,8,5" MinHeight="34"
+												         IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Trash.IsBusy), Mode=OneWay}" />
+												<FontIcon Glyph="&#xE721;" FontSize="15" Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+												          Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+											</Grid>
+										</Grid>
+										<StackPanel x:Name="TrashBulkActions" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+											<TextBlock AutomationProperties.AutomationId="TxtTrashSelectedCount" AutomationProperties.LiveSetting="Polite"
+											           Text="{x:Bind local:MainPage.TrashSelectionLabel(ViewModel.Trash.SelectedCount), Mode=OneWay}" VerticalAlignment="Center" FontSize="12" Margin="0,0,3,0" />
+									<Button AutomationProperties.AutomationId="BtnRestoreTrashSelected" AutomationProperties.Name="Restore selected items" Click="RestoreTrashButton_Click"
+									        Background="{ThemeResource TrashRestoreBackgroundBrush}" BorderBrush="{ThemeResource TrashRestoreBorderBrush}"
+									        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+											        IsEnabled="{x:Bind local:MainPage.TrashActionEnabled(ViewModel.Trash.SelectedCount, ViewModel.Trash.IsBusy), Mode=OneWay}">
+												<StackPanel Orientation="Horizontal" Spacing="6">
+													<FontIcon Glyph="&#xE7A7;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Text="Restore" />
+												</StackPanel>
+											</Button>
+											<Button AutomationProperties.AutomationId="BtnDeleteTrashSelected" AutomationProperties.Name="Delete selected items permanently" Click="DeleteTrashPermanentlyButton_Click"
+											        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+											        IsEnabled="{x:Bind local:MainPage.TrashActionEnabled(ViewModel.Trash.SelectedCount, ViewModel.Trash.IsBusy), Mode=OneWay}">
+												<StackPanel Orientation="Horizontal" Spacing="6">
+													<FontIcon Glyph="&#xE74D;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+													<TextBlock Text="Delete" />
+												</StackPanel>
+											</Button>
+										</StackPanel>
+									</Grid>
+								</Border>
+								<Border Grid.Row="1" Background="{ThemeResource ControlFillColorSecondaryBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+									<Grid Padding="0,3,16,3" ColumnSpacing="10">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="46" />
+											<ColumnDefinition Width="4*" />
+											<ColumnDefinition Width="2*" />
+											<ColumnDefinition Width="1.55*" />
+											<ColumnDefinition Width="92" />
+										</Grid.ColumnDefinitions>
+										<CheckBox x:Name="TrashSelectAll" AutomationProperties.AutomationId="ChkTrashSelectAll" AutomationProperties.Name="Select all filtered items"
+										          Checked="TrashSelectAll_Changed" Unchecked="TrashSelectAll_Changed" MinWidth="0" HorizontalAlignment="Left" Margin="14,0,0,0" Padding="0"
+										          IsEnabled="{x:Bind local:MainPage.TrashActionEnabled(ViewModel.Trash.VisibleItems.Count, ViewModel.Trash.IsBusy), Mode=OneWay}" />
+										<TextBlock Grid.Column="1" Style="{StaticResource TrashColumnHeaderStyle}" Text="Item name" />
+										<TextBlock Grid.Column="2" Style="{StaticResource TrashColumnHeaderStyle}" Text="Deleted on" />
+										<TextBlock Grid.Column="3" Style="{StaticResource TrashColumnHeaderStyle}" Text="Auto-purge" />
+										<TextBlock Grid.Column="4" Style="{StaticResource TrashColumnHeaderStyle}" Text="Actions" TextAlignment="Right" />
+									</Grid>
+								</Border>
+								<ListView x:Name="TrashList" Grid.Row="2" AutomationProperties.AutomationId="ListTrashItems" AutomationProperties.Name="Deleted vault items"
+								          ItemsSource="{x:Bind ViewModel.Trash.VisibleItems}" SelectionMode="Multiple" IsMultiSelectCheckBoxEnabled="False" SelectionChanged="TrashList_SelectionChanged"
+								          ItemContainerStyle="{StaticResource VaultDataRowContainerStyle}" MinHeight="148"
+								          ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+								          IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Trash.IsBusy), Mode=OneWay}">
+									<ListView.Resources>
+									<SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+									<SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+									<SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+										<x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
+									</ListView.Resources>
+									<ListView.ItemTemplate>
+										<DataTemplate x:DataType="presentation:TrashItemListItem">
+											<Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+												<Grid Padding="0,10,16,10" MinHeight="65" ColumnSpacing="10" AutomationProperties.Name="{x:Bind Title}">
+													<Grid.ColumnDefinitions>
+														<ColumnDefinition Width="46" />
+														<ColumnDefinition Width="4*" />
+														<ColumnDefinition Width="2*" />
+														<ColumnDefinition Width="1.55*" />
+														<ColumnDefinition Width="92" />
+													</Grid.ColumnDefinitions>
+													<CheckBox AutomationProperties.Name="{x:Bind local:MainPage.TrashRowActionName('Select', Title)}"
+													          Loaded="TrashRowCheckBox_Loaded" MinWidth="0" HorizontalAlignment="Left"
+													          VerticalAlignment="Center" Margin="14,0,0,0" Padding="0" />
+													<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+														<TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Title}" />
+														<TextBlock Text="{x:Bind Url}" TextTrimming="CharacterEllipsis" FontFamily="Consolas" FontSize="12"
+														           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind local:MainPage.TrashUrlVisibility(Url)}"
+														           ToolTipService.ToolTip="{x:Bind Url}" />
+													</StackPanel>
+													<TextBlock Grid.Column="2" Text="{x:Bind local:MainPage.TrashDeletedOn(DeletedAt)}" TextWrapping="Wrap" VerticalAlignment="Center"
+													           FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													<TextBlock Grid.Column="3" Text="{x:Bind local:MainPage.TrashPurgeLabel(DeletedAt)}" TextWrapping="Wrap" VerticalAlignment="Center"
+													           FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+													<StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+														<Button AutomationProperties.Name="{x:Bind local:MainPage.TrashRowActionName('Restore', Title)}" Tag="{x:Bind}" Click="RestoreTrashRow_Click"
+														        Style="{StaticResource TrashRowActionStyle}" ToolTipService.ToolTip="Restore" Background="{ThemeResource TrashRestoreBackgroundBrush}"
+														        BorderBrush="{ThemeResource TrashRestoreBorderBrush}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}">
+															<FontIcon Glyph="&#xE7A7;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+														</Button>
+														<Button AutomationProperties.Name="{x:Bind local:MainPage.TrashRowActionName('Delete permanently', Title)}" Tag="{x:Bind}" Click="DeleteTrashRow_Click"
+														        Style="{StaticResource TrashRowActionStyle}" ToolTipService.ToolTip="Delete permanently">
+															<FontIcon Glyph="&#xE74D;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+														</Button>
+													</StackPanel>
+												</Grid>
+											</Border>
+										</DataTemplate>
+									</ListView.ItemTemplate>
+								</ListView>
+								<StackPanel Grid.Row="2" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="5"
+								            Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Trash.VisibleItems.Count), Mode=OneWay}">
+									<TextBlock Text="{x:Bind local:MainPage.TrashEmptyTitle(ViewModel.Trash.Items.Count), Mode=OneWay}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+									<TextBlock Text="{x:Bind local:MainPage.TrashEmptyDescription(ViewModel.Trash.Items.Count), Mode=OneWay}" Style="{StaticResource PasswordToolHintStyle}" TextAlignment="Center" />
+								</StackPanel>
+							</Grid>
+						</Border>
+						<InfoBar Grid.Row="2" IsClosable="True" IsOpen="{x:Bind ViewModel.Trash.IsErrorOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.Trash.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Could not update Trash" />
 					</Grid>
-					<ListView Grid.Row="1" Margin="0,16,0,12" AutomationProperties.Name="Deleted vault items" ItemsSource="{x:Bind ViewModel.Trash.Items}" SelectedItem="{x:Bind ViewModel.Trash.SelectedItem, Mode=TwoWay}">
-						<ListView.ItemTemplate>
-							<DataTemplate x:DataType="presentation:TrashItemListItem">
-								<Grid Padding="12" ColumnSpacing="12" AutomationProperties.Name="{x:Bind Title}">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="2*" />
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="*" />
-									</Grid.ColumnDefinitions>
-									<TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-									<TextBlock Grid.Column="1" Text="{x:Bind Type}" TextWrapping="Wrap" />
-									<TextBlock Grid.Column="2" Text="{x:Bind DeletedAt}" TextWrapping="Wrap" />
-								</Grid>
-							</DataTemplate>
-						</ListView.ItemTemplate>
-					</ListView>
-					<StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Trash.Items.Count), Mode=OneWay}">
-						<TextBlock Text="Trash is empty" Style="{ThemeResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
-						<TextBlock Text="Items you delete from the vault will appear here." Style="{StaticResource PasswordToolDescriptionStyle}" />
-					</StackPanel>
-					<StackPanel Grid.Row="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-						<Button Style="{StaticResource AccentButtonStyle}" IsEnabled="{x:Bind local:MainPage.HasSelection(ViewModel.Trash.SelectedItem), Mode=OneWay}" Click="RestoreTrashButton_Click" Content="Restore selected item" />
-						<Button IsEnabled="{x:Bind local:MainPage.HasSelection(ViewModel.Trash.SelectedItem), Mode=OneWay}" Click="DeleteTrashPermanentlyButton_Click" Content="Delete permanently" />
-					</StackPanel>
-					<InfoBar Grid.Row="3" IsClosable="True" IsOpen="{x:Bind ViewModel.Trash.IsErrorOpen, Mode=TwoWay}" Message="{x:Bind ViewModel.Trash.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Could not update Trash" />
 				</Grid>
 
 				<Grid x:Name="EditorLayout" Grid.Row="1" MaxWidth="1024" Visibility="Collapsed">
@@ -951,6 +1089,9 @@
 
 				<Grid x:Name="HashToolPage" Grid.Row="1" MaxWidth="1180" Margin="24" HorizontalAlignment="Stretch" Visibility="Collapsed" RowSpacing="18">
 					<Grid.Resources>
+						<DataTemplate x:Key="HashToolUnderlinedCopyTemplate">
+							<TextBlock Text="{Binding}" TextDecorations="Underline" />
+						</DataTemplate>
 						<Style x:Key="HashToolCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
 							<Setter Property="Padding" Value="20" />
 							<Setter Property="VerticalAlignment" Value="Top" />
@@ -1074,60 +1215,109 @@
 												<RowDefinition Height="Auto" />
 												<RowDefinition Height="Auto" />
 											</Grid.RowDefinitions>
-											<Border Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
-												<StackPanel>
-													<CheckBox x:Name="ToolUppercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolUppercase"
-													          Content="Uppercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-													<TextBlock Margin="28,0,0,0" Text="A–Z" Style="{StaticResource PasswordToolHintStyle}" />
-												</StackPanel>
+											<Border Style="{StaticResource HashToolInsetStyle}" Padding="9,6">
+												<CheckBox x:Name="ToolUppercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolUppercase"
+												          AutomationProperties.Name="Uppercase" AutomationProperties.HelpText="A–Z" IsChecked="True"
+												          Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed">
+													<TextBlock TextWrapping="Wrap">
+														<Run Text="Uppercase" />
+														<Run Text=" (A–Z)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													</TextBlock>
+												</CheckBox>
 											</Border>
-											<Border Grid.Column="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
-												<StackPanel>
-													<CheckBox x:Name="ToolLowercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolLowercase"
-													          Content="Lowercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-													<TextBlock Margin="28,0,0,0" Text="a–z" Style="{StaticResource PasswordToolHintStyle}" />
-												</StackPanel>
+											<Border Grid.Column="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,6">
+												<CheckBox x:Name="ToolLowercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolLowercase"
+												          AutomationProperties.Name="Lowercase" AutomationProperties.HelpText="a–z" IsChecked="True"
+												          Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed">
+													<TextBlock TextWrapping="Wrap">
+														<Run Text="Lowercase" />
+														<Run Text=" (a–z)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													</TextBlock>
+												</CheckBox>
 											</Border>
-											<Border Grid.Column="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
-												<StackPanel>
-													<CheckBox x:Name="ToolDigits" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolDigits"
-													          Content="Digits" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-													<TextBlock Margin="28,0,0,0" Text="0–9" Style="{StaticResource PasswordToolHintStyle}" />
-												</StackPanel>
+											<Border Grid.Column="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,6">
+												<CheckBox x:Name="ToolDigits" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolDigits"
+												          AutomationProperties.Name="Digits" AutomationProperties.HelpText="0–9" IsChecked="True"
+												          Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed">
+													<TextBlock TextWrapping="Wrap">
+														<Run Text="Digits" />
+														<Run Text=" (0–9)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													</TextBlock>
+												</CheckBox>
 											</Border>
-											<Border Grid.Row="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
-												<StackPanel>
-													<CheckBox x:Name="ToolSymbols" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolSymbols"
-													          Content="Symbols" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-													<TextBlock Margin="28,0,0,0" Text="!@#$%^&amp;*" Style="{StaticResource PasswordToolHintStyle}" />
-												</StackPanel>
+											<Border Grid.Row="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,6">
+												<CheckBox x:Name="ToolSymbols" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolSymbols"
+												          AutomationProperties.Name="Symbols" AutomationProperties.HelpText="!@#$%^&amp;*" IsChecked="True"
+												          Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed">
+													<TextBlock TextWrapping="Wrap">
+														<Run Text="Symbols" />
+														<Run Text=" (!@#$%^&amp;*)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													</TextBlock>
+												</CheckBox>
 											</Border>
-											<Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
-												<StackPanel>
-													<CheckBox x:Name="ToolExcludeAmbiguous" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolExcludeAmbiguous"
-													          Content="Exclude ambiguous characters" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-													<TextBlock Margin="28,0,0,0" Text="Omit 0, O, 1, l, I" Style="{StaticResource PasswordToolHintStyle}" />
-												</StackPanel>
+											<Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,6">
+												<CheckBox x:Name="ToolExcludeAmbiguous" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolExcludeAmbiguous"
+												          AutomationProperties.Name="Exclude ambiguous characters" AutomationProperties.HelpText="Omit 0, O, 1, l, I" IsChecked="True"
+												          Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed">
+													<TextBlock TextWrapping="Wrap">
+														<Run Text="Exclude ambiguous characters" />
+														<Run Text=" (Omit 0, O, 1, l, I)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+													</TextBlock>
+												</CheckBox>
 											</Border>
 										</Grid>
 										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-										<CheckBox x:Name="HashGenerationToggle" AutomationProperties.AutomationId="ChkGenerateHash" Style="{StaticResource HashToolOptionStyle}" Content="Generate a password hash" IsChecked="False" Checked="HashGenerationMode_Changed" Unchecked="HashGenerationMode_Changed" />
-										<StackPanel x:Name="HashGenerationFields" Spacing="12" Visibility="Collapsed">
-											<SelectorBar x:Name="HashAlgorithmShortcuts" AutomationProperties.Name="Common hash algorithms" SelectionChanged="HashAlgorithmShortcuts_SelectionChanged">
-												<SelectorBarItem Text="Argon2id" Tag="argon2id" IsSelected="True" />
-												<SelectorBarItem Text="PBKDF2" Tag="pbkdf2-sha256" />
-												<SelectorBarItem Text="bcrypt" Tag="bcrypt" />
-												<SelectorBarItem Text="scrypt" Tag="scrypt" />
-											</SelectorBar>
-											<StackPanel Spacing="4">
-												<local:AppComboBox x:Name="HashAlgorithmPicker" AutomationProperties.AutomationId="CmbHashAlgorithm" Header="Algorithm" DisplayMemberPath="DisplayName"
-												                   ItemsSource="{x:Bind ViewModel.HashTool.Algorithms}" SelectedItem="{x:Bind ViewModel.HashTool.SelectedAlgorithm, Mode=TwoWay}" SelectionChanged="HashAlgorithmPicker_SelectionChanged" />
-												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.HashTool.SelectedAlgorithm.Description, Mode=OneWay, FallbackValue=''}" />
+										<Expander AutomationProperties.AutomationId="ExpToolAdvanced" Header="Advanced" IsExpanded="False"
+										          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+											<StackPanel Spacing="12">
+												<StackPanel Orientation="Horizontal" Spacing="18">
+													<CheckBox x:Name="HashGenerationToggle" AutomationProperties.AutomationId="ChkGenerateHash" Style="{StaticResource HashToolOptionStyle}"
+													          Content="Enable Hash" IsChecked="False" Checked="HashGenerationMode_Changed" Unchecked="HashGenerationMode_Changed" />
+													<CheckBox x:Name="Base64GenerationToggle" AutomationProperties.AutomationId="ChkEnableBase64" Style="{StaticResource HashToolOptionStyle}"
+													          Content="Enable Base64" IsChecked="False" Checked="Base64GenerationMode_Changed" Unchecked="Base64GenerationMode_Changed"
+													          ToolTipService.ToolTip="Encode the generated password as Base64. The result can be decoded back to the password." />
+												</StackPanel>
+												<StackPanel x:Name="HashGenerationFields" Spacing="12" Visibility="Collapsed">
+													<StackPanel Spacing="6">
+														<TextBlock Text="Algorithm" FontWeight="SemiBold" />
+														<GridView AutomationProperties.AutomationId="GridHashAlgorithms" AutomationProperties.Name="Algorithm" SelectionMode="Single"
+														          ItemsSource="{x:Bind ViewModel.HashTool.Algorithms}" SelectedItem="{x:Bind ViewModel.HashTool.SelectedAlgorithm, Mode=TwoWay}"
+														          SelectionChanged="HashAlgorithmPicker_SelectionChanged" ScrollViewer.HorizontalScrollMode="Disabled"
+														          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+															<GridView.ItemsPanel>
+																<ItemsPanelTemplate>
+																	<ItemsWrapGrid Orientation="Horizontal" ItemWidth="150" ItemHeight="55" />
+																</ItemsPanelTemplate>
+															</GridView.ItemsPanel>
+															<GridView.ItemContainerStyle>
+																<Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+																	<Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+																	<Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+																	<Setter Property="BorderThickness" Value="1" />
+																	<Setter Property="CornerRadius" Value="6" />
+																	<Setter Property="Margin" Value="0,0,6,6" />
+																	<Setter Property="Padding" Value="8,4" />
+																	<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+																	<Setter Property="VerticalContentAlignment" Value="Center" />
+																</Style>
+															</GridView.ItemContainerStyle>
+															<GridView.ItemTemplate>
+																<DataTemplate x:DataType="models:HashAlgorithmOption">
+																	<StackPanel Spacing="2" AutomationProperties.Name="{x:Bind DisplayName}">
+																		<TextBlock Text="{x:Bind DisplayName}" TextWrapping="Wrap" />
+																		<TextBlock Text="Recommended" Style="{StaticResource PasswordToolHintStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+																		           Visibility="{x:Bind local:MainPage.BoolToVisibility(IsDefaultRecommendation)}" />
+																		<TextBlock Text="Educational only" Style="{StaticResource PasswordToolHintStyle}"
+																		           Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(IsRecommendedForPasswordStorage)}" />
+																	</StackPanel>
+																</DataTemplate>
+															</GridView.ItemTemplate>
+														</GridView>
+														<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.HashTool.SelectedAlgorithm.Description, Mode=OneWay, FallbackValue=''}" />
+													</StackPanel>
+												</StackPanel>
 											</StackPanel>
-											<PasswordBox x:Name="HashGeneratePassword" AutomationProperties.AutomationId="TxtHashGeneratePassword" AutomationProperties.Name="Password to hash" Header="Password" />
-											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Leave this empty to hash the generated password." />
-											<Button AutomationProperties.AutomationId="BtnGenerateHash" HorizontalAlignment="Right" Click="GenerateHashButton_Click" Content="Generate hash" />
-										</StackPanel>
+										</Expander>
 									</StackPanel>
 								</Border>
 								<StackPanel Grid.Row="1" Spacing="16">
@@ -1163,12 +1353,37 @@
 											<Grid ColumnSpacing="8">
 												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
 												<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Generated hash" VerticalAlignment="Center" />
-												<Button x:Name="HashCopyGenerated" Grid.Column="1" Content="Copy hash" AutomationProperties.AutomationId="BtnCopyGeneratedHash" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" Click="HashCopyGenerated_Click" />
+												<Button x:Name="HashCopyGenerated" Grid.Column="1" Content="Copy hash" ContentTemplate="{StaticResource HashToolUnderlinedCopyTemplate}" AutomationProperties.AutomationId="BtnCopyGeneratedHash" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" Click="HashCopyGenerated_Click" />
 											</Grid>
 											<TextBox AutomationProperties.AutomationId="TxtGeneratedHash" AutomationProperties.Name="Generated hash" Style="{StaticResource HashToolHashBoxStyle}" IsReadOnly="True"
-											         Background="{ThemeResource HashToolSurfaceBrush}" Text="{x:Bind ViewModel.HashTool.GeneratedHash, Mode=OneWay}" PlaceholderText="Generate a hash to see it here." />
+											         Background="{ThemeResource HashToolSurfaceBrush}" Text="{x:Bind ViewModel.HashTool.GeneratedHash, Mode=OneWay}" PlaceholderText="Generate a password to see its hash." />
 											<TextBlock x:Name="HashGeneratedDetails" Style="{StaticResource PasswordToolHintStyle}" />
 											<HyperlinkButton x:Name="HashInspectGenerated" HorizontalAlignment="Right" Content="Inspect this hash →" IsEnabled="False" Click="HashInspectGenerated_Click" />
+										</StackPanel>
+									</Border>
+									<Border x:Name="Base64GeneratedCard" Style="{StaticResource HashToolCardStyle}" Visibility="Collapsed">
+										<StackPanel Spacing="10">
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Base64" VerticalAlignment="Center" />
+												<Button x:Name="ToolBase64Copy" Grid.Column="1" AutomationProperties.AutomationId="BtnToolBase64Copy"
+												        Content="Copy Base64" ContentTemplate="{StaticResource HashToolUnderlinedCopyTemplate}" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" Click="ToolBase64Copy_Click" />
+											</Grid>
+											<TextBox x:Name="ToolBase64Result" AutomationProperties.AutomationId="TxtToolBase64Result" AutomationProperties.Name="Base64 result"
+											         FontFamily="Consolas" IsReadOnly="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="144"
+											         Background="{ThemeResource HashToolSurfaceBrush}" PlaceholderText="Generate a password to see its Base64 encoding."
+											         Tag="SensitiveInput" ContextMenuOpening="SensitiveTextBox_ContextMenuOpening"
+											         CopyingToClipboard="SensitiveTextBox_CopyingToClipboard" CuttingToClipboard="SensitiveTextBox_CuttingToClipboard">
+												<TextBox.KeyboardAccelerators>
+													<KeyboardAccelerator Key="Insert" Modifiers="Control" Invoked="SensitiveClipboardKeyboardAccelerator_Invoked" />
+												</TextBox.KeyboardAccelerators>
+											</TextBox>
+											<TextBlock x:Name="ToolBase64Length" AutomationProperties.AutomationId="TxtToolBase64Length" Style="{StaticResource PasswordToolHintStyle}"
+											           AutomationProperties.LiveSetting="Polite" />
+											<InfoBar x:Name="ToolBase64Status" IsClosable="True" />
 										</StackPanel>
 									</Border>
 								</StackPanel>
@@ -1289,7 +1504,6 @@
 					</ScrollViewer.Resources>
 					<StackPanel MaxWidth="1180" HorizontalAlignment="Stretch" Spacing="18">
 						<StackPanel Spacing="6">
-							<HyperlinkButton Content="← Back to Vault" Padding="0,4" HorizontalAlignment="Left" Click="BackToVault_Click" />
 							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Backup &amp; Recovery" />
 							<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Create encrypted backups, import logins, or restore a local snapshot." />
 							<ProgressBar IsIndeterminate="True" Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Backup.IsBusy), Mode=OneWay}"
@@ -1541,7 +1755,6 @@
 						</ListView.ItemContainerStyle>
 						<ListView.Header>
 							<StackPanel>
-								<HyperlinkButton Content="← Back to Vault" Padding="0,4" HorizontalAlignment="Left" Click="BackToVault_Click" />
 								<Grid Margin="0,8,0,18" ColumnSpacing="20">
 									<Grid.ColumnDefinitions>
 										<ColumnDefinition Width="*" />

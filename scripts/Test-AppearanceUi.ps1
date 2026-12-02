@@ -450,11 +450,11 @@ try {
         RenameGroup $script:workGroupId Work
 
     }
-    Test 'Trash Back to Vault synchronizes navigation selection' {
+    Test 'Sidebar switches from Trash to Vault and updates navigation selection' {
         Ui invoke NavTrash | Out-Null
-        Ui wait-for BtnCloseTrash -t 5000 | Out-Null
+        Ui wait-for TxtTrashTitle -t 5000 | Out-Null
         Ui wait-for NavTrash -p IsSelected --value True -t 5000 | Out-Null
-        Ui invoke BtnCloseTrash | Out-Null
+        Ui invoke NavVault | Out-Null
         Ui wait-for BtnAddItem -t 5000 | Out-Null
         Ui wait-for NavVault -p IsSelected --value True -t 5000 | Out-Null
     }

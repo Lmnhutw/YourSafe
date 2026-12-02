@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PasswordTool.Core.Abstractions;
+using PasswordTool.Core.Hashers;
 using PasswordTool.Core.Inspection;
 using PasswordTool.Core.Models;
 using PasswordTool.Core.Registry;
@@ -22,7 +23,8 @@ public sealed partial class HashToolViewModel : ObservableObject
         Algorithms = registry.GetAvailableHashers().Select(descriptor => new HashAlgorithmOption
         {
             AlgorithmName = descriptor.AlgorithmName,
-            DisplayName = descriptor.IsDefaultRecommendation ? $"{descriptor.AlgorithmName} (recommended)" : descriptor.AlgorithmName,
+            DisplayName = FormatAlgorithmName(descriptor.AlgorithmName),
+            IsDefaultRecommendation = descriptor.IsDefaultRecommendation,
             IsRecommendedForPasswordStorage = descriptor.SecurityCategory is PasswordHasherSecurityCategory.ProductionSafe or PasswordHasherSecurityCategory.FrameworkFormat,
             Description = descriptor.Description
         }).ToList();
@@ -31,6 +33,23 @@ public sealed partial class HashToolViewModel : ObservableObject
 
     public IReadOnlyList<HashAlgorithmOption> Algorithms { get; }
     public bool? VerificationMatched { get; private set; }
+
+    private static string FormatAlgorithmName(string name) => name switch
+    {
+        PasswordHasherNames.Argon2id => "Argon2id",
+        PasswordHasherNames.Bcrypt => "bcrypt",
+        PasswordHasherNames.Pbkdf2Sha256 => "PBKDF2-SHA256",
+        PasswordHasherNames.Pbkdf2Sha512 => "PBKDF2-SHA512",
+        PasswordHasherNames.Scrypt => "scrypt",
+        PasswordHasherNames.AspNetCoreIdentity => "ASP.NET Core Identity",
+        PasswordHasherNames.Md5 => "MD5",
+        PasswordHasherNames.Sha1 => "SHA-1",
+        PasswordHasherNames.Sha256Unsalted => "SHA-256",
+        PasswordHasherNames.Sha512Unsalted => "SHA-512",
+        PasswordHasherNames.Sha256Salted => "SHA-256 (salted)",
+        PasswordHasherNames.Sha512Salted => "SHA-512 (salted)",
+        _ => name
+    };
 
     [ObservableProperty] public partial HashAlgorithmOption? SelectedAlgorithm { get; set; }
     [ObservableProperty] public partial string GeneratedHash { get; set; } = string.Empty;

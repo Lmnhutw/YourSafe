@@ -608,11 +608,17 @@ public sealed class AppFlowCoordinator
     public Task RestoreDeletedItemAsync(Guid id, CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.RestoreDeletedItem(id), cancellationToken);
 
+    public Task RestoreDeletedItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.RestoreDeletedItems(ids), cancellationToken);
+
     public Task PermanentlyDeleteItemAsync(
         Guid id,
         string totpCode,
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.PermanentlyDeleteItem(id, totpCode), cancellationToken);
+
+    public Task PermanentlyDeleteItemsAsync(IReadOnlyCollection<Guid> ids, string totpCode, CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.PermanentlyDeleteItems(ids, totpCode), cancellationToken);
 
     public Task<SettingsSnapshot> GetSettingsAsync(CancellationToken cancellationToken = default) =>
         FlowState == AppFlowState.TableLocked && IsSignedIn ? Task.FromResult(tableSettings) :
