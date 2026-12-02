@@ -11,7 +11,8 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
     public Task<string?> PromptMasterPasswordAsync(CancellationToken cancellationToken = default) =>
         PromptMasterPasswordAsync("Unlock vault", "Unlock vault", cancellationToken);
 
-    public async Task<string?> PromptMasterPasswordAsync(string title, string confirmText, CancellationToken cancellationToken = default)
+    public async Task<string?> PromptMasterPasswordAsync(string title, string confirmText, CancellationToken cancellationToken = default,
+        string? instruction = null)
     {
         var version = flow.LifecycleVersion;
         var password = new PasswordBox { Header = "Master Password" };
@@ -20,7 +21,7 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock
         {
-            Text = "Enter your Master Password to continue. Unsaved changes to an item are cleared when the vault locks.",
+            Text = instruction ?? "Enter your Master Password to continue. Unsaved changes to an item are cleared when the vault locks.",
             TextWrapping = TextWrapping.Wrap
         });
         panel.Children.Add(password);

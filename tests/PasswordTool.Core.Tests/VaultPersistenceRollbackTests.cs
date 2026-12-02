@@ -12,7 +12,7 @@ public sealed class VaultPersistenceRollbackTests : IDisposable
 
     public static IEnumerable<object[]> FailedOperations()
     {
-        foreach (var operation in new[] { "delete", "restore", "permanent", "add-group", "update-group", "delete-group", "csv", "purge" })
+        foreach (var operation in new[] { "delete", "restore", "permanent", "restore-many", "permanent-many", "add-group", "update-group", "delete-group", "csv", "purge" })
             foreach (var checkpoint in new[] { "staged", "config-replaced", "vault-replaced" })
                 yield return [operation, checkpoint];
     }
@@ -33,7 +33,14 @@ public sealed class VaultPersistenceRollbackTests : IDisposable
         var group = vault.AddGroup("Original group", "#336699");
         if (operation == "purge") now = now.AddDays(-31);
         var item = vault.AddItem(new VaultItem { Title = "Original", Password = "synthetic password", GroupId = group.Id });
-        if (operation is "restore" or "permanent" or "purge") vault.DeleteItem(item.Id);
+        if (operation is "restore" or "permanent" or "restore-many" or "permanent-many" or "purge") vault.DeleteItem(item.Id);
+        var ids = new List<Guid> { item.Id };
+        if (operation is "restore-many" or "permanent-many")
+        {
+            var second = vault.AddItem(new VaultItem { Title = "Second", Password = "another synthetic password", GroupId = group.Id });
+            vault.DeleteItem(second.Id);
+            ids.Add(second.Id);
+        }
         if (operation == "purge") now = now.AddDays(31);
         var expected = Capture(vault);
         var oldConfig = File.ReadAllText(storage.ConfigPath);
@@ -49,6 +56,8 @@ public sealed class VaultPersistenceRollbackTests : IDisposable
                 case "delete": vault.DeleteItem(item.Id); break;
                 case "restore": vault.RestoreDeletedItem(item.Id); break;
                 case "permanent": vault.PermanentlyDeleteItem(item.Id, ""); break;
+                case "restore-many": vault.RestoreDeletedItems(ids); break;
+                case "permanent-many": vault.PermanentlyDeleteItems(ids, ""); break;
                 case "add-group": vault.AddGroup("Failed group"); break;
                 case "update-group": vault.UpdateGroup(group.Id, "Failed rename", "#112233"); break;
                 case "delete-group": vault.DeleteGroup(group.Id, "delete Original group", ""); break;

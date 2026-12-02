@@ -464,7 +464,9 @@ try {
             $items = @((Ui search 'Autofill password only').matches | Where-Object { -not $_.isOffscreen -and $_.type -in 'ListItem', 'DataItem' })
             if ($items.Count -ne 1) { throw 'Expected exactly one synthetic Trash item.' }
             Ui invoke $items[0].selector | Out-Null
-            Ui invoke 'Restore selected item' | Out-Null
+            Ui invoke BtnRestoreTrashSelected | Out-Null
+            Ui wait-for PrimaryButton -p Name --value 'Restore' -t 5000 | Out-Null
+            Ui invoke PrimaryButton | Out-Null
             Ui wait-for 'Autofill password only' --gone -t 10000 | Out-Null
             Ui invoke NavVault | Out-Null
         }

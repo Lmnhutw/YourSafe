@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using PasswordTool.Presentation;
 
 namespace PasswordTool_WinUI;
 
@@ -10,7 +12,7 @@ public sealed record AppearanceSettings
 {
     public const string DefaultAccent = "#204BDB";
     public AppearanceTheme Theme { get; init; }
-    public bool IsVerticalTabs { get; init; }
+    public CredentialGridPreferences Grid { get; init; } = new();
     public string? AllTabName { get; init; }
     public string? AllTabColor { get; init; }
 
@@ -22,7 +24,19 @@ public sealed record AppearanceSettings
 
     public static AppearanceSettings Load(string path)
     {
-        try { return (JsonSerializer.Deserialize<AppearanceSettings>(File.ReadAllText(path), JsonOptions) ?? new()).Validated(); }
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject root) return new();
+            var grid = root[nameof(Grid)];
+            root.Remove(nameof(Grid));
+            var settings = (root.Deserialize<AppearanceSettings>(JsonOptions) ?? new()).Validated();
+            try
+            {
+                return grid?.Deserialize<CredentialGridPreferences>(JsonOptions) is { } preferences
+                    ? settings with { Grid = preferences.Validated() } : settings;
+            }
+            catch (JsonException) { return settings; }
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             return new(); // Appearance preferences never prevent opening the app or its vault.
@@ -48,7 +62,8 @@ public sealed record AppearanceSettings
         return this with
         {
             AllTabName = NormalizeTabName(AllTabName),
-            AllTabColor = string.IsNullOrWhiteSpace(AllTabColor) ? null : NormalizeRgb(AllTabColor)
+            AllTabColor = string.IsNullOrWhiteSpace(AllTabColor) ? null : NormalizeRgb(AllTabColor),
+            Grid = (Grid ?? new()).Validated()
         };
     }
 

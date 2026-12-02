@@ -20,6 +20,8 @@ public sealed class AppFlowCoordinator
     private IReadOnlyList<TrashItemListItem> tableTrash = [];
     private IReadOnlyList<VaultSnapshotInfo> tableSnapshots = [];
     private SettingsSnapshot tableSettings = new(VaultSecuritySettings.DefaultVaultOpenDurationMinutes, false, null, null);
+    private PendingAuthenticatorChange? pendingAuthenticatorChange;
+    private long authenticatorChangeGeneration;
     public Func<CancellationToken, Task<string?>>? RequestActionPasswordAsync { get; set; }
     public Func<AutofillApprovalRequest, CancellationToken, Task<bool>>? RequestAutofillApprovalAsync { get; set; }
     private readonly object autofillSync = new();
@@ -365,6 +367,7 @@ public sealed class AppFlowCoordinator
     public async Task LockAsync(CancellationToken cancellationToken = default)
     {
         var version = Interlocked.Increment(ref lifecycleVersion);
+        CancelAuthenticatorChange();
         CancelPendingAutofill();
         FlowState = AppFlowState.Unlock;
         tableItems = [];
@@ -383,6 +386,7 @@ public sealed class AppFlowCoordinator
     public async Task LockTableAsync(CancellationToken cancellationToken = default)
     {
         var version = Interlocked.Increment(ref lifecycleVersion);
+        CancelAuthenticatorChange();
         CancelPendingAutofill();
         FlowState = AppFlowState.TableLocked;
         await operations.RunAsync(vaultService.LockVault, cancellationToken);
@@ -392,6 +396,7 @@ public sealed class AppFlowCoordinator
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         var version = Interlocked.Increment(ref lifecycleVersion);
+        CancelAuthenticatorChange();
         SetBrowserIntegrationEnabled(false);
         FlowState = AppFlowState.Unlock;
         tableItems = [];
@@ -608,11 +613,17 @@ public sealed class AppFlowCoordinator
     public Task RestoreDeletedItemAsync(Guid id, CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.RestoreDeletedItem(id), cancellationToken);
 
+    public Task RestoreDeletedItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.RestoreDeletedItems(ids), cancellationToken);
+
     public Task PermanentlyDeleteItemAsync(
         Guid id,
         string totpCode,
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.PermanentlyDeleteItem(id, totpCode), cancellationToken);
+
+    public Task PermanentlyDeleteItemsAsync(IReadOnlyCollection<Guid> ids, string totpCode, CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.PermanentlyDeleteItems(ids, totpCode), cancellationToken);
 
     public Task<SettingsSnapshot> GetSettingsAsync(CancellationToken cancellationToken = default) =>
         FlowState == AppFlowState.TableLocked && IsSignedIn ? Task.FromResult(tableSettings) :
@@ -653,12 +664,17 @@ public sealed class AppFlowCoordinator
     public Task<OperationResult> ChangeMasterPasswordAsync(
         string currentMasterPassword,
         string newMasterPassword,
+        string currentCode,
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!vaultService.VerifyCurrentAuthenticatorCode(currentCode))
+                return new OperationResult(false, "Enter a valid code from your current Authenticator.");
             var success = vaultService.TryChangeMasterPassword(currentMasterPassword, newMasterPassword, out var message);
+            if (success) tableSettings = ReadSettings();
             return new OperationResult(success, message);
-        }, cancellationToken);
+        }, cancellationToken, suppliedMasterPassword: currentMasterPassword);
 
     public Task<OperationResult> UpgradeKdfAsync(
         string masterPassword,
@@ -669,20 +685,90 @@ public sealed class AppFlowCoordinator
             return new OperationResult(success, message);
         }, cancellationToken);
 
-    public Task<OperationResult> ResetAuthenticatorAsync(
+    internal const string AuthenticatorChangeExpired = "This setup is no longer valid. Start the Authenticator change again.";
+
+    public Task<(OperationResult Result, AuthenticatorSetup? Setup)> AuthorizeAuthenticatorChangeAsync(
         string masterPassword,
+        string currentCode,
+        CancellationToken cancellationToken = default)
+    {
+        var version = LifecycleVersion;
+        var generation = Interlocked.Increment(ref authenticatorChangeGeneration);
+        if (!IsCurrentNormalUnlock(version))
+            return Task.FromResult<(OperationResult, AuthenticatorSetup?)>(
+                (new(false, "Unlock the vault before changing your Authenticator."), null));
+
+        return RunUnlockedVaultAsync<(OperationResult, AuthenticatorSetup?)>(() =>
+        {
+            if (!vaultService.VerifyCurrentAuthenticatorCode(currentCode))
+                return (new(false, "Enter a valid code from your current Authenticator."), null);
+            var revision = vaultService.ReadCredentialRevision();
+            if (!vaultService.ValidateMasterPassword(masterPassword))
+                return (new(false, "The Master Password is incorrect."), null);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsCurrentNormalUnlock(version) || generation != Volatile.Read(ref authenticatorChangeGeneration))
+                throw new OperationCanceledException();
+            var setup = CreateAuthenticatorSetup();
+            Volatile.Write(ref pendingAuthenticatorChange,
+                new(setup, revision, version, generation, timeProvider.GetUtcNow().AddMinutes(5)));
+            return (new(true, string.Empty), setup);
+        }, cancellationToken);
+    }
+
+    public Task<AuthenticatorSetup?> RefreshAuthenticatorChangeAsync(AuthenticatorSetup setup, CancellationToken cancellationToken = default) =>
+        RunUnlockedVaultAsync<AuthenticatorSetup?>(() =>
+        {
+            var pending = GetPendingAuthenticatorChange(setup);
+            if (pending is null) return null;
+            var replacement = pending with { Setup = CreateAuthenticatorSetup() };
+            return ReferenceEquals(Interlocked.CompareExchange(ref pendingAuthenticatorChange, replacement, pending), pending)
+                ? replacement.Setup : null;
+        }, cancellationToken);
+
+    public Task<OperationResult> ResetAuthenticatorAsync(
         AuthenticatorSetup setup,
         string confirmationCode,
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() =>
         {
-            var success = vaultService.TryResetAuthenticator(
-                masterPassword,
+            var pending = GetPendingAuthenticatorChange(setup);
+            if (pending is null) return new OperationResult(false, AuthenticatorChangeExpired);
+            if (!vaultService.ValidateAuthenticatorSetup(setup.SecretBase32, confirmationCode))
+                return new OperationResult(false, "Enter a valid 6-digit code from your new Authenticator.");
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(Interlocked.CompareExchange(ref pendingAuthenticatorChange, null, pending), pending))
+                return new OperationResult(false, AuthenticatorChangeExpired);
+            var success = vaultService.TryResetAuthorizedAuthenticator(
+                pending.CredentialRevision,
                 setup.SecretBase32,
                 confirmationCode,
                 out var message);
             return new OperationResult(success, message);
-        }, cancellationToken);
+        }, cancellationToken, allowTableLocked: false);
+
+    public void CancelAuthenticatorChange()
+    {
+        Interlocked.Increment(ref authenticatorChangeGeneration);
+        Interlocked.Exchange(ref pendingAuthenticatorChange, null);
+    }
+
+    private PendingAuthenticatorChange? GetPendingAuthenticatorChange(AuthenticatorSetup setup)
+    {
+        var pending = Volatile.Read(ref pendingAuthenticatorChange);
+        if (pending is null || !ReferenceEquals(pending.Setup, setup)) return null;
+        if (!IsCurrentNormalUnlock(pending.LifecycleVersion)
+            || pending.Generation != Volatile.Read(ref authenticatorChangeGeneration)
+            || pending.ExpiresAt <= timeProvider.GetUtcNow()
+            || pending.CredentialRevision != vaultService.ReadCredentialRevision())
+        {
+            Interlocked.CompareExchange(ref pendingAuthenticatorChange, null, pending);
+            return null;
+        }
+        return pending;
+    }
+
+    private sealed record PendingAuthenticatorChange(AuthenticatorSetup Setup, long CredentialRevision,
+        long LifecycleVersion, long Generation, DateTimeOffset ExpiresAt);
 
     public Task CreateExternalBackupAsync(
         string destinationPath,
@@ -739,6 +825,9 @@ public sealed class AppFlowCoordinator
         string totpCode,
         CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.GetSecurityFindings(totpCode), cancellationToken);
+
+    public Task<VaultSecurityReport> GetSecurityReportAsync(CancellationToken cancellationToken = default) =>
+        RunVaultAsync(() => vaultService.GetSecurityReport(string.Empty), cancellationToken);
 
     public async Task<OperationResult> RestoreSnapshotAsync(
         string snapshotId,

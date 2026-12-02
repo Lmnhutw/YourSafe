@@ -9,6 +9,7 @@ namespace PasswordTool.Core.Services;
 
 public sealed class VaultBackupService
 {
+    public const int MinPassphraseCharacters = 12;
     public const int MaxBackupJsonCharacters = 10 * 1024 * 1024;
 
     private const string BackupFormat = "PasswordToolBackup";
@@ -305,7 +306,7 @@ public sealed class VaultBackupService
 
     public static void ValidatePassphrase(string passphrase)
     {
-        if (string.IsNullOrWhiteSpace(passphrase) || passphrase.Length < 12
+        if (string.IsNullOrWhiteSpace(passphrase) || passphrase.Length < MinPassphraseCharacters
             || passphrase.Length > PasswordHashLimits.MaxPasswordCharacters)
         {
             throw new ArgumentException("Use a backup password between 12 and 4096 characters.", nameof(passphrase));

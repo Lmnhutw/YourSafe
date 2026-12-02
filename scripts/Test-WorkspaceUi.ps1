@@ -19,7 +19,6 @@ $captures = [System.Collections.Generic.List[string]]::new()
 $geometry = [System.Collections.Generic.List[object]]::new()
 $captureName = $CaptureLabel -replace '[^A-Za-z0-9_-]', '_'
 $outputDirectory = Join-Path $testRoot 'ui-results'
-$hashPassword = 'synthetic-test-password'
 
 function Ui {
     $target = if ($args[0] -eq 'screenshot') { @('-w', $windowHandle.ToInt64()) } else { @('-a', $ProcessId) }
@@ -132,10 +131,12 @@ try {
         Ui invoke NavHashTool | Out-Null
         Ui invoke HashModeGenerate | Out-Null
         Ui wait-for TxtPasswordToolTitle --value 'Password Tool' -t 5000 | Out-Null
-        Ui wait-for ChkGenerateHash --value Off -t 5000 | Out-Null
+        Ui wait-for ExpToolAdvanced -t 5000 | Out-Null
+        Ui wait-for ChkGenerateHash --gone -t 5000 | Out-Null
+        Ui wait-for ChkEnableBase64 --gone -t 5000 | Out-Null
         Ui wait-for BtnToolGeneratePassword -t 5000 | Out-Null
-        Ui wait-for CmbHashAlgorithm --gone -t 5000 | Out-Null
-        Ui wait-for CmbToolPasswordType --value 'Password' -t 5000 | Out-Null
+        Ui wait-for GridHashAlgorithms --gone -t 5000 | Out-Null
+        Ui wait-for ToolUsePassword -t 5000 | Out-Null
         Ui wait-for 'Number of characters Minimum8 Maximum128' --value '24' -t 5000 | Out-Null
         Ui wait-for BtnCopyToolGeneratedPassword -p IsEnabled --value False -t 5000 | Out-Null
         Capture 'tool-default'
@@ -165,31 +166,33 @@ try {
         if ((Ui get-property TxtToolGeneratedPassword -p Value).properties.Value -ne '') { throw 'Options retained a stale generated password.' }
         Ui invoke BtnToolGeneratePassword | Out-Null
         if ((Ui get-value TxtToolGeneratedPassword).text -match '[^A-Za-z0-9]') { throw 'Generator ignored the disabled symbols option.' }
-        Ui invoke CmbToolPasswordType | Out-Null
-        $type = WaitForNamedType 'Passphrase' 'ListItem'
-        Ui invoke $type.selector | Out-Null
+        Ui invoke ToolUsePassphrase | Out-Null
         Ui wait-for 'Number of word pairs Minimum4 Maximum12' --value '6' -t 5000 | Out-Null
         Ui wait-for BtnCopyToolGeneratedPassword -p IsEnabled --value False -t 5000 | Out-Null
         Ui invoke BtnToolGeneratePassword | Out-Null
         if (((Ui get-value TxtToolGeneratedPassword).text -split '-').Count -ne 6) { throw 'Passphrase did not use six word pairs.' }
         Capture 'tool-inline-passphrase'
     }
-    Test 'Hash generation validates missing input and accepts a password' {
+    Test 'Generate fills both enabled result cards from the same password' {
         Ui invoke NavHashTool | Out-Null
         Ui invoke HashModeGenerate | Out-Null
+        Ui invoke ExpToolAdvanced | Out-Null
         Ui invoke ChkGenerateHash | Out-Null
-        Ui wait-for CmbHashAlgorithm -t 5000 | Out-Null
-        Ui wait-for BtnToolGeneratePassword --gone -t 5000 | Out-Null
-        Ui invoke BtnGenerateHash | Out-Null
-        Ui wait-for 'Enter a password and select an algorithm.' -t 5000 | Out-Null
-        Ui set-value TxtHashGeneratePassword $hashPassword | Out-Null
-        Ui invoke BtnGenerateHash | Out-Null
+        Ui invoke ChkEnableBase64 | Out-Null
+        Ui wait-for GridHashAlgorithms -t 5000 | Out-Null
+        Ui wait-for BtnCopyGeneratedHash -p IsEnabled --value False -t 5000 | Out-Null
+        Ui wait-for BtnToolBase64Copy -p IsEnabled --value False -t 5000 | Out-Null
+        Ui invoke BtnToolGeneratePassword | Out-Null
         Ui wait-for TxtGeneratedHash --value '$' --contains -t 15000 | Out-Null
+        $script:hashPassword = (Ui get-value TxtToolGeneratedPassword).text
         $script:storedHash = (Ui get-value TxtGeneratedHash).text
         if ([string]::IsNullOrWhiteSpace($script:storedHash)) { throw 'Generated hash is empty.' }
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:hashPassword))
+        Ui wait-for TxtToolBase64Result --value $encoded -t 5000 | Out-Null
+        Ui wait-for BtnToolBase64Copy -p IsEnabled --value True -t 5000 | Out-Null
         Capture 'tool-hash'
     }
-    Test 'Verify starts empty and shows only a submitted result beside its button' {
+    Test 'Verify starts empty and shows only a submitted result in the adjacent panel' {
         Ui invoke HashModeVerify | Out-Null
         Ui wait-for TxtHashVerifyPassword -t 5000 | Out-Null
         AssertVerification ''
@@ -198,7 +201,10 @@ try {
         Ui set-value TxtHashVerifyStored $script:storedHash | Out-Null
         Ui invoke BtnVerifyHash | Out-Null
         AssertVerification 'Password verified.'
-        AssertHorizontal 'Verification result and action' TxtHashVerificationResult BtnVerifyHash
+        $form = Element TxtHashVerifyStored
+        $result = Element TxtHashVerificationResult
+        $geometry.Add(@{ name = 'Verification result beside the form'; first = $form; second = $result })
+        if ($result.x -lt $form.x + $form.width) { throw 'The verification result should appear beside the form.' }
         Capture '02-verify-success'
     }
     Test 'Editing either input clears the old result; mismatch and missing input do not retain success' {
@@ -223,7 +229,7 @@ try {
         Ui invoke HashModeInspect | Out-Null
         Ui set-value TxtHashInspectStored $script:storedHash | Out-Null
         Ui invoke BtnInspectHash | Out-Null
-        Ui wait-for TxtHashInspectionResult --value 'Algorithm:' --contains -t 5000 | Out-Null
+        Ui wait-for TxtHashInspectionResult --value 'Argon2id memory-hard password hash' --contains -t 5000 | Out-Null
         Ui invoke HashModeGenerate | Out-Null
         Ui invoke ChkGenerateHash | Out-Null
         Ui wait-for TxtToolGeneratedPassword -t 5000 | Out-Null
@@ -231,12 +237,14 @@ try {
         Ui invoke ChkGenerateHash | Out-Null
         if ((Ui get-property TxtGeneratedHash -p Value).properties.Value -ne '') { throw 'Mode switch retained an old hash.' }
         Ui invoke ChkGenerateHash | Out-Null
+        if ((Ui get-property TxtToolBase64Result -p Value).properties.Value -ne '') { throw 'Mode switch retained an old Base64 result.' }
+        Ui invoke ChkEnableBase64 | Out-Null
         Capture 'tool-reset'
     }
     Test 'Backup and CSV actions stay horizontal without overlap' {
         Ui invoke NavBackup | Out-Null
         Ui wait-for BtnCreateBackup -t 10000 | Out-Null
-        AssertHorizontal 'Create and verify backup' BtnCreateBackup BtnVerifyBackup
+        AssertHorizontal 'Verify and preview an existing backup' BtnVerifyBackup BtnPreviewBackup
         AssertHorizontal 'Preview and import backup' BtnPreviewBackup BtnImportBackup
         Capture '05-backup'
         AssertHorizontal 'Preview and import CSV' BtnPreviewCsv BtnImportCsv
@@ -259,11 +267,14 @@ try {
         Capture '07-session-tooltip'
         Ui hover CmbVaultDuration | Out-Null
     }
-    Test 'Master Password actions remain visible in one row' {
+    Test 'Master Password actions appear together after the form is opened' {
         Ui invoke NavSettings | Out-Null
-        Ui wait-for BtnUpgradePasswordProtection -t 5000 | Out-Null
-        AssertHorizontal 'Master Password actions' BtnUpgradePasswordProtection BtnChangeMasterPassword
+        Reveal BtnOpenMasterPasswordChange
+        Ui invoke BtnOpenMasterPasswordChange | Out-Null
+        Reveal BtnChangeMasterPassword
+        AssertHorizontal 'Master Password actions' BtnCancelMasterPasswordChange BtnChangeMasterPassword
         Capture '07-master-password'
+        Ui invoke BtnCancelMasterPasswordChange | Out-Null
     }
     Test 'Unlocked Add opens an enabled editor without asking for a password' {
         Ui invoke NavVault | Out-Null

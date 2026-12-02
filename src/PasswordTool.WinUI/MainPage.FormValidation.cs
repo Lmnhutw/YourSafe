@@ -23,14 +23,8 @@ public sealed partial class MainPage
                 SettingsNewPasswordError, () => settings.NewMasterPasswordError),
             new(settings, nameof(settings.ConfirmMasterPasswordError), ConfirmReplacementMasterPassword,
                 SettingsConfirmPasswordError, () => settings.ConfirmMasterPasswordError),
-            new(settings, nameof(settings.AuthenticatorMasterPasswordError), AuthenticatorResetMasterPassword,
-                SettingsAuthenticatorPasswordError, () => settings.AuthenticatorMasterPasswordError),
             new(settings, nameof(settings.AuthenticatorCodeError), AuthenticatorResetCode,
                 SettingsAuthenticatorCodeError, () => settings.AuthenticatorCodeError),
-            new(backup, nameof(backup.BackupPasswordError), BackupPassphrase,
-                BackupPasswordError, () => backup.BackupPasswordError),
-            new(backup, nameof(backup.ConfirmBackupPasswordError), BackupPassphraseConfirmation,
-                BackupConfirmationError, () => backup.ConfirmBackupPasswordError),
             new(backup, nameof(backup.SnapshotMasterPasswordError), SnapshotMasterPassword,
                 SnapshotCurrentPasswordError, () => backup.SnapshotMasterPasswordError),
             new(backup, nameof(backup.SnapshotRestoreError), SnapshotPreviousMasterPassword,
@@ -41,7 +35,6 @@ public sealed partial class MainPage
         CurrentMasterPassword.PasswordChanged += (_, _) => settings.CurrentMasterPasswordError = string.Empty;
         ReplacementMasterPassword.PasswordChanged += (_, _) => settings.NewMasterPasswordError = settings.ConfirmMasterPasswordError = string.Empty;
         ConfirmReplacementMasterPassword.PasswordChanged += (_, _) => settings.ConfirmMasterPasswordError = string.Empty;
-        AuthenticatorResetMasterPassword.PasswordChanged += (_, _) => settings.AuthenticatorMasterPasswordError = string.Empty;
         AuthenticatorResetCode.CodeChanged += (_, _) => settings.AuthenticatorCodeError = string.Empty;
         SnapshotMasterPassword.PasswordChanged += (_, _) => backup.SnapshotMasterPasswordError = backup.SnapshotRestoreError = string.Empty;
         SnapshotPreviousMasterPassword.PasswordChanged += (_, _) => backup.SnapshotRestoreError = string.Empty;

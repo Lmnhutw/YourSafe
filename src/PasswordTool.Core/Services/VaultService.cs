@@ -8,6 +8,8 @@ namespace PasswordTool.Core.Services;
 
 public sealed class VaultService : IDisposable
 {
+    public const int TrashRetentionDays = 30;
+
     private readonly EncryptionService encryptionService;
     private readonly MasterPasswordService masterPasswordService;
     private readonly TotpService totpService;
@@ -690,6 +692,18 @@ public sealed class VaultService : IDisposable
     public bool ValidateAuthenticatorSetup(string secret, string code) =>
         totpService.IsSecretValid(secret) && totpService.VerifyCode(secret, code);
 
+    internal bool VerifyCurrentAuthenticatorCode(string code)
+    {
+        EnsureOpen();
+        return totpSecretBase32 is not null && totpService.VerifyCode(totpSecretBase32, code);
+    }
+
+    internal long ReadCredentialRevision()
+    {
+        EnsureOpen();
+        return storageService.LoadConfig().CredentialRevision;
+    }
+
     public bool VerifyTotpForSensitiveAction(string code)
     {
         ThrowIfDisposed();
@@ -822,6 +836,21 @@ public sealed class VaultService : IDisposable
         string masterPassword,
         string newTotpSecretBase32,
         string confirmationCode,
+        out string errorMessage) =>
+        TryResetAuthenticatorCore(masterPassword, null, newTotpSecretBase32, confirmationCode, out errorMessage);
+
+    internal bool TryResetAuthorizedAuthenticator(
+        long credentialRevision,
+        string newTotpSecretBase32,
+        string confirmationCode,
+        out string errorMessage) =>
+        TryResetAuthenticatorCore(null, credentialRevision, newTotpSecretBase32, confirmationCode, out errorMessage);
+
+    private bool TryResetAuthenticatorCore(
+        string? masterPassword,
+        long? authorizedRevision,
+        string newTotpSecretBase32,
+        string confirmationCode,
         out string errorMessage)
     {
         ThrowIfDisposed();
@@ -832,7 +861,15 @@ public sealed class VaultService : IDisposable
         try
         {
             var config = storageService.LoadConfig();
-            if (!TryVerifyCurrentMasterPassword(masterPassword, config, out verificationKey))
+            if (authorizedRevision is { } revision)
+            {
+                if (config.CredentialRevision != revision)
+                {
+                    errorMessage = "Your vault credentials changed. Start the Authenticator change again.";
+                    return false;
+                }
+            }
+            else if (!TryVerifyCurrentMasterPassword(masterPassword!, config, out verificationKey))
             {
                 errorMessage = "The Master Password is incorrect.";
                 return false;
@@ -1096,50 +1133,76 @@ public sealed class VaultService : IDisposable
         return items;
     }
 
-    public void RestoreDeletedItem(Guid id)
+    public void RestoreDeletedItem(Guid id) => RestoreDeletedItems([id]);
+
+    public void RestoreDeletedItems(IReadOnlyCollection<Guid> ids)
     {
         ThrowIfDisposed();
         EnsureOpen();
-        var item = FindAnyItem(id);
-        if (!item.IsDeleted) throw new InvalidOperationException("The selected item is not in Trash.");
+        if (ids.Count == 0) return;
+
+        var items = FindDeletedItems(ids, "The selected item is not in Trash.");
         var data = vaultData!;
-        var previousDeletedAt = item.DeletedAt;
-        var previousUpdatedAt = item.UpdatedAt;
-        item.IsDeleted = false;
-        item.DeletedAt = null;
-        item.UpdatedAt = utcNow();
+        var previousDates = items.Select(item => (Item: item, item.DeletedAt, item.UpdatedAt)).ToArray();
+        var restoredAt = utcNow();
+        foreach (var item in items)
+        {
+            item.IsDeleted = false;
+            item.DeletedAt = null;
+            item.UpdatedAt = restoredAt;
+        }
+
         try { SaveVault(); }
         catch
         {
             if (ReferenceEquals(data, vaultData))
             {
-                item.IsDeleted = true;
-                item.DeletedAt = previousDeletedAt;
-                item.UpdatedAt = previousUpdatedAt;
+                foreach (var entry in previousDates)
+                {
+                    entry.Item.IsDeleted = true;
+                    entry.Item.DeletedAt = entry.DeletedAt;
+                    entry.Item.UpdatedAt = entry.UpdatedAt;
+                }
             }
             throw;
         }
     }
 
-    public void PermanentlyDeleteItem(Guid id, string totpCode)
+    public void PermanentlyDeleteItem(Guid id, string totpCode) => PermanentlyDeleteItems([id], totpCode);
+
+    public void PermanentlyDeleteItems(IReadOnlyCollection<Guid> ids, string totpCode)
     {
         ThrowIfDisposed();
         EnsureOpen();
         RequireSensitiveTotp(totpCode);
-        var item = FindAnyItem(id);
-        if (!item.IsDeleted) throw new InvalidOperationException("Move the item to Trash before permanently deleting it.");
+        if (ids.Count == 0) return;
+
+        var deletedIds = FindDeletedItems(ids, "Move the item to Trash before permanently deleting it.").Select(item => item.Id).ToHashSet();
         var data = vaultData!;
-        var index = data.Items.IndexOf(item);
-        data.Items.RemoveAt(index);
+        var previousItems = data.Items;
+        data.Items = previousItems.Where(item => !deletedIds.Contains(item.Id)).ToList();
         try { SaveVault(); }
         catch
         {
-            if (ReferenceEquals(data, vaultData)) data.Items.Insert(index, item);
+            if (ReferenceEquals(data, vaultData)) data.Items = previousItems;
             throw;
         }
     }
 
-    public IReadOnlyList<VaultSecurityFinding> GetSecurityFindings(string totpCode)
+    private List<VaultItem> FindDeletedItems(IReadOnlyCollection<Guid> ids, string notDeletedMessage)
+    {
+        var requestedIds = ids.ToHashSet();
+        var items = vaultData!.Items.Where(item => requestedIds.Contains(item.Id)).ToList();
+        if (items.Count != requestedIds.Count) throw new InvalidOperationException("The selected vault item no longer exists.");
+        if (items.Any(item => !item.IsDeleted)) throw new InvalidOperationException(notDeletedMessage);
+        return items;
+    }
+
+    public IReadOnlyList<VaultSecurityFinding> GetSecurityFindings(string totpCode) =>
+        GetSecurityReport(totpCode).Findings.Where(finding => finding.Type != VaultSecurityFindingType.MissingAuthenticator)
+            .OrderBy(finding => finding.Type).ToList();
+
+    public VaultSecurityReport GetSecurityReport(string totpCode)
     {
         ThrowIfDisposed();
         EnsureOpen();
@@ -1147,47 +1210,53 @@ public sealed class VaultService : IDisposable
         var activePasswordItems = vaultData!.Items
             .Where(item => !item.IsDeleted && item.Type == VaultItemType.Password && !string.IsNullOrWhiteSpace(item.Password))
             .ToList();
-        var reusedIds = activePasswordItems
-            .Where(item => !string.IsNullOrEmpty(item.Password))
+        var reusedGroups = activePasswordItems
             .GroupBy(item => item.Password, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
-            .SelectMany(group => group.Select(item => item.Id))
-            .ToHashSet();
+            .ToArray();
+        var relatedItems = reusedGroups.SelectMany(group =>
+        {
+            var relatedCount = group.Count() - 1;
+            return group.Select(item => (item.Id, Count: relatedCount));
+        }).ToDictionary(item => item.Id, item => item.Count);
         var now = utcNow().ToUniversalTime();
         var oldBefore = now.AddDays(-365);
         var findings = new List<VaultSecurityFinding>();
 
         foreach (var item in activePasswordItems)
         {
+            var passwordChangedAt = PasswordLifecycle.GetEffectivePasswordChangedAt(item, now);
+            var isWebsite = Uri.TryCreate(item.Url, UriKind.Absolute, out var url)
+                && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp) && url.Host.Length > 0;
+            var domain = isWebsite && !item.HideUrl ? url!.IdnHost : string.Empty;
+            void AddFinding(VaultSecurityFindingType type, string description, int relatedCount = 0) =>
+                findings.Add(new(item.Id, item.Title, type, description)
+                {
+                    Username = item.Username,
+                    Domain = domain,
+                    PasswordChangedAt = passwordChangedAt,
+                    RelatedItemCount = relatedCount
+                });
+
             var strength = passwordGeneratorService.EstimatePasswordStrength(item.Password);
             if (item.Password.Length < 12 || strength.EstimatedEntropyBits < 60)
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.WeakPassword,
-                    "Use a longer, randomly generated password."));
-            }
-            if (reusedIds.Contains(item.Id))
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.ReusedPassword,
-                    "This password is also used by another active item."));
-            }
-            var passwordChangedAt = PasswordLifecycle.GetEffectivePasswordChangedAt(item, now);
+                AddFinding(VaultSecurityFindingType.WeakPassword, "Use a longer, randomly generated password.");
+            if (relatedItems.TryGetValue(item.Id, out var relatedCount))
+                AddFinding(VaultSecurityFindingType.ReusedPassword, "This password is also used by another active item.", relatedCount);
             if (passwordChangedAt <= oldBefore)
-            {
-                findings.Add(new(item.Id, item.Title, VaultSecurityFindingType.OldPassword,
-                    "Change this password because it is at least one year old.")
-                {
-                    PasswordChangedAt = passwordChangedAt
-                });
-            }
+                AddFinding(VaultSecurityFindingType.OldPassword, "Change this password because it is at least one year old.");
+            if (isWebsite && string.IsNullOrWhiteSpace(item.TotpSecretBase32))
+                AddFinding(VaultSecurityFindingType.MissingAuthenticator,
+                    "YourSafe has no authenticator key saved for this login. Two-factor authentication may be configured elsewhere.");
         }
 
         var result = findings
-            .OrderBy(finding => finding.Type)
+            .OrderBy(finding => finding.Type == VaultSecurityFindingType.ReusedPassword ? -1 : (int)finding.Type)
             .ThenBy(finding => finding.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(finding => finding.ItemId)
             .ToList();
         EnsureOpen();
-        return result;
+        return new VaultSecurityReport(now, activePasswordItems.Count, reusedGroups.Length, result);
     }
 
     public string GetUsername(Guid id)
@@ -1693,7 +1762,7 @@ public sealed class VaultService : IDisposable
 
     private void PurgeExpiredTrash()
     {
-        var cutoff = utcNow().AddDays(-30);
+        var cutoff = utcNow().AddDays(-TrashRetentionDays);
         var data = vaultData!;
         var previousItems = data.Items;
         var retainedItems = previousItems.Where(item => !item.IsDeleted || item.DeletedAt is not { } deletedAt || deletedAt > cutoff).ToList();

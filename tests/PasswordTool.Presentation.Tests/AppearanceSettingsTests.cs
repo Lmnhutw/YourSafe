@@ -19,7 +19,7 @@ public sealed class AppearanceSettingsTests
         var path = Path.Combine(directory, "appearance.json");
         try
         {
-            var expected = new AppearanceSettings { Theme = AppearanceTheme.Dark, AllTabName = " All accounts ", AllTabColor = "#12abef", IsVerticalTabs = true };
+            var expected = new AppearanceSettings { Theme = AppearanceTheme.Dark, AllTabName = " All accounts ", AllTabColor = "#12abef" };
             expected.Save(path);
             var normalized = expected with { AllTabName = "All accounts", AllTabColor = "#12ABEF" };
             Assert.Equal(normalized, AppearanceSettings.Load(path));
@@ -55,6 +55,53 @@ public sealed class AppearanceSettingsTests
             Assert.Equal(new AppearanceSettings { Theme = AppearanceTheme.Dark }, AppearanceSettings.Load(path));
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(",\"Grid\":{\"Density\":\"Unknown\"}")]
+    [InlineData(",\"Grid\":false")]
+    public void Old_or_invalid_grid_preferences_keep_the_saved_theme(string gridJson)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "{\"Theme\":\"Dark\",\"IsVerticalTabs\":true" + gridJson + "}");
+            var loaded = AppearanceSettings.Load(path);
+            Assert.Equal(AppearanceTheme.Dark, loaded.Theme);
+            Assert.Equal(CredentialDensity.Standard, loaded.Grid.Density);
+            Assert.Empty(loaded.Grid.Widths);
+            Assert.Empty(loaded.Grid.HiddenColumns);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Grid_preferences_round_trip_by_column_name_and_read_saved_density()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var grid = new CredentialGridPreferences { Density = CredentialDensity.Compact }
+                .WithWidth(CredentialColumn.Title, 230)
+                .WithWidth(CredentialColumn.Notes, 270)
+                .WithVisibility(CredentialColumn.Notes, false);
+            new AppearanceSettings { Theme = AppearanceTheme.Light, Grid = grid }.Save(path);
+
+            var saved = File.ReadAllText(path);
+            Assert.Contains("\"Title\"", saved);
+            Assert.Contains("\"Notes\"", saved);
+            Assert.Contains("\"Compact\"", saved);
+            Assert.DoesNotContain("IsVerticalTabs", saved);
+            var loaded = AppearanceSettings.Load(path);
+            Assert.Equal(AppearanceTheme.Light, loaded.Theme);
+            Assert.Equal(CredentialDensity.Compact, loaded.Grid.Density);
+            Assert.Equal(230, loaded.Grid.Widths[CredentialColumn.Title]);
+            Assert.Equal(270, loaded.Grid.Widths[CredentialColumn.Notes]);
+            Assert.False(loaded.Grid.IsVisible(CredentialColumn.Notes));
+            Assert.True(loaded.Grid.IsVisible(CredentialColumn.Title));
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]

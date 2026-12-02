@@ -43,14 +43,15 @@ internal static class TotpConfigurationDialog
         return new StackPanel { Spacing = 4, Children = { HeaderWithHelp(label, explanation, helpId), input } };
     }
 
-    public static async Task<TotpConfiguration?> ShowAsync(TotpConfiguration? existing, string title, string username)
+    public static async Task<TotpConfiguration?> ShowAsync(TotpConfiguration? existing, string title, string username, string setupKey)
     {
         var shell = App.Services.GetRequiredService<ShellViewModel>();
         var version = shell.LifecycleVersion;
         if (!shell.IsCurrentNormalUnlock(version)) return null;
         var parser = App.Services.GetRequiredService<TotpService>();
         var method = new RadioButtons { Header = HeaderWithHelp("Choose a method", "Get a setup key or link from the website's two-step verification settings.", "HelpTotpInputMethod"), Items = { "Enter a setup key", "Paste a setup link" }, SelectedIndex = 0 };
-        var secret = new PasswordBox { Password = existing?.Secret ?? string.Empty, PasswordRevealMode = PasswordRevealMode.Peek, MaxLength = 4096 };
+        var secret = new PasswordBox { Password = setupKey, PasswordRevealMode = PasswordRevealMode.Peek, MaxLength = 4096 };
+        setupKey = string.Empty;
         var secretField = FieldWithHelp(secret, "Secret key", "Can't scan the QR code? Choose manual setup on the website and copy its key here. This private string of letters and numbers is the secret key, not the changing verification code.", "HelpTotpSecret");
         var secretError = InlineValidation.CreateError("TxtTotpSecretError");
         secretField.Children.Add(secretError);

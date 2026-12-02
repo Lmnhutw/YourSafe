@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -28,7 +29,6 @@ public sealed partial class MainPage : Page
     private int lifecycleLockInProgress;
     private Guid? editingItemId;
     private TotpConfiguration? draftTotp;
-    private AuthenticatorSetup? settingsAuthenticatorSetup;
     private bool recoveryWizardInProgress;
     private bool setupCompletionInProgress;
     private bool rotatingRecoveryKey;
@@ -47,6 +47,8 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        EditorShowPassword.RegisterPropertyChangedCallback(
+            ButtonBase.IsPressedProperty, (_, _) => SetEditorPasswordRevealed(EditorShowPassword.IsPressed && EditorShowPassword.IsEnabled));
         SubscribeFormValidation();
         InitializeAuthenticationValidation();
         InitializeUpdateChecks();
@@ -88,7 +90,8 @@ public sealed partial class MainPage : Page
             autofillApproval.PendingChanged += AutofillApproval_PendingChanged;
             AutofillApproval_PendingChanged();
             SyncAppearanceInputs();
-            ApplyGroupTabPlacement();
+            UpdateGroupChips();
+            UpdateCredentialSortHeaders();
             ApplyShellState();
             FocusCurrentAuthenticationStep();
         };
@@ -128,30 +131,6 @@ public sealed partial class MainPage : Page
             Convert.ToByte(value.Substring(5, 2), 16)));
     private static Brush GroupTextBrush(string value) => GroupBrush(AppearanceSettings.TextColorFor(value));
 
-    private void VaultRow_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is not DependencyObject row) return;
-        ApplyVaultIconHover(row);
-        if (row is Grid grid) ApplyCredentialColumns(grid);
-    }
-
-    private void CredentialGrid_Loaded(object sender, RoutedEventArgs e) => ApplyCredentialColumns((Grid)sender);
-
-    private void CredentialTable_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        ApplyCredentialColumns(CredentialHeader);
-        for (var index = 0; index < CredentialList.Items.Count; index++)
-            if (CredentialList.ContainerFromIndex(index) is ListViewItem { ContentTemplateRoot: Grid row }) ApplyCredentialColumns(row);
-    }
-
-    private void ApplyCredentialColumns(Grid grid)
-    {
-        if (grid is null || CredentialTable is null) return;
-        var widths = CredentialColumns.Calculate(CredentialTable.ActualWidth - 16);
-        for (var index = 0; index < widths.Length; index++)
-            grid.ColumnDefinitions[index].Width = new GridLength(widths[index]);
-    }
-
     private void ApplyVaultIconHover(DependencyObject parent)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
@@ -169,83 +148,26 @@ public sealed partial class MainPage : Page
 
     private void Vault_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(VaultWorkspaceViewModel.IsVerticalTabs)) ApplyGroupTabPlacement();
         if (e.PropertyName == nameof(VaultWorkspaceViewModel.SelectedGroup))
         {
-            UpdateGroupTabs();
+            UpdateGroupChips();
             DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
         }
+
+        if (e.PropertyName == nameof(VaultWorkspaceViewModel.SelectedSortOrder))
+            UpdateCredentialSortHeaders();
     }
 
     private void UiSettings_ColorValuesChanged(Windows.UI.ViewManagement.UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(UpdateGroupTabs);
+        DispatcherQueue.TryEnqueue(UpdateGroupChips);
 
     private static string DisplayGroupName(VaultItemGroup group) => group.Name;
-    private static string? GroupColor(VaultItemGroup group) => group.IsAll ? null : group.AccentColor;
-    private string? DisplayGroupColor(VaultItemGroup group) => accessibility.HighContrast ? null : GroupColor(group);
-
-    private void UpdateGroupTab(Button button)
-    {
-        if (button.Tag is not VaultItemGroup group) return;
-        var selected = group == ViewModel.Vault.SelectedGroup;
-        button.ClearValue(Control.BackgroundProperty);
-        button.ClearValue(Control.ForegroundProperty);
-        button.ClearValue(Control.BorderBrushProperty);
-        button.Style = (Style)Resources[selected ? "VaultSelectedTabButtonStyle" : "VaultTabButtonStyle"];
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, DisplayGroupName(group));
-        ToolTipService.SetToolTip(button, DisplayGroupName(group));
-        if (button.Content is Grid label && label.Children.OfType<TextBlock>().FirstOrDefault() is { } title)
-            title.Text = DisplayGroupName(group);
-        if (button.Content is Grid content && content.Children.OfType<Border>().FirstOrDefault() is { } marker)
-        {
-            marker.Visibility = DisplayGroupColor(group) is null ? Visibility.Collapsed : Visibility.Visible;
-            if (DisplayGroupColor(group) is { } markerColor) marker.Background = GroupBrush(markerColor);
-        }
-        if (selected && DisplayGroupColor(group) is { Length: > 0 } color)
-        {
-            button.Background = GroupBrush(color);
-            button.BorderBrush = button.Background;
-            button.Foreground = GroupTextBrush(color);
-        }
-        button.MinHeight = ViewModel.Vault.IsVerticalTabs ? 40 : 48;
-        button.Padding = ViewModel.Vault.IsVerticalTabs ? new Thickness(12, 8, 12, 8) : new Thickness(12, 8, 12, 16);
-        button.BorderThickness = ViewModel.Vault.IsVerticalTabs ? new Thickness(1, 1, selected ? 0 : 1, 1) : new Thickness(1, 1, 1, selected ? 0 : 1);
-        button.CornerRadius = ViewModel.Vault.IsVerticalTabs ? new CornerRadius(6, 0, 0, 6) : new CornerRadius(6, 6, 0, 0);
-        button.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, selected ? "Selected" : "Not selected");
-    }
-
-    private void UpdateGroupTabs()
-    {
-        if (GroupTabsRepeater is null) return;
-        UpdateGroupTab(AllGroupTab);
-        for (var index = 0; index < ViewModel.Vault.GroupTabs.Count; index++)
-            if (GroupTabsRepeater.TryGetElement(index) is Button button) UpdateGroupTab(button);
-        GroupTableFrame.ClearValue(Border.BackgroundProperty);
-    }
-
-    private void GroupTab_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button button) UpdateGroupTab(button);
-    }
-
-    private void GroupTab_ActualThemeChanged(FrameworkElement sender, object args) => UpdateGroupTabs();
-
-    private void GroupTabsRepeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
-    {
-        if (args.Element is Button button) UpdateGroupTab(button);
-    }
-
-    private void GroupTabPlacement_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!updatingAppearanceInputs && GroupTabPlacement.SelectedIndex >= 0)
-            SaveAppearance(appearance.Settings with { IsVerticalTabs = GroupTabPlacement.SelectedIndex == 1 });
-    }
+    private static string? GroupColor(VaultItemGroup group) => group.AccentColor;
 
     private void Appearance_Changed(object? sender, EventArgs e)
     {
         SyncAppearanceInputs();
-        UpdateGroupTabs();
+        UpdateGroupChips();
     }
 
     private void SyncAppearanceInputs()
@@ -254,8 +176,8 @@ public sealed partial class MainPage : Page
         try
         {
             AppThemeInput.SelectedIndex = (int)appearance.Settings.Theme;
-            GroupTabPlacement.SelectedIndex = appearance.Settings.IsVerticalTabs ? 1 : 0;
-            ViewModel.Vault.IsVerticalTabs = appearance.Settings.IsVerticalTabs;
+            CredentialDensityInput.SelectedIndex = (int)appearance.Settings.Grid.Density;
+            UpdateCredentialLayout();
         }
         finally { updatingAppearanceInputs = false; }
     }
@@ -277,92 +199,6 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void ApplyGroupTabPlacement()
-    {
-        if (GroupTabStrip is null) return;
-        var vertical = ViewModel.Vault.IsVerticalTabs;
-        GroupContainer.RowSpacing = vertical ? 8 : 0;
-        GroupTabStrip.VerticalAlignment = vertical ? VerticalAlignment.Stretch : VerticalAlignment.Bottom;
-        Grid.SetRow(GroupTableFrame, 1);
-        Grid.SetColumn(GroupTableFrame, vertical ? 1 : 0);
-        Grid.SetRowSpan(GroupTableFrame, 1);
-        Grid.SetColumnSpan(GroupTableFrame, vertical ? 1 : 2);
-        Grid.SetRow(GroupTabStrip, vertical ? 1 : 0);
-        Grid.SetRowSpan(GroupTabStrip, 1);
-        Grid.SetColumnSpan(GroupTabStrip, 1);
-        GroupContainer.ColumnDefinitions[0].Width = new GridLength(1, vertical ? GridUnitType.Auto : GridUnitType.Star);
-        GroupContainer.ColumnDefinitions[1].Width = new GridLength(1, vertical ? GridUnitType.Star : GridUnitType.Auto);
-        GroupTabStrip.Width = vertical ? 180 : double.NaN;
-        GroupTabStrip.Margin = vertical ? new Thickness(0, 12, -1, 12) : new Thickness(12, 0, 12, -1);
-        AllGroupTab.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        ScrollableGroupTabs.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        Grid.SetRow(GroupTabsScroller, vertical ? 1 : 0);
-        Grid.SetColumn(GroupTabsScroller, vertical ? 0 : 2);
-        Grid.SetColumnSpan(GroupTabsScroller, vertical ? 4 : 1);
-        GroupTabsScroller.Margin = vertical ? new Thickness(0, 4, 0, 0) : new Thickness(4, 0, 0, 0);
-        GroupTabsScroller.HorizontalScrollMode = vertical ? ScrollMode.Disabled : ScrollMode.Enabled;
-        GroupTabsScroller.HorizontalScrollBarVisibility = vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden;
-        GroupTabsScroller.VerticalScrollMode = vertical ? ScrollMode.Enabled : ScrollMode.Disabled;
-        GroupTabsScroller.VerticalScrollBarVisibility = vertical ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        ((StackLayout)GroupTabsRepeater.Layout).Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        GroupTabsScroller.ChangeView(0, 0, null, disableAnimation: true);
-        UpdateGroupTabs();
-        DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
-    }
-
-    private void BringActiveGroupIntoView()
-    {
-        var index = ViewModel.Vault.GroupTabs.IndexOf(ViewModel.Vault.SelectedGroup);
-        if (index >= 0)
-        {
-            var element = GroupTabsRepeater.GetOrCreateElement(index);
-            GroupTabsRepeater.UpdateLayout();
-            element.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-        }
-        else AllGroupTab.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true });
-        UpdateTabOverflow();
-    }
-
-    private void UpdateTabOverflow()
-    {
-        if (GroupTabsScroller is null) return;
-        var show = !ViewModel.Vault.IsVerticalTabs && GroupTabsScroller.ScrollableWidth > 1;
-        PreviousGroupTab.Visibility = NextGroupTab.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        PreviousGroupTab.IsEnabled = GroupTabsScroller.HorizontalOffset > 1;
-        NextGroupTab.IsEnabled = GroupTabsScroller.HorizontalOffset < GroupTabsScroller.ScrollableWidth - 1;
-    }
-
-    private void GroupTabsScroller_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e) => UpdateTabOverflow();
-    private void GroupTabsScroller_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTabOverflow();
-    private void GroupTabStrip_SizeChanged(object sender, SizeChangedEventArgs e) => DispatcherQueue.TryEnqueue(BringActiveGroupIntoView);
-    private void PreviousGroupTab_Click(object sender, RoutedEventArgs e) => ScrollGroupTabs(-1);
-    private void NextGroupTab_Click(object sender, RoutedEventArgs e) => ScrollGroupTabs(1);
-    private void ScrollGroupTabs(int direction) => GroupTabsScroller.ChangeView(
-        Math.Clamp(GroupTabsScroller.HorizontalOffset + direction * Math.Max(120, GroupTabsScroller.ViewportWidth * 0.75), 0, GroupTabsScroller.ScrollableWidth), null, null);
-    private void ClearVaultFilters_Click(object sender, RoutedEventArgs e) => ViewModel.Vault.ResetToDefaultView();
-
-    private void GroupTab_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: VaultItemGroup group }) return;
-        var vertical = ViewModel.Vault.IsVerticalTabs;
-        var index = group.IsAll ? 0 : ViewModel.Vault.GroupTabs.IndexOf(group) + 1;
-        var next = e.Key switch
-        {
-            Windows.System.VirtualKey.Home => 0,
-            Windows.System.VirtualKey.End => ViewModel.Vault.GroupTabs.Count,
-            Windows.System.VirtualKey.Left when !vertical => index - 1,
-            Windows.System.VirtualKey.Right when !vertical => index + 1,
-            Windows.System.VirtualKey.Up when vertical => index - 1,
-            Windows.System.VirtualKey.Down when vertical => index + 1,
-            _ => -1
-        };
-        if (next < 0 || next > ViewModel.Vault.GroupTabs.Count) return;
-        e.Handled = true;
-        ViewModel.Vault.SelectGroup(next == 0 ? ViewModel.Vault.AllGroup : ViewModel.Vault.GroupTabs[next - 1]);
-        var target = next == 0 ? AllGroupTab : (Button)GroupTabsRepeater.GetOrCreateElement(next - 1);
-        target.Focus(FocusState.Keyboard);
-        BringActiveGroupIntoView();
-    }
 
     private async void UnlockButton_Click(object sender, RoutedEventArgs e)
     {
@@ -483,17 +319,36 @@ public sealed partial class MainPage : Page
         finally { VaultLockButton.IsEnabled = true; UpdateVaultLockButton(); }
     }
 
-    private void UpdateVaultLockButton(bool hover = false)
+    private bool vaultLockButtonHovered;
+
+    private void VaultLockButton_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        vaultLockButtonHovered = true;
+        UpdateVaultLockButton();
+    }
+
+    private void VaultLockButton_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        vaultLockButtonHovered = false;
+        UpdateVaultLockButton();
+    }
+
+    private void UpdateVaultLockButton()
     {
         var locked = ViewModel.IsTableLocked;
         VaultLockLabel.Text = locked ? "Unlock vault" : "Lock vault";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(VaultLockButton, VaultLockLabel.Text);
-        VaultLockIcon.Glyph = locked != hover ? "\uE72E" : "\uE785";
+        VaultLockIcon.Glyph = locked != vaultLockButtonHovered ? "\uE72E" : "\uE785";
         UpdateVaultLockStatus();
     }
 
     private void UpdateVaultLockStatus()
     {
+        var locked = ViewModel.IsTableLocked;
+        var status = locked ? "Vault locked" : "Vault unlocked";
+        if (VaultLockStatus.Text != status) VaultLockStatus.Text = status;
+        VaultLockedIndicator.Visibility = BoolToVisibility(locked);
+        VaultUnlockedIndicator.Visibility = InvertBoolToVisibility(locked);
         var remaining = ViewModel.VaultLockRemaining;
         if (remaining is { } time)
         {
@@ -510,9 +365,6 @@ public sealed partial class MainPage : Page
         }
         EditorLockWarning.IsOpen = ViewModel.CurrentRoute == AppRoute.ItemEditor && remaining is { TotalSeconds: <= 15 };
     }
-
-    private void VaultLockButton_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => UpdateVaultLockButton(true);
-    private void VaultLockButton_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => UpdateVaultLockButton();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -827,7 +679,7 @@ public sealed partial class MainPage : Page
             newKey = await ConfirmRecoveryKeyAsync();
             if (newKey is null || version != ViewModel.LifecycleVersion) return;
             ViewModel.ConfirmRecoveryKeySaved(true);
-            var setup = ViewModel.Settings.PrepareAuthenticator();
+            var setup = ViewModel.CreateRecoveryAuthenticatorSetup();
             var secret = setup.SecretBase32;
             var qr = new Image { Width = 220, Height = 220, Source = await CreateQrBitmapAsync(setup.OtpAuthUri) };
             var code = new SixDigitCodeInput();
@@ -1065,6 +917,7 @@ public sealed partial class MainPage : Page
 
     private void ApplyRoute(AppRoute route)
     {
+        var returningFromEditor = route == AppRoute.Vault && EditorLayout.Visibility == Visibility.Visible;
         if (route != AppRoute.Settings && SettingsPage.Visibility == Visibility.Visible) ClearSettingsInputs();
         if (route != AppRoute.Backup && BackupPage.Visibility == Visibility.Visible) ClearBackupInputs();
         if (route != AppRoute.HashTool) ResetToolGenerator();
@@ -1079,12 +932,15 @@ public sealed partial class MainPage : Page
         finally { updatingNavigation = false; }
         VaultPage.Visibility = route == AppRoute.Vault ? Visibility.Visible : Visibility.Collapsed;
         TrashPage.Visibility = route == AppRoute.Trash ? Visibility.Visible : Visibility.Collapsed;
-        EditorPage.Visibility = route == AppRoute.ItemEditor ? Visibility.Visible : Visibility.Collapsed;
+        EditorLayout.Visibility = route == AppRoute.ItemEditor ? Visibility.Visible : Visibility.Collapsed;
         UpdateVaultLockStatus();
         HashToolPage.Visibility = route == AppRoute.HashTool ? Visibility.Visible : Visibility.Collapsed;
         BackupPage.Visibility = route == AppRoute.Backup ? Visibility.Visible : Visibility.Collapsed;
         SecurityCheckPage.Visibility = route == AppRoute.SecurityCheck ? Visibility.Visible : Visibility.Collapsed;
+        if (route == AppRoute.SecurityCheck) RestoreAuditFilter();
         SettingsPage.Visibility = route == AppRoute.Settings ? Visibility.Visible : Visibility.Collapsed;
+        if (returningFromEditor)
+            DispatcherQueue.TryEnqueue(RestoreCredentialFocus);
         if (route == AppRoute.Settings)
         {
             RefreshStartupSetting();
@@ -1115,29 +971,17 @@ public sealed partial class MainPage : Page
         if (sender is ListView { SelectedItem: VaultItemListItem item }) await OpenEditorAsync(item.Id);
     }
 
-    private async void VaultItems_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != Windows.System.VirtualKey.Enter) return;
-        e.Handled = true;
-        if (sender is ListView { SelectedItem: VaultItemListItem item }) await OpenEditorAsync(item.Id);
-    }
-
     private async Task OpenSelectedEditorAsync()
     {
         if (ViewModel.Vault.SelectedItem is not { } selected) return;
         await OpenEditorAsync(selected.Id);
     }
 
-    private void GroupHeaderButton_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is VaultItemGroup group) ViewModel.Vault.SelectGroup(group);
-    }
-
     private async void RenameGroupMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not VaultItemGroup { Id: { } id, IsAll: false } group) return;
         var version = ViewModel.LifecycleVersion;
-        var name = await PromptAsync("Rename tab", "Tab name", DisplayGroupName(group), "Confirm", "TxtTabName", id);
+        var name = await PromptAsync("Rename group", "Group name", DisplayGroupName(group), "Confirm", "TxtTabName", id);
         if (name is null || !ViewModel.IsCurrentUnlock(version)) return;
         await ViewModel.UpdateGroupAsync(id, name, group.AccentColor);
     }
@@ -1151,7 +995,7 @@ public sealed partial class MainPage : Page
         await ViewModel.UpdateGroupAsync(id, group.Name, chosen.Color);
     }
 
-    private async Task<(bool Confirmed, string? Color)> PickColorAsync(string tabName, string? current)
+    private async Task<(bool Confirmed, string? Color)> PickColorAsync(string groupName, string? current)
     {
         var picker = new ColorPicker
         {
@@ -1166,14 +1010,14 @@ public sealed partial class MainPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, "Choose a color");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(input, "TxtGroupColorHex");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(error, "GroupColorError");
-        var previewText = new TextBlock { Text = tabName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var previewText = new TextBlock { Text = groupName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         var preview = new Border { Child = previewText, Padding = new Thickness(16, 8, 16, 8), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(preview, "TabColorPreview");
         void UpdatePreview(string color)
         {
             preview.Background = GroupBrush(color);
             previewText.Foreground = GroupTextBrush(color);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, $"Preview: {tabName}, {color}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, $"Preview: {groupName}, {color}");
         }
         UpdatePreview(current ?? AppearanceSettings.DefaultAccent);
         var panel = new StackPanel { Spacing = 12 };
@@ -1183,7 +1027,7 @@ public sealed partial class MainPage : Page
         panel.Children.Add(picker);
         var dialog = new AppContentDialog
         {
-            Title = $"Color for {tabName}", Content = panel, PrimaryButtonText = "Save",
+            Title = $"Color for {groupName}", Content = panel, PrimaryButtonText = "Save",
             SecondaryButtonText = "Reset color", CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary
         };
@@ -1237,7 +1081,7 @@ public sealed partial class MainPage : Page
         {
             var name = input.Text.Trim();
             var message = name.Length == 0 ? "Enter a group name."
-                : ViewModel.Vault.GroupTabs.Any(group => group.Id != groupId && string.Equals(group.Name, name, StringComparison.CurrentCultureIgnoreCase))
+                : ViewModel.Vault.Groups.Any(group => group.Id != groupId && string.Equals(group.Name, name, StringComparison.CurrentCultureIgnoreCase))
                     ? "A group with this name already exists." : string.Empty;
             args.Cancel = message.Length > 0;
             if (args.Cancel) InlineValidation.SetError(input, error, message);
@@ -1259,11 +1103,10 @@ public sealed partial class MainPage : Page
         editingItemId = duplicate ? null : item.Id;
         EditorTitle.Text = duplicate ? "Duplicate item" : "Edit item";
         EditorItemTitle.Text = item.Title + (duplicate ? " (copy)" : string.Empty);
-        EditorUsername.Text = item.Username;
-        EditorPassword.Password = item.Password;
+        SetEditorUsername(item.Username);
+        SetEditorPassword(item.Password);
         EditorRecoveryCodes.Text = string.Join(Environment.NewLine, item.RecoveryCodes);
-        draftTotp = item.GetTotpConfiguration();
-        UpdateTotpEditorStatus();
+        SetEditorTotpConfiguration(item.GetTotpConfiguration(), readOnly: true);
         EditorUrl.Text = item.Url;
         EditorNoUrl.IsChecked = string.IsNullOrWhiteSpace(item.Url);
         EditorUrl.IsEnabled = EditorNoUrl.IsChecked != true;
@@ -1276,6 +1119,7 @@ public sealed partial class MainPage : Page
         editorBaseline = ReadEditorInput();
         ViewModel.Navigate(AppRoute.ItemEditor);
         ApplyRoute(AppRoute.ItemEditor);
+        EditorPage.ChangeView(null, 0, null, disableAnimation: true);
         EditorItemTitle.Focus(FocusState.Programmatic);
     }
 
@@ -1389,48 +1233,54 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void SaveEditorButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveEditorButton_Click(object sender, RoutedEventArgs e) => await SaveEditorAsync();
+
+    private async Task SaveEditorAsync()
     {
-        if (sender is not Button saveButton || !saveButton.IsEnabled || ViewModel.IsSavingItem) return;
-        saveButton.IsEnabled = false;
-        try
-        {
-            var version = ViewModel.LifecycleVersion;
-            if (!ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
-            editorValidationAttempted = true;
-            if (!ValidateEditor(focusFirstError: true)) return;
-            var saved = await ViewModel.SaveItemAsync(ReadEditorInput());
-            if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
-            ClearEditor();
-            ApplyRoute(AppRoute.Vault);
-        }
-        finally { saveButton.IsEnabled = true; }
+        var version = ViewModel.LifecycleVersion;
+        if (!IsCurrentEditor(version, editorRevision) || ViewModel.IsSavingItem || confirmingEditorDiscard) return;
+        editorValidationAttempted = true;
+        if (!ValidateEditor(focusFirstError: true)) return;
+        var saved = await ViewModel.SaveItemAsync(ReadEditorInput());
+        if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
+        ClearEditor();
+        ApplyRoute(AppRoute.Vault);
     }
 
-    private async void CancelEditorButton_Click(object sender, RoutedEventArgs e)
+    private async void CancelEditorButton_Click(object sender, RoutedEventArgs e) => await CancelEditorAsync();
+
+    private async Task CancelEditorAsync()
     {
+        if (ViewModel.CurrentRoute != AppRoute.ItemEditor) return;
         if (!await CanLeaveEditorAsync()) return;
         ClearEditor();
         ViewModel.Navigate(AppRoute.Vault);
         ApplyRoute(AppRoute.Vault);
     }
 
-    private VaultItemEditorInput ReadEditorInput() => new(
-        editingItemId, EditorItemTitle.Text, EditorUsername.Text, EditorPassword.Password,
-        EditorRecoveryCodes.Text, string.Empty, EditorUrl.Text, EditorNotes.Text,
-        (EditorGroup.SelectedItem as VaultGroupOption)?.GroupId,
-        EditorFavorite.IsChecked == true, EditorHideUrl.IsChecked == true, EditorHideNotes.IsChecked == true, draftTotp);
+    private VaultItemEditorInput ReadEditorInput()
+    {
+        var hasValidTotp = TryReadEditorTotp(out var configuration, out _);
+        var setupKey = hasValidTotp ? configuration?.Secret ?? string.Empty : EditorTotpSecret.Password.Trim();
+        return new VaultItemEditorInput(editingItemId, EditorItemTitle.Text, EditorUsername.Text, EditorPassword.Password,
+            EditorRecoveryCodes.Text, setupKey, EditorUrl.Text, EditorNotes.Text,
+            (EditorGroup.SelectedItem as VaultGroupOption)?.GroupId,
+            EditorFavorite.IsChecked == true, EditorHideUrl.IsChecked == true, EditorHideNotes.IsChecked == true, configuration);
+    }
 
     private bool ValidateEditor(bool focusFirstError = false)
     {
         var errors = new Dictionary<string, string>(ReadEditorInput().Validate());
         if (EditorNoUrl.IsChecked != true && string.IsNullOrWhiteSpace(EditorUrl.Text))
             errors.Add(nameof(VaultItemEditorInput.Url), "Enter a URL or select No URL.");
+        if (!TryReadEditorTotp(out _, out var totpError))
+            errors.Add(nameof(VaultItemEditorInput.TotpSecretBase32), totpError);
         var fields = new (string Name, Control Input, TextBlock Error)[]
         {
             (nameof(VaultItemEditorInput.Title), EditorItemTitle, EditorTitleError),
             (nameof(VaultItemEditorInput.Username), EditorUsername, EditorUsernameError),
             (nameof(VaultItemEditorInput.Password), EditorPassword, EditorPasswordError),
+            (nameof(VaultItemEditorInput.TotpSecretBase32), EditorTotpSecret, EditorTotpError),
             (nameof(VaultItemEditorInput.RecoveryCodesText), EditorRecoveryCodes, EditorRecoveryCodesError),
             (nameof(VaultItemEditorInput.Url), EditorUrl, EditorUrlError)
         };
@@ -1443,24 +1293,30 @@ public sealed partial class MainPage : Page
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(input, message);
             if (message.Length > 0) firstInvalid ??= input;
         }
-        if (focusFirstError) firstInvalid?.Focus(FocusState.Programmatic);
+        if (focusFirstError && firstInvalid is not null)
+        {
+            firstInvalid.Focus(FocusState.Programmatic);
+            firstInvalid.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        }
         return errors.Count == 0;
     }
 
     private void ResetEditorValidation()
     {
         editorValidationAttempted = false;
-        foreach (var error in new[] { EditorTitleError, EditorUsernameError, EditorPasswordError, EditorRecoveryCodesError, EditorUrlError })
+        foreach (var error in new[] { EditorTitleError, EditorUsernameError, EditorPasswordError, EditorTotpError, EditorRecoveryCodesError, EditorUrlError })
         {
             error.Text = string.Empty;
             error.Visibility = Visibility.Collapsed;
         }
-        foreach (var input in new Control[] { EditorItemTitle, EditorUsername, EditorPassword, EditorRecoveryCodes, EditorUrl })
+        foreach (var input in new Control[] { EditorItemTitle, EditorUsername, EditorPassword, EditorTotpSecret, EditorRecoveryCodes, EditorUrl })
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(input, string.Empty);
     }
 
     private void EditorField_Changed(object sender, RoutedEventArgs e)
     {
+        if (sender is TextBox input && input == EditorUsername)
+            RefreshEditorUsernameCopyButton();
         if (editorValidationAttempted) ValidateEditor();
     }
 
@@ -1508,24 +1364,17 @@ public sealed partial class MainPage : Page
         finally { confirmingEditorDiscard = false; }
     }
 
-    private async void GeneratePasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        var generated = await passwordGeneratorDialog.ShowAsync();
-        if (generated is not null && ViewModel.IsCurrentUnlock(version)) EditorPassword.Password = generated;
-    }
-
     private void ClearEditor()
     {
+        ResetEditorInteractions();
         ResetEditorValidation();
         editorBaseline = null;
         editingItemId = null;
-        draftTotp = null;
-        UpdateTotpEditorStatus();
+        SetEditorTotpConfiguration(null);
         EditorTitle.Text = "Add item";
         EditorItemTitle.Text = string.Empty;
-        EditorUsername.Text = string.Empty;
-        EditorPassword.Password = string.Empty;
+        SetEditorUsername(string.Empty);
+        SetEditorPassword(string.Empty);
         EditorRecoveryCodes.Text = string.Empty;
         EditorUrl.Text = string.Empty;
         EditorNoUrl.IsChecked = false;
@@ -1549,26 +1398,17 @@ public sealed partial class MainPage : Page
 
     private void ClearSettingsInputs()
     {
-        ViewModel.Settings.CurrentMasterPasswordError = ViewModel.Settings.NewMasterPasswordError =
-            ViewModel.Settings.ConfirmMasterPasswordError = ViewModel.Settings.AuthenticatorMasterPasswordError =
-            ViewModel.Settings.AuthenticatorCodeError = ViewModel.Settings.SecuritySettingsPasswordError = string.Empty;
-        CurrentMasterPassword.Password = string.Empty;
-        ReplacementMasterPassword.Password = string.Empty;
-        ConfirmReplacementMasterPassword.Password = string.Empty;
-        AuthenticatorResetMasterPassword.Password = string.Empty;
-        AuthenticatorResetCode.Clear();
-        SettingsAuthenticatorSecret.Text = string.Empty;
-        SettingsAuthenticatorQr.Source = null;
-        SettingsAuthenticatorQr.Visibility = Visibility.Collapsed;
-        settingsAuthenticatorSetup = null;
+        settingsSecurityDialog?.Cancel();
+        ViewModel.Settings.SecuritySettingsPasswordError = string.Empty;
+        ClearMasterPasswordForm();
+        ClearAuthenticatorForm();
     }
 
     private void ClearBackupInputs()
     {
         ViewModel.Backup.BackupPasswordError = ViewModel.Backup.ConfirmBackupPasswordError =
             ViewModel.Backup.SnapshotMasterPasswordError = ViewModel.Backup.SnapshotRestoreError = string.Empty;
-        BackupPassphrase.Password = string.Empty;
-        BackupPassphraseConfirmation.Password = string.Empty;
+        ViewModel.Backup.BackupPassword = ViewModel.Backup.ConfirmBackupPassword = string.Empty;
         SnapshotMasterPassword.Password = string.Empty;
         SnapshotPreviousMasterPassword.Password = string.Empty;
     }
@@ -1615,15 +1455,6 @@ public sealed partial class MainPage : Page
 
     private static Guid? GetItemId(object sender) => (sender as FrameworkElement)?.Tag is Guid id ? id : null;
 
-    private void CloseTrashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.Navigate(AppRoute.Vault);
-        ApplyRoute(AppRoute.Vault);
-    }
-
-    private async void RestoreTrashButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Trash.RestoreSelectedAsync();
-    private async void DeleteTrashPermanentlyButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Trash.PermanentlyDeleteSelectedAsync();
-
     private void SearchKeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (!ViewModel.IsUnlocked || ViewModel.CurrentRoute != AppRoute.Vault) return;
@@ -1638,169 +1469,6 @@ public sealed partial class MainPage : Page
         if (ViewModel.CurrentRoute == AppRoute.ItemEditor) { args.Handled = true; return; }
         args.Handled = true;
         await OpenNewEditorAsync();
-    }
-
-    private void HashModeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
-    {
-        if (HashGeneratePanel is null) return;
-        var mode = sender.Items.IndexOf(sender.SelectedItem);
-        HashGeneratePanel.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
-        HashVerifyPanel.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
-        HashInspectPanel.Visibility = mode == 2 ? Visibility.Visible : Visibility.Collapsed;
-        ResetToolGenerator();
-        HashErrorInfoBar.IsOpen = false;
-    }
-
-    private void HashGenerationMode_Changed(object sender, RoutedEventArgs e)
-    {
-        if (HashGenerationFields is null || PasswordGenerationPanel is null) return;
-        var hash = HashGenerationToggle.IsChecked == true;
-        HashGenerationFields.Visibility = hash ? Visibility.Visible : Visibility.Collapsed;
-        PasswordGenerationPanel.Visibility = hash ? Visibility.Collapsed : Visibility.Visible;
-        HashGenerateTitle.Text = hash ? "Generate a hash" : "Generate a password";
-        HashGenerateDescription.Text = hash
-            ? "Choose an algorithm and enter the password to hash. Legacy algorithms are for learning only."
-            : "Choose the options, then generate a password or passphrase.";
-        ResetToolGenerator();
-        HashGeneratePassword.Password = string.Empty;
-        ViewModel.HashTool.GeneratedHash = string.Empty;
-        ViewModel.HashTool.ErrorMessage = string.Empty;
-        HashErrorInfoBar.IsOpen = false;
-    }
-
-    private void ResetToolGenerator()
-    {
-        if (ToolGeneratedPassword is null) return;
-        toolGenerationVersion++;
-        ToolGeneratedPassword.Text = string.Empty;
-        ToolGeneratedStrength.Text = string.Empty;
-        ToolCopyGeneratedPassword.IsEnabled = false;
-        ToolGeneratorStatus.IsOpen = false;
-        ToolGeneratorStatus.Message = string.Empty;
-    }
-
-    private void ToolPasswordType_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ToolWordPairs is null || ToolCharacterOptions is null) return;
-        var passphrase = ToolPasswordType.SelectedIndex == 1;
-        ToolPasswordLength.Visibility = ToolCharacterOptions.Visibility = passphrase ? Visibility.Collapsed : Visibility.Visible;
-        ToolWordPairs.Visibility = passphrase ? Visibility.Visible : Visibility.Collapsed;
-        ResetToolGenerator();
-    }
-
-    private void ToolGeneratorOptions_Changed(object sender, RoutedEventArgs e) => ResetToolGenerator();
-    private void ToolGeneratorNumber_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args) => ResetToolGenerator();
-
-    private void ToolGeneratePasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        ResetToolGenerator();
-        if (!ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != AppRoute.HashTool
-            || HashGenerationToggle.IsChecked == true || HashModeSelector.SelectedItem != HashModeSelector.Items[0]) return;
-        try
-        {
-            var passphrase = ToolPasswordType.SelectedIndex == 1;
-            var count = passphrase ? ToolWordPairs.Value : ToolPasswordLength.Value;
-            if (!double.IsFinite(count) || count != Math.Truncate(count))
-                throw new ArgumentException(passphrase ? "Enter a whole number of word pairs." : "Enter a whole number of characters.");
-            var generated = passphrase ? passwordGenerator.GeneratePassphrase((int)count)
-                : passwordGenerator.GeneratePassword(new PasswordGenerationOptions
-                {
-                    Length = (int)count,
-                    IncludeUppercase = ToolUppercase.IsChecked == true,
-                    IncludeLowercase = ToolLowercase.IsChecked == true,
-                    IncludeDigits = ToolDigits.IsChecked == true,
-                    IncludeSymbols = ToolSymbols.IsChecked == true
-                });
-            var strength = passphrase ? passwordGenerator.EstimatePassphraseStrength((int)count)
-                : passwordGenerator.EstimatePasswordStrength(generated);
-            toolGeneratedLifecycleVersion = version;
-            ToolGeneratedPassword.Text = generated;
-            ToolGeneratedStrength.Text = $"{strength.Rating} · approximately {strength.EstimatedEntropyBits:0} bits";
-            ToolCopyGeneratedPassword.IsEnabled = true;
-            DispatcherQueue.TryEnqueue(() => { if (version == ViewModel.LifecycleVersion && ViewModel.CurrentRoute == AppRoute.HashTool) ToolGeneratedStrength.StartBringIntoView(); });
-        }
-        catch (ArgumentException error)
-        {
-            ToolGeneratorStatus.Title = "Could not generate password";
-            ToolGeneratorStatus.Message = error.Message;
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Error;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (version == ViewModel.LifecycleVersion && ViewModel.CurrentRoute == AppRoute.HashTool) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-    }
-
-    private async void CopyToolGeneratedPassword_Click(object sender, RoutedEventArgs e)
-    {
-        if (!ToolCopyGeneratedPassword.IsEnabled || string.IsNullOrEmpty(ToolGeneratedPassword.Text)) return;
-        var generation = toolGenerationVersion;
-        var version = toolGeneratedLifecycleVersion;
-        var value = ToolGeneratedPassword.Text;
-        bool CanCopy() => generation == toolGenerationVersion && ViewModel.IsCurrentUnlock(version)
-            && ViewModel.CurrentRoute == AppRoute.HashTool && HashGenerationToggle.IsChecked != true
-            && HashModeSelector.SelectedItem == HashModeSelector.Items[0];
-        if (!CanCopy()) return;
-        ToolCopyGeneratedPassword.IsEnabled = false;
-        try
-        {
-            await sensitiveClipboard.CopyAsync(value, CanCopy);
-            if (!CanCopy()) return;
-            ToolGeneratorStatus.Title = "Copied";
-            ToolGeneratorStatus.Message = "Generated password copied. YourSafe will try to clear it after 30 seconds.";
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Success;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (CanCopy()) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception)
-        {
-            if (!CanCopy()) return;
-            ToolGeneratorStatus.Title = "Copy failed";
-            ToolGeneratorStatus.Message = "The clipboard is unavailable. Try copying again.";
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Error;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (CanCopy()) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-        finally
-        {
-            value = string.Empty;
-            if (CanCopy()) ToolCopyGeneratedPassword.IsEnabled = true;
-        }
-    }
-
-    private void GenerateHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.HashTool.GenerateCommand.Execute(HashGeneratePassword.Password);
-        HashGeneratePassword.Password = string.Empty;
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-    }
-
-    private void HashVerifyPassword_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        // The automatic clear can raise this event after verification finishes.
-        if (HashVerifyPassword.Password.Length > 0) ViewModel.HashTool.ResetVerification();
-    }
-
-    private void HashVerifyStored_TextChanged(object sender, TextChangedEventArgs e) => ViewModel.HashTool.ResetVerification();
-
-    private void VerifyHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        var request = new HashVerificationRequest(HashVerifyPassword.Password, HashVerifyStored.Text);
-        HashVerifyPassword.Password = string.Empty;
-        ViewModel.HashTool.VerifyCommand.Execute(request);
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-    }
-
-    private void InspectHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.HashTool.InspectCommand.Execute(HashInspectStored.Text);
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-        var info = ViewModel.HashTool.Inspection;
-        HashInspectionText.Text = info is null
-            ? string.Empty
-            : $"Algorithm: {info.AlgorithmName}\nSecure for password storage: {(info.IsSecureForPasswordStorage ? "Yes" : "No")}\n" +
-              $"Version: {info.Version?.ToString() ?? "n/a"}\nIterations: {info.Iterations?.ToString("N0") ?? "n/a"}\n" +
-              $"Work factor: {info.WorkFactor?.ToString() ?? "n/a"}\nMemory cost: {info.MemoryCost?.ToString("N0") ?? "n/a"}\n{info.Notes}";
     }
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -1830,18 +1498,6 @@ public sealed partial class MainPage : Page
     }
 
 
-    private async void ChangeMasterPasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var changed = await ViewModel.Settings.ChangeMasterPasswordAsync(
-            CurrentMasterPassword.Password,
-            ReplacementMasterPassword.Password,
-            ConfirmReplacementMasterPassword.Password);
-        if (!changed) return;
-        CurrentMasterPassword.Password = string.Empty;
-        ReplacementMasterPassword.Password = string.Empty;
-        ConfirmReplacementMasterPassword.Password = string.Empty;
-    }
-
     private async void UpgradeKdfButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || !button.IsEnabled) return;
@@ -1855,36 +1511,7 @@ public sealed partial class MainPage : Page
             if (await ViewModel.Settings.UpgradeKdfAsync(CurrentMasterPassword.Password))
                 CurrentMasterPassword.Password = string.Empty;
         }
-        finally { button.IsEnabled = ViewModel.Settings.NeedsKdfUpgrade; }
-    }
-
-    private async void PrepareAuthenticatorResetButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        var setup = settingsAuthenticatorSetup = ViewModel.Settings.PrepareAuthenticator();
-        var bitmap = await CreateQrBitmapAsync(setup.OtpAuthUri);
-        if (!ViewModel.IsCurrentUnlock(version) || settingsAuthenticatorSetup != setup) return;
-        SettingsAuthenticatorSecret.Text = setup.SecretBase32;
-        SettingsAuthenticatorQr.Source = bitmap;
-        SettingsAuthenticatorQr.Visibility = Visibility.Visible;
-        AuthenticatorResetCode.FocusFirst();
-    }
-
-    private async void ResetAuthenticatorButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (settingsAuthenticatorSetup is null) return;
-        var reset = await ViewModel.Settings.ResetAuthenticatorAsync(
-            AuthenticatorResetMasterPassword.Password,
-            settingsAuthenticatorSetup,
-            AuthenticatorResetCode.Code);
-        if (!reset) return;
-
-        AuthenticatorResetMasterPassword.Password = string.Empty;
-        AuthenticatorResetCode.Clear();
-        SettingsAuthenticatorSecret.Text = string.Empty;
-        SettingsAuthenticatorQr.Source = null;
-        SettingsAuthenticatorQr.Visibility = Visibility.Collapsed;
-        settingsAuthenticatorSetup = null;
+        finally { button.IsEnabled = !ViewModel.Settings.IsBusy; }
     }
 
     private async void BackupReminderCreate_Click(object sender, RoutedEventArgs e)
@@ -1906,18 +1533,6 @@ public sealed partial class MainPage : Page
     }
 
     private void BackupReminderLater_Click(object sender, RoutedEventArgs e) => ViewModel.IsBackupReminderOpen = false;
-
-    private async void ExportBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.ExportAsync();
-
-    private async void VerifyBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.VerifyAsync();
-
-    private async void PreviewBackupImportButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.PreviewImportAsync();
-
-    private async void ImportBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.ImportBackupAsync();
 
     private async void PreviewCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.PreviewCsvAsync();
     private async void ImportCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.ImportCsvAsync();
@@ -1943,12 +1558,4 @@ public sealed partial class MainPage : Page
         FocusCurrentAuthenticationStep();
     }
 
-    private async void RunSecurityCheckButton_Click(object sender, RoutedEventArgs e) => await ViewModel.SecurityCheck.RunAsync();
-
-    private async void EditSecurityFindingButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.SecurityCheck.SelectedFinding is not { } finding) return;
-        ViewModel.Vault.SelectItem(finding.ItemId);
-        await OpenSelectedEditorAsync();
-    }
 }

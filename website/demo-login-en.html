@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#204bdb">
     <title>Autofill demo — YourSafe</title>
     <link rel="alternate" hreflang="vi" href="./demo-login">
-    <link rel="alternate" hreflang="en" href="./demo-login.en.html">
+    <link rel="alternate" hreflang="en" href="./demo-login-en">
     <link rel="icon" href="./assets/app-logo.png" type="image/png" sizes="88x88">
     <link rel="preload" href="./assets/BeVietnamPro-Bold.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="./assets/BeVietnamPro-Regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -19,12 +19,12 @@
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
     <header class="site-header demo-header">
-      <a class="brand" href="./home.en.html" aria-label="YourSafe — home">
+      <a class="brand" href="./home-en" aria-label="YourSafe — home">
         <img class="brand-logo" src="./assets/app-logo.png" alt="" width="40" height="40">
         <span>YourSafe</span>
       </a>
       <div class="demo-home">
-        <a class="text-link" href="./home.en.html">Back to home <span aria-hidden="true">←</span></a>
+        <a class="text-link" href="./home-en">Back to home <span aria-hidden="true">←</span></a>
       </div>
       <a class="button button-primary header-download" href="https://github.com/Lmnhutw/YourSafe/releases/latest/download/YourSafe-setup.exe">Download
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg>
@@ -33,7 +33,7 @@
         <summary aria-label="Choose language" title="Choose language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a17 17 0 0 1 0 18 17 17 0 0 1 0-18" /></svg></summary>
         <div class="language-menu">
           <a href="./demo-login" lang="vi" hreflang="vi">Tiếng Việt</a>
-          <a href="./demo-login.en.html" lang="en" hreflang="en" aria-current="page">English</a>
+          <a href="./demo-login-en" lang="en" hreflang="en" aria-current="page">English</a>
         </div>
       </details>
     </header>
@@ -45,7 +45,7 @@
       <section class="demo-panel" aria-labelledby="login-title">
         <div id="login-fields">
           <h2 id="login-title">Demo login</h2>
-          <form id="demo-form" action="./demo-login.en.html" method="post" novalidate>
+          <form id="demo-form" action="./demo-login-en" method="post" novalidate>
             <fieldset class="demo-fields" disabled>
               <label for="demo-username">Username
                 <input id="demo-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -72,14 +72,14 @@
           <li>Open YourSafe on Windows, unlock your vault, and enable browser integration in Settings.</li>
           <li>Save a test account with this page’s address.
             <div class="demo-address">
-              <a id="demo-address" href="./demo-login.en.html">Demo page address</a>
+              <a id="demo-address" href="./demo-login-en">Demo page address</a>
               <button class="copy-button" id="copy-address" type="button" hidden>Copy</button>
             </div>
             <span class="copy-status" id="address-status" role="status" aria-live="polite"></span>
           </li>
           <li>Open the extension, choose the account, and click <strong>Fill</strong>. Approve the request in YourSafe on Windows, then click <strong>Sign in</strong> on this page.</li>
         </ol>
-        <p class="demo-help"><a href="./home.en.html#extension">Read about the YourSafe extension</a></p>
+        <p class="demo-help"><a href="./home-en#extension">Read about the YourSafe extension</a></p>
         <p class="demo-mobile-note">Use a desktop browser to try the extension.</p>
       </div>
     </main>

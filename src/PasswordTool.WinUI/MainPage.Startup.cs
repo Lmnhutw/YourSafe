@@ -17,17 +17,12 @@ public sealed partial class MainPage
             var state = startupRegistration.Read();
             StartupToggle.IsOn = state == WindowsStartupState.On;
             StartupToggle.IsEnabled = state is WindowsStartupState.On or WindowsStartupState.Off;
-            StartupDescription.Text = state switch
-            {
-                WindowsStartupState.NotInstalled => "Install YourSafe using the Windows installer to use this option.",
-                WindowsStartupState.OtherEntry => "A different YourSafe startup entry already exists. Manage it in Windows Startup Apps.",
-                _ => "Automatically opens YourSafe when you sign in to Windows."
-            };
         }
         catch (Exception error) when (error is IOException or SecurityException or UnauthorizedAccessException)
         {
             StartupToggle.IsEnabled = false;
-            StartupDescription.Text = "Couldn’t read the Windows startup setting.";
+            StartupError.Text = "Couldn’t read the Windows startup setting.";
+            StartupError.Visibility = Visibility.Visible;
         }
         finally { syncingStartupToggle = false; }
     }

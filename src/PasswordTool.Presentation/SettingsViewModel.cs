@@ -16,7 +16,6 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
     [ObservableProperty] public partial string CurrentMasterPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial string NewMasterPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial string ConfirmMasterPasswordError { get; set; } = string.Empty;
-    [ObservableProperty] public partial string AuthenticatorMasterPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial string AuthenticatorCodeError { get; set; } = string.Empty;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BrowserIntegrationDescription))]
@@ -85,7 +84,7 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
         }, "Security settings saved.");
     }
 
-    public async Task<bool> ChangeMasterPasswordAsync(string currentPassword, string newPassword, string confirmation)
+    public async Task<bool> ValidateMasterPasswordChangeAsync(string currentPassword, string newPassword, string confirmation)
     {
         if (IsBusy) return false;
         IsStatusOpen = false;
@@ -102,11 +101,29 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
             return false;
         }
 
-        return await CompleteAsync(async () =>
+        try
         {
-            if (!await ValidatePasswordAsync(currentPassword, message => CurrentMasterPasswordError = message)) return null;
-            return await flow.ChangeMasterPasswordAsync(currentPassword, newPassword);
-        }, "Master Password changed.");
+            return await ValidatePasswordAsync(currentPassword, message => CurrentMasterPasswordError = message);
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception exception)
+        {
+            ShowError(errorMapper.Map(exception));
+            return false;
+        }
+    }
+
+    public async Task<OperationResult> ChangeMasterPasswordAsync(string currentPassword, string newPassword,
+        string currentCode, CancellationToken cancellationToken = default)
+    {
+        var result = await flow.ChangeMasterPasswordAsync(currentPassword, newPassword, currentCode, cancellationToken);
+        if (result.Success)
+        {
+            NeedsKdfUpgrade = false;
+            StatusMessage = "Master Password changed.";
+            IsStatusOpen = true;
+        }
+        return result;
     }
 
     public async Task<bool> UpgradeKdfAsync(string masterPassword)
@@ -122,21 +139,39 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
         return success;
     }
 
-    public AuthenticatorSetup PrepareAuthenticator() => flow.CreateAuthenticatorSetup();
+    public Task<(OperationResult Result, AuthenticatorSetup? Setup)> AuthorizeAuthenticatorChangeAsync(
+        string masterPassword, string code, CancellationToken cancellationToken = default) =>
+        flow.AuthorizeAuthenticatorChangeAsync(masterPassword, code, cancellationToken);
 
-    public async Task<bool> ResetAuthenticatorAsync(string masterPassword, AuthenticatorSetup setup, string code)
+    public async Task<AuthenticatorSetup?> RefreshAuthenticatorChangeAsync(AuthenticatorSetup setup)
     {
-        if (IsBusy) return false;
-        AuthenticatorMasterPasswordError = AuthenticatorCodeError = string.Empty;
-        return await CompleteAsync(async () =>
+        try
         {
-            if (!await ValidatePasswordAsync(masterPassword, message => AuthenticatorMasterPasswordError = message)) return null;
-            if (!await flow.ValidateAuthenticatorSetupAsync(setup, code))
-            {
-                AuthenticatorCodeError = "The Authenticator code is incorrect or has expired. Enter the current 6-digit code.";
-                return null;
-            }
-            return await flow.ResetAuthenticatorAsync(masterPassword, setup, code);
+            var replacement = await flow.RefreshAuthenticatorChangeAsync(setup);
+            if (replacement is null) ShowError(AppFlowCoordinator.AuthenticatorChangeExpired);
+            return replacement;
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception exception)
+        {
+            ShowError(errorMapper.Map(exception));
+            return null;
+        }
+    }
+
+    public void CancelAuthenticatorChange() => flow.CancelAuthenticatorChange();
+
+    public Task<bool> ResetAuthenticatorAsync(AuthenticatorSetup setup, string code)
+    {
+        if (IsBusy) return Task.FromResult(false);
+        AuthenticatorCodeError = string.Empty;
+        return CompleteAsync(async () =>
+        {
+            var version = flow.LifecycleVersion;
+            var result = await flow.ResetAuthenticatorAsync(setup, code);
+            if (result.Success) return result;
+            if (flow.IsCurrentUnlock(version)) AuthenticatorCodeError = result.Message;
+            return null;
         }, "New Authenticator verified and saved.");
     }
 
@@ -186,6 +221,7 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
         IsStatusOpen = false;
         IsBusy = false;
         SecuritySettingsPasswordError = CurrentMasterPasswordError = NewMasterPasswordError = ConfirmMasterPasswordError = string.Empty;
-        AuthenticatorMasterPasswordError = AuthenticatorCodeError = string.Empty;
+        AuthenticatorCodeError = string.Empty;
+        CancelAuthenticatorChange();
     }
 }

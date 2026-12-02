@@ -13,8 +13,13 @@ public sealed partial class BackupViewModel(
     IUserErrorMapper errorMapper,
     VaultWorkspaceViewModel vault) : ObservableObject
 {
+    private string backupImportSource = string.Empty;
+    private string csvImportSource = string.Empty;
+
     [ObservableProperty] public partial string SelectedBackupPath { get; set; } = string.Empty;
     [ObservableProperty] public partial string SelectedCsvPath { get; set; } = string.Empty;
+    [ObservableProperty] public partial string BackupImportFileName { get; private set; } = string.Empty;
+    [ObservableProperty] public partial string CsvImportFileName { get; private set; } = string.Empty;
     [ObservableProperty] public partial string Summary { get; set; } = string.Empty;
     [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsStatusOpen { get; set; }
@@ -43,75 +48,135 @@ public sealed partial class BackupViewModel(
         foreach (var snapshot in snapshots) Snapshots.Add(snapshot);
     }
 
-    public async Task ExportAsync()
+    public async Task ExportAsync(Func<Task<string?>>? requestPassword = null)
     {
         if (IsBusy) return;
         ClearBackupValidation();
-        if (!ValidateBackupPassword()) return;
-        if (!string.Equals(BackupPassword, ConfirmBackupPassword, StringComparison.Ordinal))
+        if (requestPassword is null)
         {
-            ConfirmBackupPasswordError = "The backup passwords do not match.";
-            return;
+            if (!ValidateBackupPassword()) return;
+            if (!string.Equals(BackupPassword, ConfirmBackupPassword, StringComparison.Ordinal))
+            {
+                ConfirmBackupPasswordError = "The backup passwords do not match.";
+                return;
+            }
         }
         await RunAsync(async version =>
         {
+            var password = requestPassword is null ? BackupPassword : await requestPassword();
+            EnsureCurrent(version);
+            if (password is null) return;
             var path = await filePicker.PickSavePathAsync($"YourSafe-backup-{DateTime.Now:yyyyMMdd-HHmm}.json");
             EnsureCurrent(version);
             if (path is null) return;
-            await flow.CreateExternalBackupAsync(path, BackupPassword, string.Empty);
+            await flow.CreateExternalBackupAsync(path, password, string.Empty);
             EnsureCurrent(version);
             BackupPassword = ConfirmBackupPassword = string.Empty;
             ShowStatus("Backup created and verified.");
         });
     }
 
-    public async Task VerifyAsync()
+    public async Task VerifyAsync(Func<string, Task<string?>>? requestPassword = null)
     {
         if (IsBusy) return;
         ClearBackupValidation();
-        if (!ValidateBackupPassword()) return;
+        if (requestPassword is null && !ValidateBackupPassword()) return;
         await RunAsync(async version =>
         {
-            var path = await filePicker.PickOpenPathAsync();
+            var path = requestPassword is not null && backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickOpenPathAsync();
             EnsureCurrent(version);
             if (path is null) return;
+            if (requestPassword is not null && backupImportSource.Length == 0) SetImportSource(csv: false, path);
+            var password = requestPassword is null ? BackupPassword : await requestPassword(path);
+            EnsureCurrent(version);
+            if (password is null) return;
+            if (requestPassword is not null) BackupPassword = string.Empty;
             CanImportBackup = false;
             SelectedBackupPath = Summary = string.Empty;
-            var inspection = await flow.VerifyExternalBackupAsync(path, BackupPassword);
+            var inspection = await flow.VerifyExternalBackupAsync(path, password);
             EnsureCurrent(version);
             SelectedBackupPath = path;
             Summary = FormatInspection(inspection);
             BackupPassword = ConfirmBackupPassword = string.Empty;
             ShowStatus("Backup verified. Check it again later to confirm it is still readable.");
-        }, encryptedBackup: true);
+        }, encryptedBackup: true, showPasswordErrorInStatus: requestPassword is not null);
     }
 
-    public async Task PreviewImportAsync()
+    public Task BrowseImportSourceAsync(bool csv) => RunAsync(async version =>
+    {
+        var path = await filePicker.PickOpenPathAsync();
+        EnsureCurrent(version);
+        if (path is not null) SetImportSource(csv, path);
+    });
+
+    public void SelectDroppedImportSource(bool csv, string? path)
+    {
+        if (IsBusy) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            ShowStatus("Choose one local file to preview for import.");
+            return;
+        }
+        SetImportSource(csv, path);
+    }
+
+    private void SetImportSource(bool csv, string path)
+    {
+        IsStatusOpen = false;
+        Summary = string.Empty;
+        if (csv)
+        {
+            csvImportSource = path;
+            CsvImportFileName = Path.GetFileName(path);
+            SelectedCsvPath = string.Empty;
+            CanImportCsv = false;
+        }
+        else
+        {
+            BackupPassword = string.Empty;
+            backupImportSource = path;
+            BackupImportFileName = Path.GetFileName(path);
+            SelectedBackupPath = string.Empty;
+            CanImportBackup = false;
+        }
+    }
+
+    public async Task PreviewImportAsync(Func<string, Task<string?>>? requestPassword = null)
     {
         if (IsBusy) return;
         ClearBackupValidation();
-        if (!ValidateBackupPassword()) return;
+        if (requestPassword is null && !ValidateBackupPassword()) return;
         await RunAsync(async version =>
         {
-            var path = await filePicker.PickOpenPathAsync();
+            var path = backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickOpenPathAsync();
             EnsureCurrent(version);
             if (path is null) return;
+            if (requestPassword is not null) SetImportSource(csv: false, path);
+            var password = requestPassword is null ? BackupPassword : await requestPassword(path);
+            EnsureCurrent(version);
+            if (password is null) return;
+            BackupImportFileName = Path.GetFileName(path);
             CanImportBackup = false;
             SelectedBackupPath = Summary = string.Empty;
-            var plan = await flow.PreviewBackupImportAsync(path, BackupPassword, string.Empty);
+            var plan = await flow.PreviewBackupImportAsync(path, password, string.Empty);
             EnsureCurrent(version);
             SelectedBackupPath = path;
             Summary = $"{plan.NewItemCount:N0} new · {plan.DuplicateCount:N0} duplicate · {plan.ConflictCount:N0} conflict";
+            if (requestPassword is not null && plan.NewItemCount > 0) BackupPassword = password;
             CanImportBackup = plan.NewItemCount > 0;
             ShowStatus("Backup preview is ready. Only new items will be added; existing items will stay unchanged.");
-        }, encryptedBackup: true);
+        }, encryptedBackup: true, showPasswordErrorInStatus: requestPassword is not null);
     }
 
-    public async Task ImportBackupAsync()
+    public async Task ImportBackupAsync(bool showPasswordErrorInStatus = false)
     {
         if (IsBusy || !CanImportBackup) return;
         ClearBackupValidation();
-        if (!ValidateBackupPassword()) return;
+        if (!ValidateBackupPassword())
+        {
+            if (showPasswordErrorInStatus) ShowStatus(BackupPasswordError);
+            return;
+        }
         await RunAsync(async version =>
         {
             var count = await flow.ImportBackupAsync(SelectedBackupPath, BackupPassword, string.Empty);
@@ -121,16 +186,17 @@ public sealed partial class BackupViewModel(
             CanImportBackup = false;
             BackupPassword = ConfirmBackupPassword = string.Empty;
             ShowStatus($"Imported {count:N0} new item{(count == 1 ? string.Empty : "s")}.");
-        }, encryptedBackup: true);
+        }, encryptedBackup: true, showPasswordErrorInStatus: showPasswordErrorInStatus);
     }
 
     public async Task PreviewCsvAsync()
     {
         await RunAsync(async version =>
         {
-            var path = await filePicker.PickOpenPathAsync();
+            var path = csvImportSource.Length > 0 ? csvImportSource : await filePicker.PickOpenPathAsync();
             EnsureCurrent(version);
             if (path is null) return;
+            CsvImportFileName = Path.GetFileName(path);
             CanImportCsv = false;
             SelectedCsvPath = Summary = string.Empty;
             var plan = await flow.PreviewCsvImportAsync(path, string.Empty);
@@ -185,7 +251,7 @@ public sealed partial class BackupViewModel(
         return restored;
     }
 
-    private async Task RunAsync(Func<long, Task> action, bool encryptedBackup = false)
+    private async Task RunAsync(Func<long, Task> action, bool encryptedBackup = false, bool showPasswordErrorInStatus = false)
     {
         if (IsBusy) return;
         IsBusy = true;
@@ -199,7 +265,11 @@ public sealed partial class BackupViewModel(
             if (flow.IsCurrentUnlock(version) && exception is not OperationCanceledException)
             {
                 if (encryptedBackup && exception is CryptographicException)
-                    BackupPasswordError = "The backup could not be verified. Check the backup password and file, then try again.";
+                {
+                    const string message = "The backup could not be verified. Check the backup password and file, then try again.";
+                    if (showPasswordErrorInStatus) ShowStatus(message);
+                    else BackupPasswordError = message;
+                }
                 else ShowStatus(errorMapper.Map(exception));
             }
         }
@@ -237,6 +307,8 @@ public sealed partial class BackupViewModel(
 
     public void Clear()
     {
+        backupImportSource = csvImportSource = string.Empty;
+        BackupImportFileName = CsvImportFileName = string.Empty;
         BackupPassword = ConfirmBackupPassword = string.Empty;
         SelectedBackupPath = SelectedCsvPath = Summary = StatusMessage = string.Empty;
         CanImportBackup = CanImportCsv = IsStatusOpen = false;

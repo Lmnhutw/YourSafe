@@ -107,6 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public Task PrepareRecoveryKeyResetAsync(string masterPassword, string confirmation, CancellationToken cancellationToken = default) =>
         flow.PrepareRecoveryKeyResetAsync(masterPassword, confirmation, cancellationToken);
     public void RefreshFlowState() => FlowState = flow.FlowState;
+    public AuthenticatorSetup CreateRecoveryAuthenticatorSetup() => flow.CreateAuthenticatorSetup();
     public void ConfirmRecoveryKeySaved(bool saved)
     {
         flow.ConfirmRecoveryKeySaved(saved);
