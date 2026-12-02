@@ -11,4 +11,6 @@ public sealed class PasswordGenerationOptions
     public bool IncludeDigits { get; init; } = true;
 
     public bool IncludeSymbols { get; init; } = true;
+
+    public bool ExcludeAmbiguousCharacters { get; init; } = true;
 }

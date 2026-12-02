@@ -35,9 +35,12 @@ public sealed class PasswordGeneratorService
         }
 
         var selectedSets = new List<string>();
-        if (options.IncludeUppercase) selectedSets.Add(Uppercase);
-        if (options.IncludeLowercase) selectedSets.Add(Lowercase);
-        if (options.IncludeDigits) selectedSets.Add(Digits);
+        if (options.IncludeUppercase)
+            selectedSets.Add(options.ExcludeAmbiguousCharacters ? Uppercase : "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        if (options.IncludeLowercase)
+            selectedSets.Add(options.ExcludeAmbiguousCharacters ? Lowercase : "abcdefghijklmnopqrstuvwxyz");
+        if (options.IncludeDigits)
+            selectedSets.Add(options.ExcludeAmbiguousCharacters ? Digits : "0123456789");
         if (options.IncludeSymbols) selectedSets.Add(Symbols);
 
         if (selectedSets.Count == 0)

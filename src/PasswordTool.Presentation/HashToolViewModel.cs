@@ -30,6 +30,7 @@ public sealed partial class HashToolViewModel : ObservableObject
     }
 
     public IReadOnlyList<HashAlgorithmOption> Algorithms { get; }
+    public bool? VerificationMatched { get; private set; }
 
     [ObservableProperty] public partial HashAlgorithmOption? SelectedAlgorithm { get; set; }
     [ObservableProperty] public partial string GeneratedHash { get; set; } = string.Empty;
@@ -60,7 +61,11 @@ public sealed partial class HashToolViewModel : ObservableObject
         }
     }
 
-    public void ResetVerification() => VerificationResult = string.Empty;
+    public void ResetVerification()
+    {
+        VerificationMatched = null;
+        VerificationResult = string.Empty;
+    }
 
     [RelayCommand]
     private void Verify(HashVerificationRequest? request)
@@ -75,11 +80,11 @@ public sealed partial class HashToolViewModel : ObservableObject
 
         try
         {
-            VerificationResult = registry.GetAvailableHashers()
+            var matches = registry.GetAvailableHashers()
                 .Select(descriptor => hasherFactory.Create(descriptor.AlgorithmName))
-                .Any(hasher => hasher.VerifyPassword(request.Password, request.StoredHash))
-                ? "Password verified."
-                : "Password does not match.";
+                .Any(hasher => hasher.VerifyPassword(request.Password, request.StoredHash));
+            VerificationMatched = matches;
+            VerificationResult = matches ? "Password verified." : "Password does not match.";
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {

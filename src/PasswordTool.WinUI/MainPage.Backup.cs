@@ -1,7 +1,11 @@
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using PasswordTool.Core.Models;
+using PasswordTool.Core.Services;
+using PasswordTool.Core.Utilities;
 using PasswordTool.Presentation;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -33,6 +37,132 @@ public sealed partial class MainPage
 
     private async void BrowseCsvImport_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.Backup.BrowseImportSourceAsync(csv: true);
+
+    private async void ExportBackupButton_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.Backup.ExportAsync(() => RequestBackupPasswordAsync(
+            "Create backup", "You’ll need this password to open the backup file.",
+            "Choose save location", confirmPassword: true));
+
+    private async void VerifyBackupButton_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.Backup.VerifyAsync(path => RequestBackupPasswordAsync(
+            "Verify backup file", $"Enter the backup password for {Path.GetFileName(path)}.", "Verify file"));
+
+    private async void PreviewBackupImportButton_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.Backup.PreviewImportAsync(path => RequestBackupPasswordAsync(
+            "Preview backup import", $"Enter the backup password for {Path.GetFileName(path)}.", "Preview import"));
+
+    private async void ImportBackupButton_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.Backup.ImportBackupAsync(showPasswordErrorInStatus: true);
+
+    private async Task<string?> RequestBackupPasswordAsync(string title, string message, string primaryAction, bool confirmPassword = false)
+    {
+        var version = ViewModel.LifecycleVersion;
+        var requirements = confirmPassword
+            ? $"Use at least {VaultBackupService.MinPassphraseCharacters} characters, including one uppercase letter. Choose a separate password from your Master Password."
+            : "Use the original password for this backup file.";
+        var password = new PasswordBox { Header = CreateBackupPasswordHeader(requirements), MaxLength = PasswordHashLimits.MaxPasswordCharacters };
+        var passwordError = InlineValidation.CreateError("BackupPasswordError");
+        AutomationProperties.SetAutomationId(password, "TxtBackupPassword");
+        AutomationProperties.SetName(password, "Backup password");
+        AutomationProperties.SetHelpText(password, requirements);
+        var content = new StackPanel
+        {
+            Spacing = 8,
+            Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, password, passwordError }
+        };
+        PasswordBox? confirmation = null;
+        var confirmationError = InlineValidation.CreateError("BackupConfirmationError");
+        if (confirmPassword)
+        {
+            confirmation = new PasswordBox { Header = "Confirm backup password", MaxLength = PasswordHashLimits.MaxPasswordCharacters };
+            AutomationProperties.SetAutomationId(confirmation, "TxtConfirmBackupPassword");
+            content.Children.Add(confirmation);
+            content.Children.Add(confirmationError);
+            confirmation.PasswordChanged += (_, _) => InlineValidation.ClearError(confirmation, confirmationError);
+        }
+
+        var dialog = new AppContentDialog
+        {
+            Title = title, Content = content, PrimaryButtonText = primaryAction,
+            CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
+        };
+        password.PasswordChanged += (_, _) =>
+        {
+            InlineValidation.ClearError(password, passwordError);
+            if (confirmation is not null) InlineValidation.ClearError(confirmation, confirmationError);
+        };
+        dialog.Opened += (_, _) => password.Focus(FocusState.Programmatic);
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            var error = GetBackupPasswordError(password.Password, confirmPassword);
+            if (error.Length > 0)
+            {
+                args.Cancel = true;
+                InlineValidation.SetError(password, passwordError, error, selectInput: false);
+                password.Focus(FocusState.Programmatic);
+                return;
+            }
+
+            if (confirmation is not null)
+            {
+                var confirmationMessage = string.IsNullOrWhiteSpace(confirmation.Password)
+                    ? "Please confirm your backup password."
+                    : !string.Equals(password.Password, confirmation.Password, StringComparison.Ordinal)
+                        ? "The backup passwords do not match." : string.Empty;
+                if (confirmationMessage.Length > 0)
+                {
+                    args.Cancel = true;
+                    InlineValidation.SetError(confirmation, confirmationError, confirmationMessage);
+                }
+            }
+        };
+
+        try
+        {
+            var lifetime = App.Services.GetRequiredService<DialogLifetime>();
+            var result = await lifetime.ShowAsync(dialog, CancellationToken.None,
+                () => ViewModel.CurrentRoute == AppRoute.Backup && ViewModel.IsCurrentUnlock(version));
+            return result == ContentDialogResult.Primary ? password.Password : null;
+        }
+        finally
+        {
+            password.Password = string.Empty;
+            if (confirmation is not null) confirmation.Password = string.Empty;
+        }
+    }
+
+    private StackPanel CreateBackupPasswordHeader(string requirements)
+    {
+        var help = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Content = new FontIcon { Glyph = "\uE946", FontSize = 14 },
+            Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(2)
+        };
+        AutomationProperties.SetAutomationId(help, "BtnBackupPasswordRequirements");
+        AutomationProperties.SetName(help, "About the backup password");
+        AutomationProperties.SetHelpText(help, requirements);
+        help.Flyout = new Flyout
+        {
+            Content = new TextBlock { Text = requirements, TextWrapping = TextWrapping.Wrap, MaxWidth = 290 }
+        };
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4,
+            Children = { new TextBlock { Text = "Backup password", VerticalAlignment = VerticalAlignment.Center }, help }
+        };
+    }
+
+    private static string GetBackupPasswordError(string password, bool newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(password)) return "Please enter your backup password.";
+        if (password.Length < VaultBackupService.MinPassphraseCharacters)
+            return $"Use at least {VaultBackupService.MinPassphraseCharacters} characters.";
+        if (password.Length > PasswordHashLimits.MaxPasswordCharacters)
+            return $"Use no more than {PasswordHashLimits.MaxPasswordCharacters} characters.";
+        if (newPassword && !password.Any(char.IsUpper)) return "Include at least one uppercase letter.";
+        return string.Empty;
+    }
 
     private void BackupImport_DragOver(object sender, DragEventArgs e)
     {

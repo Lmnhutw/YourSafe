@@ -53,7 +53,7 @@ async function verifyDownloadPicker(browser, base) {
     { name: 'YourSafe-extension-1.2.3.zip', browser_download_url: 'https://example.test/extension.zip' },
     { name: 'YourSafe-1.2.3-win-x64.zip', browser_download_url: zip },
   ] };
-  for (const route of ['home', 'home.en.html']) {
+  for (const route of ['home', 'home-en']) {
     const context = await offlineContext(browser, { reducedMotion: 'reduce' });
     const page = await context.newPage();
     const errors = [];
@@ -133,7 +133,7 @@ async function verifyDownloadPicker(browser, base) {
       if (failure === 'missing-zip') return request.fulfill({ json: { assets: [] } });
       return request.fulfill({ json: { assets: [{ name: 'YourSafe-1.2.3-win-x64.zip', browser_download_url: 'https://example.test/YourSafe-1.2.3-win-x64.zip' }] } });
     });
-    await page.goto(`${base}home.en.html`);
+    await page.goto(`${base}home-en`);
     await page.locator('.hero-copy .download-toggle').click();
     await page.locator('#hero-download-menu [data-download-package="portable"]').click();
     await page.waitForFunction(() => document.querySelector('[data-download-description]').textContent.includes('Open the release page'));
@@ -160,7 +160,7 @@ async function verifyDownloadPicker(browser, base) {
 
   const noJs = await offlineContext(browser, { javaScriptEnabled: false });
   const plain = await noJs.newPage();
-  for (const route of ['home', 'home.en.html']) {
+  for (const route of ['home', 'home-en']) {
     await plain.goto(`${base}${route}`);
     assert.equal(await plain.locator('.download-toggle:visible').count(), 0);
     assert.deepEqual(await plain.locator('[data-download-link]').evaluateAll(items => items.map(item => item.href)), [installer, installer], 'installer remains available without JavaScript');
@@ -180,7 +180,7 @@ async function verifyLanguages(browser, base) {
       for (const route of ['home', 'demo-login', 'privacy-policy']) {
         await page.goto(`${base}${route}`);
         for (const language of ['vi', 'en']) {
-          const suffix = language === 'en' ? '.en.html' : '';
+          const suffix = language === 'en' ? '-en' : '';
           if (language === 'en') {
             await page.locator('.language-switch > summary').click();
             await page.locator('.language-switch a[lang="en"]').click();
@@ -192,7 +192,7 @@ async function verifyLanguages(browser, base) {
             await page.evaluate(() => document.fonts.ready);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${route}/${language} fits at ${width}`);
             const links = await page.locator('a[href^="./"]:not(.language-switch a)').evaluateAll(items => items.map(item => item.getAttribute('href')));
-            assert.ok(links.every(link => language === 'en' ? link.includes('.en.html') : !link.includes('.en.html')), 'internal navigation keeps the language');
+            assert.ok(links.every(link => language === 'en' ? link.includes('-en') : !link.includes('-en')), 'internal navigation keeps the language');
             if (route === 'home') {
               await page.locator('[data-slide="1"]').click();
               await assertSlide(page, 1);
@@ -241,14 +241,16 @@ async function verifyLanguages(browser, base) {
 
   const context = await offlineContext(browser, { reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.goto(`${base}home.en.html`);
-  await page.locator('.site-nav a[href="./demo-login.en.html"]').click();
+  await page.goto(`${base}home-en`);
+  await page.locator('.site-nav a[href="./demo-login-en"]').click();
   assert.equal(await page.locator('h1').innerText(), 'Try autofill\nwith YourSafe.');
-  await page.locator('.demo-home a[href="./home.en.html"]').click();
+  await page.locator('.demo-home a[href="./home-en"]').click();
   await page.locator('.faq-privacy a').click();
   assert.equal(await page.locator('h1').innerText(), 'Privacy policy');
-  await page.locator('.demo-home a[href="./home.en.html#faq"]').click();
-  assert.equal(page.url(), `${base}home.en.html#faq`, 'privacy returns to the English FAQ');
+  await page.locator('.demo-home a[href="./home-en#faq"]').click();
+  assert.equal(page.url(), `${base}home-en#faq`, 'privacy returns to the English FAQ');
+  await page.locator('.site-header a.brand[href="#home"]').click();
+  assert.equal(page.url(), `${base}home-en#home`, 'the home link keeps the clean English URL');
   const assets = await page.locator('img').evaluateAll(images => images.map(image => image.getAttribute('src')));
   for (const asset of new Set(assets)) {
     const response = await context.request.get(new URL(asset, page.url()).href);
@@ -264,13 +266,13 @@ async function verifyEnglishDemo(browser, base) {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copiedAddress = text; } } });
   });
   const page = await context.newPage();
-  await page.goto(`${base}demo-login.en.html`);
+  await page.goto(`${base}demo-login-en`);
   await page.waitForLoadState('networkidle');
   const requests = [];
   page.on('request', request => requests.push(request.url()));
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   assert.equal(await page.locator('#address-status').textContent(), 'Address copied.');
-  assert.equal(await page.evaluate(() => window.copiedAddress), `${base}demo-login.en.html`);
+  assert.equal(await page.evaluate(() => window.copiedAddress), `${base}demo-login-en`);
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('denied'); }; });
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   assert.equal(await page.locator('#address-status').textContent(), 'Could not copy. Select and copy the address above.');
@@ -293,7 +295,7 @@ async function verifyEnglishDemo(browser, base) {
     const blocked = await offlineContext(browser, { javaScriptEnabled });
     if (javaScriptEnabled) await blocked.route('**/demo-login.js', route => route.abort());
     const disabled = await blocked.newPage();
-    await disabled.goto(`${base}demo-login.en.html`);
+    await disabled.goto(`${base}demo-login-en`);
     assert.equal(await disabled.getByLabel('Password', { exact: true }).isDisabled(), true, 'demo stays disabled if its handler cannot run');
     await blocked.close();
   }
@@ -304,9 +306,9 @@ async function verifyAnalytics(browser, base) {
   const context = await offlineContext(browser, { reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   const queue = () => page.evaluate(() => window.dataLayer.map(command => Array.from(command)));
-  for (const route of ['', 'home', 'home.html', 'privacy-policy', 'home.en.html', 'privacy-policy.en.html']) {
+  for (const route of ['', 'home', 'home.html', 'privacy-policy', 'home-en', 'privacy-policy-en']) {
     const privacy = route.startsWith('privacy-policy');
-    const english = route.includes('.en.html');
+    const english = route.includes('-en');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${base}${route}?private=do-not-track#private-fragment`);
     const tag = page.locator('script[src^="https://www.googletagmanager.com/gtag/js"]');
@@ -332,7 +334,7 @@ async function verifyAnalytics(browser, base) {
       document.querySelectorAll('details').forEach(details => { details.open = true; });
     });
     if (!privacy) {
-      assert.equal(await page.locator('.faq-privacy a').getAttribute('href'), english ? './privacy-policy.en.html' : './privacy-policy');
+      assert.equal(await page.locator('.faq-privacy a').getAttribute('href'), english ? './privacy-policy-en' : './privacy-policy');
       await page.locator('[data-slide="2"]').click();
       assert.equal(await page.locator('a[data-analytics-event="download_click"]').count(), 4);
       assert.equal(await page.locator('a[data-analytics-event="github_click"]').count(), 5);

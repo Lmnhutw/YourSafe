@@ -7,6 +7,7 @@
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#EEF2F6" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="#F6F7F8" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="#CBD5E1" />
             <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="#FFF3F2" />
             <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="#F0D3D0" />
@@ -18,6 +19,7 @@
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#202020" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#2B2B2B" />
+            <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="#303030" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="#414141" />
             <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="#382B2C" />
             <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="#684749" />
@@ -29,6 +31,7 @@
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />

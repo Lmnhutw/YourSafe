@@ -1423,8 +1423,7 @@ public sealed partial class MainPage : Page
     {
         ViewModel.Backup.BackupPasswordError = ViewModel.Backup.ConfirmBackupPasswordError =
             ViewModel.Backup.SnapshotMasterPasswordError = ViewModel.Backup.SnapshotRestoreError = string.Empty;
-        BackupPassphrase.Password = string.Empty;
-        BackupPassphraseConfirmation.Password = string.Empty;
+        ViewModel.Backup.BackupPassword = ViewModel.Backup.ConfirmBackupPassword = string.Empty;
         SnapshotMasterPassword.Password = string.Empty;
         SnapshotPreviousMasterPassword.Password = string.Empty;
     }
@@ -1494,169 +1493,6 @@ public sealed partial class MainPage : Page
         if (ViewModel.CurrentRoute == AppRoute.ItemEditor) { args.Handled = true; return; }
         args.Handled = true;
         await OpenNewEditorAsync();
-    }
-
-    private void HashModeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
-    {
-        if (HashGeneratePanel is null) return;
-        var mode = sender.Items.IndexOf(sender.SelectedItem);
-        HashGeneratePanel.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
-        HashVerifyPanel.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
-        HashInspectPanel.Visibility = mode == 2 ? Visibility.Visible : Visibility.Collapsed;
-        ResetToolGenerator();
-        HashErrorInfoBar.IsOpen = false;
-    }
-
-    private void HashGenerationMode_Changed(object sender, RoutedEventArgs e)
-    {
-        if (HashGenerationFields is null || PasswordGenerationPanel is null) return;
-        var hash = HashGenerationToggle.IsChecked == true;
-        HashGenerationFields.Visibility = hash ? Visibility.Visible : Visibility.Collapsed;
-        PasswordGenerationPanel.Visibility = hash ? Visibility.Collapsed : Visibility.Visible;
-        HashGenerateTitle.Text = hash ? "Generate a hash" : "Generate a password";
-        HashGenerateDescription.Text = hash
-            ? "Choose an algorithm and enter the password to hash. Legacy algorithms are for learning only."
-            : "Choose the options, then generate a password or passphrase.";
-        ResetToolGenerator();
-        HashGeneratePassword.Password = string.Empty;
-        ViewModel.HashTool.GeneratedHash = string.Empty;
-        ViewModel.HashTool.ErrorMessage = string.Empty;
-        HashErrorInfoBar.IsOpen = false;
-    }
-
-    private void ResetToolGenerator()
-    {
-        if (ToolGeneratedPassword is null) return;
-        toolGenerationVersion++;
-        ToolGeneratedPassword.Text = string.Empty;
-        ToolGeneratedStrength.Text = string.Empty;
-        ToolCopyGeneratedPassword.IsEnabled = false;
-        ToolGeneratorStatus.IsOpen = false;
-        ToolGeneratorStatus.Message = string.Empty;
-    }
-
-    private void ToolPasswordType_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ToolWordPairs is null || ToolCharacterOptions is null) return;
-        var passphrase = ToolPasswordType.SelectedIndex == 1;
-        ToolPasswordLength.Visibility = ToolCharacterOptions.Visibility = passphrase ? Visibility.Collapsed : Visibility.Visible;
-        ToolWordPairs.Visibility = passphrase ? Visibility.Visible : Visibility.Collapsed;
-        ResetToolGenerator();
-    }
-
-    private void ToolGeneratorOptions_Changed(object sender, RoutedEventArgs e) => ResetToolGenerator();
-    private void ToolGeneratorNumber_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args) => ResetToolGenerator();
-
-    private void ToolGeneratePasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        ResetToolGenerator();
-        if (!ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != AppRoute.HashTool
-            || HashGenerationToggle.IsChecked == true || HashModeSelector.SelectedItem != HashModeSelector.Items[0]) return;
-        try
-        {
-            var passphrase = ToolPasswordType.SelectedIndex == 1;
-            var count = passphrase ? ToolWordPairs.Value : ToolPasswordLength.Value;
-            if (!double.IsFinite(count) || count != Math.Truncate(count))
-                throw new ArgumentException(passphrase ? "Enter a whole number of word pairs." : "Enter a whole number of characters.");
-            var generated = passphrase ? passwordGenerator.GeneratePassphrase((int)count)
-                : passwordGenerator.GeneratePassword(new PasswordGenerationOptions
-                {
-                    Length = (int)count,
-                    IncludeUppercase = ToolUppercase.IsChecked == true,
-                    IncludeLowercase = ToolLowercase.IsChecked == true,
-                    IncludeDigits = ToolDigits.IsChecked == true,
-                    IncludeSymbols = ToolSymbols.IsChecked == true
-                });
-            var strength = passphrase ? passwordGenerator.EstimatePassphraseStrength((int)count)
-                : passwordGenerator.EstimatePasswordStrength(generated);
-            toolGeneratedLifecycleVersion = version;
-            ToolGeneratedPassword.Text = generated;
-            ToolGeneratedStrength.Text = $"{strength.Rating} · approximately {strength.EstimatedEntropyBits:0} bits";
-            ToolCopyGeneratedPassword.IsEnabled = true;
-            DispatcherQueue.TryEnqueue(() => { if (version == ViewModel.LifecycleVersion && ViewModel.CurrentRoute == AppRoute.HashTool) ToolGeneratedStrength.StartBringIntoView(); });
-        }
-        catch (ArgumentException error)
-        {
-            ToolGeneratorStatus.Title = "Could not generate password";
-            ToolGeneratorStatus.Message = error.Message;
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Error;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (version == ViewModel.LifecycleVersion && ViewModel.CurrentRoute == AppRoute.HashTool) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-    }
-
-    private async void CopyToolGeneratedPassword_Click(object sender, RoutedEventArgs e)
-    {
-        if (!ToolCopyGeneratedPassword.IsEnabled || string.IsNullOrEmpty(ToolGeneratedPassword.Text)) return;
-        var generation = toolGenerationVersion;
-        var version = toolGeneratedLifecycleVersion;
-        var value = ToolGeneratedPassword.Text;
-        bool CanCopy() => generation == toolGenerationVersion && ViewModel.IsCurrentUnlock(version)
-            && ViewModel.CurrentRoute == AppRoute.HashTool && HashGenerationToggle.IsChecked != true
-            && HashModeSelector.SelectedItem == HashModeSelector.Items[0];
-        if (!CanCopy()) return;
-        ToolCopyGeneratedPassword.IsEnabled = false;
-        try
-        {
-            await sensitiveClipboard.CopyAsync(value, CanCopy);
-            if (!CanCopy()) return;
-            ToolGeneratorStatus.Title = "Copied";
-            ToolGeneratorStatus.Message = "Generated password copied. YourSafe will try to clear it after 30 seconds.";
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Success;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (CanCopy()) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception)
-        {
-            if (!CanCopy()) return;
-            ToolGeneratorStatus.Title = "Copy failed";
-            ToolGeneratorStatus.Message = "The clipboard is unavailable. Try copying again.";
-            ToolGeneratorStatus.Severity = InfoBarSeverity.Error;
-            ToolGeneratorStatus.IsOpen = true;
-            DispatcherQueue.TryEnqueue(() => { if (CanCopy()) ToolGeneratorStatus.StartBringIntoView(); });
-        }
-        finally
-        {
-            value = string.Empty;
-            if (CanCopy()) ToolCopyGeneratedPassword.IsEnabled = true;
-        }
-    }
-
-    private void GenerateHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.HashTool.GenerateCommand.Execute(HashGeneratePassword.Password);
-        HashGeneratePassword.Password = string.Empty;
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-    }
-
-    private void HashVerifyPassword_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        // The automatic clear can raise this event after verification finishes.
-        if (HashVerifyPassword.Password.Length > 0) ViewModel.HashTool.ResetVerification();
-    }
-
-    private void HashVerifyStored_TextChanged(object sender, TextChangedEventArgs e) => ViewModel.HashTool.ResetVerification();
-
-    private void VerifyHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        var request = new HashVerificationRequest(HashVerifyPassword.Password, HashVerifyStored.Text);
-        HashVerifyPassword.Password = string.Empty;
-        ViewModel.HashTool.VerifyCommand.Execute(request);
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-    }
-
-    private void InspectHashButton_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.HashTool.InspectCommand.Execute(HashInspectStored.Text);
-        HashErrorInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.HashTool.ErrorMessage);
-        var info = ViewModel.HashTool.Inspection;
-        HashInspectionText.Text = info is null
-            ? string.Empty
-            : $"Algorithm: {info.AlgorithmName}\nSecure for password storage: {(info.IsSecureForPasswordStorage ? "Yes" : "No")}\n" +
-              $"Version: {info.Version?.ToString() ?? "n/a"}\nIterations: {info.Iterations?.ToString("N0") ?? "n/a"}\n" +
-              $"Work factor: {info.WorkFactor?.ToString() ?? "n/a"}\nMemory cost: {info.MemoryCost?.ToString("N0") ?? "n/a"}\n{info.Notes}";
     }
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -1762,18 +1598,6 @@ public sealed partial class MainPage : Page
     }
 
     private void BackupReminderLater_Click(object sender, RoutedEventArgs e) => ViewModel.IsBackupReminderOpen = false;
-
-    private async void ExportBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.ExportAsync();
-
-    private async void VerifyBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.VerifyAsync();
-
-    private async void PreviewBackupImportButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.PreviewImportAsync();
-
-    private async void ImportBackupButton_Click(object sender, RoutedEventArgs e) =>
-        await ViewModel.Backup.ImportBackupAsync();
 
     private async void PreviewCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.PreviewCsvAsync();
     private async void ImportCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.ImportCsvAsync();

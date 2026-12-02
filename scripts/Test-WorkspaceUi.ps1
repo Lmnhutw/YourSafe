@@ -135,7 +135,7 @@ try {
         Ui wait-for ChkGenerateHash --value Off -t 5000 | Out-Null
         Ui wait-for BtnToolGeneratePassword -t 5000 | Out-Null
         Ui wait-for CmbHashAlgorithm --gone -t 5000 | Out-Null
-        Ui wait-for CmbToolPasswordType --value 'Password' -t 5000 | Out-Null
+        Ui wait-for ToolUsePassword -t 5000 | Out-Null
         Ui wait-for 'Number of characters Minimum8 Maximum128' --value '24' -t 5000 | Out-Null
         Ui wait-for BtnCopyToolGeneratedPassword -p IsEnabled --value False -t 5000 | Out-Null
         Capture 'tool-default'
@@ -165,9 +165,7 @@ try {
         if ((Ui get-property TxtToolGeneratedPassword -p Value).properties.Value -ne '') { throw 'Options retained a stale generated password.' }
         Ui invoke BtnToolGeneratePassword | Out-Null
         if ((Ui get-value TxtToolGeneratedPassword).text -match '[^A-Za-z0-9]') { throw 'Generator ignored the disabled symbols option.' }
-        Ui invoke CmbToolPasswordType | Out-Null
-        $type = WaitForNamedType 'Passphrase' 'ListItem'
-        Ui invoke $type.selector | Out-Null
+        Ui invoke ToolUsePassphrase | Out-Null
         Ui wait-for 'Number of word pairs Minimum4 Maximum12' --value '6' -t 5000 | Out-Null
         Ui wait-for BtnCopyToolGeneratedPassword -p IsEnabled --value False -t 5000 | Out-Null
         Ui invoke BtnToolGeneratePassword | Out-Null
@@ -179,7 +177,7 @@ try {
         Ui invoke HashModeGenerate | Out-Null
         Ui invoke ChkGenerateHash | Out-Null
         Ui wait-for CmbHashAlgorithm -t 5000 | Out-Null
-        Ui wait-for BtnToolGeneratePassword --gone -t 5000 | Out-Null
+        Ui wait-for BtnToolGeneratePassword -t 5000 | Out-Null
         Ui invoke BtnGenerateHash | Out-Null
         Ui wait-for 'Enter a password and select an algorithm.' -t 5000 | Out-Null
         Ui set-value TxtHashGeneratePassword $hashPassword | Out-Null
@@ -189,7 +187,7 @@ try {
         if ([string]::IsNullOrWhiteSpace($script:storedHash)) { throw 'Generated hash is empty.' }
         Capture 'tool-hash'
     }
-    Test 'Verify starts empty and shows only a submitted result beside its button' {
+    Test 'Verify starts empty and shows only a submitted result in the adjacent panel' {
         Ui invoke HashModeVerify | Out-Null
         Ui wait-for TxtHashVerifyPassword -t 5000 | Out-Null
         AssertVerification ''
@@ -198,7 +196,10 @@ try {
         Ui set-value TxtHashVerifyStored $script:storedHash | Out-Null
         Ui invoke BtnVerifyHash | Out-Null
         AssertVerification 'Password verified.'
-        AssertHorizontal 'Verification result and action' TxtHashVerificationResult BtnVerifyHash
+        $form = Element TxtHashVerifyStored
+        $result = Element TxtHashVerificationResult
+        $geometry.Add(@{ name = 'Verification result beside the form'; first = $form; second = $result })
+        if ($result.x -lt $form.x + $form.width) { throw 'The verification result should appear beside the form.' }
         Capture '02-verify-success'
     }
     Test 'Editing either input clears the old result; mismatch and missing input do not retain success' {
@@ -223,7 +224,7 @@ try {
         Ui invoke HashModeInspect | Out-Null
         Ui set-value TxtHashInspectStored $script:storedHash | Out-Null
         Ui invoke BtnInspectHash | Out-Null
-        Ui wait-for TxtHashInspectionResult --value 'Algorithm:' --contains -t 5000 | Out-Null
+        Ui wait-for TxtHashInspectionResult --value 'Argon2id memory-hard password hash' --contains -t 5000 | Out-Null
         Ui invoke HashModeGenerate | Out-Null
         Ui invoke ChkGenerateHash | Out-Null
         Ui wait-for TxtToolGeneratedPassword -t 5000 | Out-Null
@@ -236,7 +237,7 @@ try {
     Test 'Backup and CSV actions stay horizontal without overlap' {
         Ui invoke NavBackup | Out-Null
         Ui wait-for BtnCreateBackup -t 10000 | Out-Null
-        AssertHorizontal 'Create and verify backup' BtnCreateBackup BtnVerifyBackup
+        AssertHorizontal 'Verify and preview an existing backup' BtnVerifyBackup BtnPreviewBackup
         AssertHorizontal 'Preview and import backup' BtnPreviewBackup BtnImportBackup
         Capture '05-backup'
         AssertHorizontal 'Preview and import CSV' BtnPreviewCsv BtnImportCsv

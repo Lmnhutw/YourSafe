@@ -209,15 +209,54 @@
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
             PaneDisplayMode="LeftCompact"
+            CompactPaneLength="54"
             OpenPaneLength="220"
             SelectionChanged="ShellNavigation_SelectionChanged"
             Visibility="Collapsed">
+			<NavigationView.Resources>
+				<x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
+			</NavigationView.Resources>
 			<NavigationView.MenuItems>
 				<NavigationViewItem AutomationProperties.AutomationId="NavVault" Content="Vault" Icon="Home" IsSelected="True" Tag="Vault" />
-				<NavigationViewItem AutomationProperties.AutomationId="NavSecurityCheck" Content="Security Check" Icon="ContactInfo" Tag="SecurityCheck" />
-				<NavigationViewItem AutomationProperties.AutomationId="NavBackup" Content="Backup" Icon="Save" Tag="Backup" />
-				<NavigationViewItem AutomationProperties.AutomationId="NavHashTool" Content="Password Tool" Icon="Calculator" Tag="HashTool" />
-				<NavigationViewItem AutomationProperties.AutomationId="NavTrash" Content="Trash" Icon="Delete" Tag="Trash" />
+				<NavigationViewItem AutomationProperties.AutomationId="NavSecurityCheck" Content="Security Check" Tag="SecurityCheck">
+					<NavigationViewItem.Icon>
+						<PathIcon Width="18" Height="18"
+						          Data="F0 M8.56,0 L9.3,0 L10.33,0.74 L10.77,0.74 L11.07,1.03 L11.66,1.03 L11.66,1.18 L12.25,1.18 L12.25,1.33 L13.28,1.33 L13.28,1.48 L15.2,1.48 L15.2,1.33 L16.23,1.33 L16.23,1.18 L17.26,1.33 L17.26,9.44 L17.11,9.44 L17.11,10.33 L16.97,10.33 L16.67,11.8 L16.52,11.8 L15.93,13.28 L15.34,13.87 L15.34,14.16 L14.02,15.49 L13.72,15.49 L13.43,15.93 L13.13,15.93 L12.84,16.38 L12.25,16.52 L12.1,16.82 L11.8,16.82 L10.92,17.41 L10.48,17.41 L10.18,17.7 L9.3,17.85 L9.3,18 L8.56,18 L8.26,17.7 L7.38,17.56 L7.38,17.41 L5.61,16.67 L5.02,16.08 L4.72,16.08 L4.43,15.64 L4.13,15.64 L2.51,14.02 L2.21,13.28 L1.92,13.13 L1.92,12.84 L1.33,11.95 L1.03,10.48 L0.89,10.48 L0.89,9.74 L0.74,9.74 L0.74,1.33 L0.89,1.18 L2.8,1.33 L2.8,1.48 L5.75,1.33 L5.75,1.18 L6.34,1.18 L6.34,1.03 L7.23,0.89 L7.52,0.59 L7.97,0.59 Z
+						                   M9,1.03 L8.11,1.62 L7.23,1.77 L6.79,2.07 L6.2,2.07 L6.2,2.21 L5.16,2.21 L5.16,2.36 L1.62,2.21 L1.62,9.3 L1.77,9.3 L1.77,10.03 L1.92,10.03 L2.21,11.51 L2.36,11.51 L2.66,12.39 L2.95,12.54 L2.95,12.84 L3.25,12.98 L3.25,13.28 L3.84,13.72 L3.84,14.02 L4.13,14.31 L4.43,14.31 L5.61,15.49 L5.9,15.49 L6.34,15.93 L6.64,15.93 L7.82,16.67 L8.26,16.67 L8.56,16.97 L9.3,16.97 L9.3,16.82 L9.74,16.82 L10.03,16.52 L10.48,16.52 L10.48,16.38 L11.66,15.93 L12.25,15.34 L12.54,15.34 L12.84,14.9 L13.13,14.9 L14.75,13.28 L14.75,12.98 L15.05,12.84 L15.05,12.54 L15.79,11.36 L16.08,9.89 L16.23,9.89 L16.23,9 L16.38,9 L16.38,2.21 L15.49,2.21 L15.49,2.36 L11.8,2.21 L11.8,2.07 L11.21,2.07 L11.21,1.92 L10.62,1.92 L10.33,1.62 L9.89,1.62 Z
+						                   M12.25,6.34 L12.98,6.34 L12.98,7.23 L9.3,10.92 L8.41,10.92 L5.9,8.41 L5.9,7.67 L6.64,7.52 L8.7,9.74 L9,9.74 Z" />
+					</NavigationViewItem.Icon>
+				</NavigationViewItem>
+				<NavigationViewItem AutomationProperties.AutomationId="NavBackup" Content="Backup" Tag="Backup">
+					<NavigationViewItem.Icon>
+						<IconSourceElement IconSource="{StaticResource BackupNavigationIcon}" Width="20" Height="18" />
+					</NavigationViewItem.Icon>
+				</NavigationViewItem>
+				<NavigationViewItem AutomationProperties.AutomationId="NavHashTool" Content="Password Tool" Tag="HashTool">
+					<NavigationViewItem.Icon>
+						<PathIcon Width="20" Height="20"
+						          Data="F0 M0.2,0 L4.2,0 L4.4,0.6 L4.2,0.8 L1,0.8 L0.8,1 L0.8,3.8 L0.2,4 L0,3.8 L0,0.2 Z
+						                   M15.8,0 L19.8,0 L20,0.2 L20,4.2 L19.8,4.4 L19.2,4.2 L19.2,1 L19,0.8 L15.8,0.8 L15.6,0.6 Z
+						                   M3.8,8 L4.2,8 L4.6,8.8 L5.6,8.8 L5.6,9.4 L5.2,9.6 L5.2,10.4 L5.6,10.6 L5.6,11.2 L4.6,11.2 L4.2,12 L3.6,11.8 L3.4,11 L2.8,11 L2.8,11.2 L2.2,11 L2.8,10.4 L2.8,9.6 L2.2,9 L3.4,8.8 Z
+						                   M9.8,8 L10.2,8 L10.6,8.8 L11.6,8.8 L11.6,9.4 L11.2,9.6 L11.2,10.4 L11.6,10.6 L11.6,11.2 L10.6,11.2 L10.2,12 L9.6,11.8 L9.4,11 L8.8,11 L8.8,11.2 L8.2,11 L8.8,10.4 L8.8,9.6 L8.2,9 L9.4,8.8 Z
+						                   M15.8,8 L16.2,8 L16.6,8.8 L17.6,8.8 L17.6,9.4 L17.2,9.6 L17.2,10.4 L17.6,10.6 L17.6,11.2 L16.6,11.2 L16.2,12 L15.6,11.8 L15.4,11 L14.8,11 L14.8,11.2 L14.2,11 L14.8,10.4 L14.8,9.6 L14.2,9 L15.4,8.8 Z
+						                   M0.2,15.6 L0.8,15.8 L0.8,19 L1,19.2 L4.2,19.2 L4.4,19.4 L4.2,20 L0.2,20 L0,19.8 L0,15.8 Z
+						                   M19.4,15.6 L20,15.8 L20,19.8 L19.8,20 L15.8,20 L15.6,19.8 L15.8,19.2 L19,19.2 L19.2,19 L19.2,15.8 Z" />
+					</NavigationViewItem.Icon>
+				</NavigationViewItem>
+				<NavigationViewItem AutomationProperties.AutomationId="NavTrash" Content="Trash" Tag="Trash">
+					<NavigationViewItem.Icon>
+						<PathIcon Width="20" Height="20"
+						          Data="F0 M9.02,0 L10.98,0 L10.98,0.16 L11.64,0.33 L12.3,0.98 L12.62,1.97 L15.57,1.97 L15.57,2.13 L16.07,2.13 L17.05,3.11 L17.05,3.61 L17.21,3.61 L17.21,4.59 L16.89,4.75 L16.72,5.74 L15.9,6.39 L14.92,19.02 L13.93,20 L6.07,20 L6.07,19.84 L5.41,19.67 L5.08,19.18 L4.1,6.39 L3.28,5.9 L3.11,4.75 L2.79,4.75 L2.79,3.44 L3.44,2.46 L3.77,2.46 L3.93,2.13 L4.43,2.13 L4.43,1.97 L7.38,1.97 L7.54,1.15 L8.52,0.16 L9.02,0.16 Z
+						                   M9.02,1.31 L8.69,1.64 Z
+						                   M11.15,1.31 L10.98,1.48 L11.48,1.97 Z
+						                   M4.92,2.95 L4.43,3.11 L3.93,3.77 L15.9,3.77 L15.9,3.44 L15.08,3.11 L15.08,2.95 Z
+						                   M4.26,4.75 L4.1,4.75 L4.1,5.08 L4.43,5.41 L15.57,5.41 L15.9,4.92 L15.9,4.75 Z
+						                   M5.25,6.39 L5.08,6.39 L5.08,7.7 L5.25,7.7 L5.25,9.67 L5.41,9.67 L5.41,11.64 L5.57,11.64 L6.07,18.69 L6.39,19.02 L13.44,19.02 L13.44,18.85 L13.77,18.85 L13.93,17.05 L14.1,17.05 L14.1,15.08 L14.26,15.08 L14.26,13.11 L14.43,13.11 L14.43,11.15 L14.59,11.15 L14.92,6.39 Z
+						                   M9.34,8.85 L10.82,9.02 L11.48,10.49 L11.97,10.98 L11.8,11.8 L10.98,11.8 L10.98,11.48 L10.66,11.31 L10.66,10.98 L10,10 L9.84,10 L9.84,10.33 L9.34,10.82 L9.02,11.64 L8.03,11.48 L8.03,10.98 L8.2,10.98 L8.36,10.33 L8.69,10.16 L8.69,9.84 Z
+						                   M7.54,11.8 L8.36,11.8 L8.36,12.13 L8.52,12.13 L8.52,12.62 L8.03,13.11 L7.7,13.93 L9.51,13.93 L9.67,14.75 L9.34,14.75 L9.34,14.92 L7.38,14.92 L6.72,14.43 L6.72,13.28 L6.89,13.28 L7.21,12.3 L7.54,12.13 Z
+						                   M11.64,11.97 L12.62,12.13 L12.79,12.79 L13.28,13.28 L13.28,14.43 L12.62,14.92 L10.33,14.92 L10.33,14.75 L10,14.75 L10.16,13.93 L12.13,13.93 L12.13,13.44 L11.8,13.28 L11.8,12.95 L11.48,12.62 Z" />
+					</NavigationViewItem.Icon>
+				</NavigationViewItem>
 				<NavigationViewItem AutomationProperties.AutomationId="NavSettings" Content="Settings" Icon="Setting" Tag="Settings" />
 			</NavigationView.MenuItems>
 			<Grid x:Name="WorkspaceContent">
@@ -910,7 +949,46 @@
 					</Border>
 				</Grid>
 
-				<Grid x:Name="HashToolPage" Grid.Row="1" MaxWidth="960" Margin="24" HorizontalAlignment="Stretch" Visibility="Collapsed" RowSpacing="20">
+				<Grid x:Name="HashToolPage" Grid.Row="1" MaxWidth="1180" Margin="24" HorizontalAlignment="Stretch" Visibility="Collapsed" RowSpacing="18">
+					<Grid.Resources>
+						<Style x:Key="HashToolCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
+							<Setter Property="Padding" Value="20" />
+							<Setter Property="VerticalAlignment" Value="Top" />
+						</Style>
+						<Style x:Key="HashToolInsetStyle" TargetType="Border">
+							<Setter Property="Padding" Value="11,8" />
+							<Setter Property="CornerRadius" Value="8" />
+							<Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+							<Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+							<Setter Property="BorderThickness" Value="1" />
+						</Style>
+						<Style x:Key="HashToolSectionTitleStyle" TargetType="TextBlock">
+							<Setter Property="FontSize" Value="16" />
+							<Setter Property="FontWeight" Value="SemiBold" />
+							<Setter Property="TextWrapping" Value="Wrap" />
+							<Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+						</Style>
+						<Style x:Key="HashToolOptionStyle" BasedOn="{StaticResource DefaultCheckBoxStyle}" TargetType="CheckBox">
+							<Setter Property="MinWidth" Value="0" />
+							<Setter Property="MinHeight" Value="26" />
+							<Setter Property="Padding" Value="8,0,0,0" />
+							<Setter Property="VerticalContentAlignment" Value="Center" />
+						</Style>
+						<Style x:Key="HashToolHashBoxStyle" BasedOn="{StaticResource PasswordToolHashInputStyle}" TargetType="TextBox">
+							<Setter Property="MinHeight" Value="72" />
+						</Style>
+						<DataTemplate x:Key="HashToolFactTemplate" x:DataType="local:HashToolFact">
+							<Grid>
+								<Border Style="{StaticResource HashToolInsetStyle}" />
+								<Border Style="{StaticResource HashToolInsetStyle}" Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}" BorderBrush="{ThemeResource SystemFillColorSuccessBrush}"
+								        Visibility="{x:Bind local:MainPage.BoolToVisibility(IsSuccess)}" />
+								<StackPanel Margin="12,9" Spacing="4">
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind Label}" />
+									<TextBlock FontFamily="Consolas" Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+								</StackPanel>
+							</Grid>
+						</DataTemplate>
+					</Grid.Resources>
 					<Grid.RowDefinitions>
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="Auto" />
@@ -921,40 +999,74 @@
 						<TextBlock AutomationProperties.AutomationId="TxtPasswordToolTitle" Style="{StaticResource PasswordToolPageTitleStyle}" Text="Password Tool" />
 						<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Generate a password or hash, verify a password, or inspect an existing hash. All processing stays on this device." />
 					</StackPanel>
-					<SelectorBar x:Name="HashModeSelector" Grid.Row="1" AutomationProperties.Name="Password tool operation" SelectionChanged="HashModeSelector_SelectionChanged">
-						<SelectorBarItem Text="Generate" IsSelected="True" AutomationProperties.AutomationId="HashModeGenerate" />
-						<SelectorBarItem Text="Verify" AutomationProperties.AutomationId="HashModeVerify" />
-						<SelectorBarItem Text="Inspect" AutomationProperties.AutomationId="HashModeInspect" />
-					</SelectorBar>
-					<ScrollViewer Grid.Row="2" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
-						<Border Style="{StaticResource PasswordToolCardStyle}" VerticalAlignment="Top">
-							<Grid>
-								<StackPanel x:Name="HashGeneratePanel" Spacing="16">
-									<StackPanel Spacing="4">
-										<TextBlock x:Name="HashGenerateTitle" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Generate a password" />
-										<TextBlock x:Name="HashGenerateDescription" Style="{StaticResource PasswordToolDescriptionStyle}" Text="Choose the length and character options, or create a passphrase, using the password generator." />
-									</StackPanel>
-									<CheckBox x:Name="HashGenerationToggle" AutomationProperties.AutomationId="ChkGenerateHash" Content="Generate a password hash" IsChecked="False" FontSize="13" MinHeight="28" Padding="8,0,0,0" VerticalContentAlignment="Center" Checked="HashGenerationMode_Changed" Unchecked="HashGenerationMode_Changed">
-										<CheckBox.Resources>
-											<x:Double x:Key="CheckBoxSize">18</x:Double>
-											<x:Double x:Key="CheckBoxGlyphSize">11</x:Double>
-										</CheckBox.Resources>
-									</CheckBox>
-									<StackPanel x:Name="PasswordGenerationPanel" Spacing="16">
-										<Grid ColumnSpacing="16">
+					<Border Grid.Row="1" HorizontalAlignment="Left" Padding="4,2" CornerRadius="10"
+					        Background="{ThemeResource ControlFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+						<SelectorBar x:Name="HashModeSelector" AutomationProperties.Name="Password tool operation" SelectionChanged="HashModeSelector_SelectionChanged">
+							<SelectorBarItem Text="Generate" IsSelected="True" AutomationProperties.AutomationId="HashModeGenerate" />
+							<SelectorBarItem Text="Verify" AutomationProperties.AutomationId="HashModeVerify" />
+							<SelectorBarItem Text="Inspect" AutomationProperties.AutomationId="HashModeInspect" />
+						</SelectorBar>
+					</Border>
+					<ScrollViewer Grid.Row="2" Padding="0,0,14,12" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
+						<Grid>
+							<Grid x:Name="HashGeneratePanel" RowSpacing="16" SizeChanged="HashToolColumns_SizeChanged" VerticalAlignment="Top">
+								<Grid.RowDefinitions>
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="Auto" />
+								</Grid.RowDefinitions>
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="0" />
+								</Grid.ColumnDefinitions>
+								<Border Style="{StaticResource HashToolCardStyle}">
+									<StackPanel Spacing="14">
+										<Grid ColumnSpacing="12">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="*" />
-												<ColumnDefinition Width="*" />
+												<ColumnDefinition Width="Auto" />
 											</Grid.ColumnDefinitions>
-											<local:AppComboBox x:Name="ToolPasswordType" AutomationProperties.AutomationId="CmbToolPasswordType" AutomationProperties.Name="Password type" Header="Password type" SelectedIndex="0" SelectionChanged="ToolPasswordType_SelectionChanged">
-												<x:String>Password</x:String>
-												<x:String>Passphrase</x:String>
-											</local:AppComboBox>
-											<NumberBox x:Name="ToolPasswordLength" Grid.Column="1" AutomationProperties.AutomationId="NumToolPasswordLength" AutomationProperties.Name="Number of characters" Header="Number of characters" Minimum="8" Maximum="128" Value="24" SmallChange="1" LargeChange="8" SpinButtonPlacementMode="Inline" ValueChanged="ToolGeneratorNumber_Changed" />
-											<NumberBox x:Name="ToolWordPairs" Grid.Column="1" AutomationProperties.AutomationId="NumToolWordPairs" AutomationProperties.Name="Number of word pairs" Header="Number of word pairs" Minimum="4" Maximum="12" Value="6" SmallChange="1" LargeChange="2" SpinButtonPlacementMode="Inline" Visibility="Collapsed" ValueChanged="ToolGeneratorNumber_Changed" />
+											<StackPanel Spacing="4" VerticalAlignment="Center">
+												<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Generate a password" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Choose the length and character options, or create a passphrase, using the password generator." />
+											</StackPanel>
+											<Border Grid.Column="1" VerticalAlignment="Center" Background="{ThemeResource HashToolSurfaceBrush}"
+											        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="3,1">
+												<SelectorBar x:Name="ToolPasswordType" AutomationProperties.AutomationId="ToolPasswordTypeSelector" AutomationProperties.Name="Password type"
+												             SelectionChanged="ToolPasswordType_SelectionChanged">
+													<SelectorBar.Resources>
+														<StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="PasswordToolCardBackgroundBrush" />
+													</SelectorBar.Resources>
+													<SelectorBarItem Text="Password" IsSelected="True" AutomationProperties.AutomationId="ToolUsePassword" />
+													<SelectorBarItem x:Name="ToolUsePassphrase" Text="Passphrase" AutomationProperties.AutomationId="ToolUsePassphrase"
+													                 ToolTipService.ToolTip="A passphrase uses randomly chosen word pairs separated by hyphens. It is usually longer and easier to read or type."
+													                 AutomationProperties.HelpText="A passphrase uses randomly chosen word pairs separated by hyphens." />
+												</SelectorBar>
+											</Border>
 										</Grid>
-										<Grid x:Name="ToolCharacterOptions" ColumnSpacing="16" RowSpacing="4">
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<StackPanel x:Name="ToolPasswordLengthSettings" Spacing="4">
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<TextBlock Text="Number of characters" VerticalAlignment="Center" TextWrapping="Wrap" />
+												<NumberBox x:Name="ToolPasswordLength" Grid.Column="1" Width="90" AutomationProperties.AutomationId="NumToolPasswordLength" AutomationProperties.Name="Number of characters"
+												           Minimum="8" Maximum="128" Value="24" SmallChange="1" LargeChange="8" SpinButtonPlacementMode="Compact" ValueChanged="ToolPasswordLength_Changed" />
+											</Grid>
+											<StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+												<Button Content="16" Tag="16" Click="ToolLengthPreset_Click" AutomationProperties.Name="Set length to 16 characters" />
+												<Button Content="24" Tag="24" Click="ToolLengthPreset_Click" AutomationProperties.Name="Set length to 24 characters" />
+												<Button Content="32" Tag="32" Click="ToolLengthPreset_Click" AutomationProperties.Name="Set length to 32 characters" />
+												<Button Content="64" Tag="64" Click="ToolLengthPreset_Click" AutomationProperties.Name="Set length to 64 characters" />
+											</StackPanel>
+											<Slider x:Name="ToolPasswordLengthSlider" AutomationProperties.Name="Password length" Minimum="8" Maximum="128" Value="24" StepFrequency="1" ValueChanged="ToolPasswordLengthSlider_Changed" />
+										</StackPanel>
+										<NumberBox x:Name="ToolWordPairs" AutomationProperties.AutomationId="NumToolWordPairs" AutomationProperties.Name="Number of word pairs" Header="Number of word pairs"
+										           Minimum="4" Maximum="12" Value="6" SmallChange="1" LargeChange="2" SpinButtonPlacementMode="Inline" Visibility="Collapsed" ValueChanged="ToolGeneratorNumber_Changed" />
+										<Grid x:Name="ToolCharacterOptions" ColumnSpacing="8" RowSpacing="8">
 											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*" />
 												<ColumnDefinition Width="*" />
 												<ColumnDefinition Width="*" />
 											</Grid.ColumnDefinitions>
@@ -962,78 +1074,188 @@
 												<RowDefinition Height="Auto" />
 												<RowDefinition Height="Auto" />
 											</Grid.RowDefinitions>
-											<CheckBox x:Name="ToolUppercase" AutomationProperties.AutomationId="ChkToolUppercase" Content="Uppercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-											<CheckBox x:Name="ToolLowercase" Grid.Column="1" AutomationProperties.AutomationId="ChkToolLowercase" Content="Lowercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-											<CheckBox x:Name="ToolDigits" Grid.Row="1" AutomationProperties.AutomationId="ChkToolDigits" Content="Digits" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
-											<CheckBox x:Name="ToolSymbols" Grid.Row="1" Grid.Column="1" AutomationProperties.AutomationId="ChkToolSymbols" Content="Symbols" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+											<Border Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
+												<StackPanel>
+													<CheckBox x:Name="ToolUppercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolUppercase"
+													          Content="Uppercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+													<TextBlock Margin="28,0,0,0" Text="A–Z" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+											</Border>
+											<Border Grid.Column="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
+												<StackPanel>
+													<CheckBox x:Name="ToolLowercase" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolLowercase"
+													          Content="Lowercase" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+													<TextBlock Margin="28,0,0,0" Text="a–z" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+											</Border>
+											<Border Grid.Column="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
+												<StackPanel>
+													<CheckBox x:Name="ToolDigits" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolDigits"
+													          Content="Digits" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+													<TextBlock Margin="28,0,0,0" Text="0–9" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+											</Border>
+											<Border Grid.Row="1" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
+												<StackPanel>
+													<CheckBox x:Name="ToolSymbols" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolSymbols"
+													          Content="Symbols" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+													<TextBlock Margin="28,0,0,0" Text="!@#$%^&amp;*" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+											</Border>
+											<Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource HashToolInsetStyle}" Padding="9,4,9,8">
+												<StackPanel>
+													<CheckBox x:Name="ToolExcludeAmbiguous" Style="{StaticResource HashToolOptionStyle}" AutomationProperties.AutomationId="ChkToolExcludeAmbiguous"
+													          Content="Exclude ambiguous characters" IsChecked="True" Checked="ToolGeneratorOptions_Changed" Unchecked="ToolGeneratorOptions_Changed" />
+													<TextBlock Margin="28,0,0,0" Text="Omit 0, O, 1, l, I" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+											</Border>
 										</Grid>
-										<Button AutomationProperties.AutomationId="BtnToolGeneratePassword" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="ToolGeneratePasswordButton_Click" Content="Generate" />
-										<StackPanel Spacing="4">
-											<TextBlock Text="Generated password" />
-											<Grid>
-												<TextBox x:Name="ToolGeneratedPassword" AutomationProperties.AutomationId="TxtToolGeneratedPassword" AutomationProperties.Name="Generated password" FontFamily="Consolas" IsReadOnly="True" TextWrapping="Wrap" MinHeight="44" Padding="12,8,52,8" Tag="SensitiveInput" ContextMenuOpening="SensitiveTextBox_ContextMenuOpening" CopyingToClipboard="SensitiveTextBox_CopyingToClipboard" CuttingToClipboard="SensitiveTextBox_CuttingToClipboard">
-													<TextBox.KeyboardAccelerators>
-														<KeyboardAccelerator Key="Insert" Modifiers="Control" Invoked="SensitiveClipboardKeyboardAccelerator_Invoked" />
-													</TextBox.KeyboardAccelerators>
-												</TextBox>
-												<Button x:Name="ToolCopyGeneratedPassword" AutomationProperties.AutomationId="BtnCopyToolGeneratedPassword" AutomationProperties.Name="Copy generated password" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" MinWidth="0" MinHeight="0" Padding="6" Margin="0,6,6,6" HorizontalAlignment="Right" VerticalAlignment="Center" IsEnabled="False" ToolTipService.ToolTip="Copy generated password" Click="CopyToolGeneratedPassword_Click">
-													<FontIcon Glyph="&#xE8C8;" FontSize="16" />
-												</Button>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<CheckBox x:Name="HashGenerationToggle" AutomationProperties.AutomationId="ChkGenerateHash" Style="{StaticResource HashToolOptionStyle}" Content="Generate a password hash" IsChecked="False" Checked="HashGenerationMode_Changed" Unchecked="HashGenerationMode_Changed" />
+										<StackPanel x:Name="HashGenerationFields" Spacing="12" Visibility="Collapsed">
+											<SelectorBar x:Name="HashAlgorithmShortcuts" AutomationProperties.Name="Common hash algorithms" SelectionChanged="HashAlgorithmShortcuts_SelectionChanged">
+												<SelectorBarItem Text="Argon2id" Tag="argon2id" IsSelected="True" />
+												<SelectorBarItem Text="PBKDF2" Tag="pbkdf2-sha256" />
+												<SelectorBarItem Text="bcrypt" Tag="bcrypt" />
+												<SelectorBarItem Text="scrypt" Tag="scrypt" />
+											</SelectorBar>
+											<StackPanel Spacing="4">
+												<local:AppComboBox x:Name="HashAlgorithmPicker" AutomationProperties.AutomationId="CmbHashAlgorithm" Header="Algorithm" DisplayMemberPath="DisplayName"
+												                   ItemsSource="{x:Bind ViewModel.HashTool.Algorithms}" SelectedItem="{x:Bind ViewModel.HashTool.SelectedAlgorithm, Mode=TwoWay}" SelectionChanged="HashAlgorithmPicker_SelectionChanged" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.HashTool.SelectedAlgorithm.Description, Mode=OneWay, FallbackValue=''}" />
+											</StackPanel>
+											<PasswordBox x:Name="HashGeneratePassword" AutomationProperties.AutomationId="TxtHashGeneratePassword" AutomationProperties.Name="Password to hash" Header="Password" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Leave this empty to hash the generated password." />
+											<Button AutomationProperties.AutomationId="BtnGenerateHash" HorizontalAlignment="Right" Click="GenerateHashButton_Click" Content="Generate hash" />
+										</StackPanel>
+									</StackPanel>
+								</Border>
+								<StackPanel Grid.Row="1" Spacing="16">
+									<Border Style="{StaticResource HashToolCardStyle}">
+										<StackPanel Spacing="12">
+											<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Generated password" />
+											<TextBox x:Name="ToolGeneratedPassword" AutomationProperties.AutomationId="TxtToolGeneratedPassword" AutomationProperties.Name="Generated password"
+											         FontFamily="Consolas" FontSize="16" IsReadOnly="True" TextWrapping="Wrap" MinHeight="56" Padding="12,10"
+											         Background="{ThemeResource HashToolSurfaceBrush}"
+											         PlaceholderText="Generate a password to see it here." Tag="SensitiveInput" ContextMenuOpening="SensitiveTextBox_ContextMenuOpening"
+											         CopyingToClipboard="SensitiveTextBox_CopyingToClipboard" CuttingToClipboard="SensitiveTextBox_CuttingToClipboard">
+												<TextBox.KeyboardAccelerators>
+													<KeyboardAccelerator Key="Insert" Modifiers="Control" Invoked="SensitiveClipboardKeyboardAccelerator_Invoked" />
+												</TextBox.KeyboardAccelerators>
+											</TextBox>
+											<ProgressBar x:Name="ToolStrengthMeter" Maximum="80" Height="5" AutomationProperties.Name="Estimated password strength" Visibility="Collapsed" />
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+												<TextBlock x:Name="ToolGeneratedStrength" AutomationProperties.AutomationId="TxtToolGeneratedStrength" Style="{StaticResource PasswordToolHintStyle}" />
+												<TextBlock x:Name="ToolGeneratedLength" Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}" />
 											</Grid>
-											<TextBlock x:Name="ToolGeneratedStrength" AutomationProperties.AutomationId="TxtToolGeneratedStrength" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" />
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+												<Button AutomationProperties.AutomationId="BtnToolGeneratePassword" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="ToolGeneratePasswordButton_Click" Content="Generate" />
+												<Button x:Name="ToolCopyGeneratedPassword" Grid.Column="1" AutomationProperties.AutomationId="BtnCopyToolGeneratedPassword" AutomationProperties.Name="Copy generated password"
+												        HorizontalAlignment="Stretch" IsEnabled="False" Click="CopyToolGeneratedPassword_Click" Content="Copy password" />
+											</Grid>
+											<InfoBar x:Name="ToolGeneratorStatus" AutomationProperties.AutomationId="StatusToolGenerator" IsOpen="False" IsClosable="True" Severity="Informational" Title="Password generator" />
 										</StackPanel>
-										<InfoBar x:Name="ToolGeneratorStatus" AutomationProperties.AutomationId="StatusToolGenerator" IsOpen="False" IsClosable="True" Severity="Informational" Title="Password generator" />
-									</StackPanel>
-									<StackPanel x:Name="HashGenerationFields" Spacing="16" Visibility="Collapsed">
-										<StackPanel Spacing="4">
-											<local:AppComboBox AutomationProperties.AutomationId="CmbHashAlgorithm" Header="Algorithm" DisplayMemberPath="DisplayName" ItemsSource="{x:Bind ViewModel.HashTool.Algorithms}" SelectedItem="{x:Bind ViewModel.HashTool.SelectedAlgorithm, Mode=TwoWay}" />
-											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.HashTool.SelectedAlgorithm.Description, Mode=OneWay, FallbackValue=''}" />
+									</Border>
+									<Border x:Name="HashGeneratedCard" Style="{StaticResource HashToolCardStyle}" Visibility="Collapsed">
+										<StackPanel Spacing="10">
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+												<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Generated hash" VerticalAlignment="Center" />
+												<Button x:Name="HashCopyGenerated" Grid.Column="1" Content="Copy hash" AutomationProperties.AutomationId="BtnCopyGeneratedHash" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" Click="HashCopyGenerated_Click" />
+											</Grid>
+											<TextBox AutomationProperties.AutomationId="TxtGeneratedHash" AutomationProperties.Name="Generated hash" Style="{StaticResource HashToolHashBoxStyle}" IsReadOnly="True"
+											         Background="{ThemeResource HashToolSurfaceBrush}" Text="{x:Bind ViewModel.HashTool.GeneratedHash, Mode=OneWay}" PlaceholderText="Generate a hash to see it here." />
+											<TextBlock x:Name="HashGeneratedDetails" Style="{StaticResource PasswordToolHintStyle}" />
+											<HyperlinkButton x:Name="HashInspectGenerated" HorizontalAlignment="Right" Content="Inspect this hash →" IsEnabled="False" Click="HashInspectGenerated_Click" />
 										</StackPanel>
-										<PasswordBox x:Name="HashGeneratePassword" AutomationProperties.AutomationId="TxtHashGeneratePassword" AutomationProperties.Name="Password to hash" Header="Password" />
-										<Button AutomationProperties.AutomationId="BtnGenerateHash" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="GenerateHashButton_Click" Content="Generate hash" />
-										<TextBox AutomationProperties.AutomationId="TxtGeneratedHash" AutomationProperties.Name="Generated hash" Header="Generated hash" Style="{StaticResource PasswordToolHashInputStyle}" IsReadOnly="True" Text="{x:Bind ViewModel.HashTool.GeneratedHash, Mode=OneWay}" TextWrapping="Wrap" />
-									</StackPanel>
-								</StackPanel>
-								<StackPanel x:Name="HashVerifyPanel" Spacing="16" Visibility="Collapsed">
-									<StackPanel Spacing="4">
-										<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Verify a password" />
-										<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Compare a password with a stored hash. The hash format is detected automatically." />
-									</StackPanel>
-									<PasswordBox x:Name="HashVerifyPassword" AutomationProperties.AutomationId="TxtHashVerifyPassword" AutomationProperties.Name="Password to verify" Header="Password" PasswordChanged="HashVerifyPassword_PasswordChanged" />
-									<TextBox x:Name="HashVerifyStored" AutomationProperties.AutomationId="TxtHashVerifyStored" AutomationProperties.Name="Stored hash" Header="Stored hash" Style="{StaticResource PasswordToolHashInputStyle}" TextWrapping="Wrap" TextChanged="HashVerifyStored_TextChanged" />
-									<Grid ColumnSpacing="16">
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="*" />
-											<ColumnDefinition Width="Auto" />
-										</Grid.ColumnDefinitions>
-										<TextBlock AutomationProperties.AutomationId="TxtHashVerificationResult" AutomationProperties.LiveSetting="Polite" Style="{StaticResource PasswordToolDescriptionStyle}" VerticalAlignment="Center" Text="{x:Bind ViewModel.HashTool.VerificationResult, Mode=OneWay}" />
-										<Button Grid.Column="1" AutomationProperties.AutomationId="BtnVerifyHash" Style="{StaticResource AccentButtonStyle}" Click="VerifyHashButton_Click" Content="Verify password" />
-									</Grid>
-								</StackPanel>
-								<StackPanel x:Name="HashInspectPanel" Spacing="16" Visibility="Collapsed">
-									<StackPanel Spacing="4">
-										<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Inspect a hash" />
-										<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Read the algorithm and parameters encoded in a hash. No password is required." />
-									</StackPanel>
-									<TextBox x:Name="HashInspectStored" AutomationProperties.AutomationId="TxtHashInspectStored" AutomationProperties.Name="Hash to inspect" Header="Stored hash" Style="{StaticResource PasswordToolHashInputStyle}" TextWrapping="Wrap" />
-									<Button AutomationProperties.AutomationId="BtnInspectHash" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="InspectHashButton_Click" Content="Inspect hash" />
-									<TextBlock x:Name="HashInspectionText" AutomationProperties.AutomationId="TxtHashInspectionResult" AutomationProperties.LiveSetting="Polite" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+									</Border>
 								</StackPanel>
 							</Grid>
-						</Border>
+							<Grid x:Name="HashVerifyPanel" RowSpacing="16" SizeChanged="HashToolColumns_SizeChanged" VerticalAlignment="Top" Visibility="Collapsed">
+								<Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+								<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="0" /></Grid.ColumnDefinitions>
+								<Border Style="{StaticResource HashToolCardStyle}">
+									<StackPanel Spacing="14">
+										<StackPanel Spacing="4">
+											<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Verify a password" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Compare a password with a stored hash. The hash format is detected automatically." />
+										</StackPanel>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<PasswordBox x:Name="HashVerifyPassword" AutomationProperties.AutomationId="TxtHashVerifyPassword" AutomationProperties.Name="Password to verify" Header="Password" PasswordChanged="HashVerifyPassword_PasswordChanged" />
+										<TextBox x:Name="HashVerifyStored" AutomationProperties.AutomationId="TxtHashVerifyStored" AutomationProperties.Name="Stored hash" Header="Stored hash" Style="{StaticResource HashToolHashBoxStyle}" TextChanged="HashVerifyStored_TextChanged" />
+										<Button AutomationProperties.AutomationId="BtnVerifyHash" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="VerifyHashButton_Click" Content="Verify password" />
+									</StackPanel>
+								</Border>
+								<Border Grid.Row="1" Style="{StaticResource HashToolCardStyle}">
+									<StackPanel Spacing="12">
+										<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Verification result" />
+										<Border x:Name="HashVerifyEmpty" Style="{StaticResource HashToolInsetStyle}">
+											<StackPanel Spacing="4">
+												<TextBlock Text="Ready to verify" FontWeight="SemiBold" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Enter the original password and its stored hash, then select Verify password." />
+											</StackPanel>
+										</Border>
+										<InfoBar x:Name="HashVerifyResultBar" IsClosable="False" IsOpen="False">
+											<InfoBar.Content>
+												<TextBlock AutomationProperties.AutomationId="TxtHashVerificationResult" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" TextWrapping="Wrap"
+												           Text="{x:Bind ViewModel.HashTool.VerificationResult, Mode=OneWay}" />
+											</InfoBar.Content>
+										</InfoBar>
+										<ItemsRepeater x:Name="HashVerifyFacts" ItemTemplate="{StaticResource HashToolFactTemplate}">
+											<ItemsRepeater.Layout><UniformGridLayout MinItemWidth="122" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+										</ItemsRepeater>
+									</StackPanel>
+								</Border>
+							</Grid>
+							<StackPanel x:Name="HashInspectPanel" Spacing="16" Visibility="Collapsed">
+								<Border Style="{StaticResource HashToolCardStyle}">
+									<StackPanel Spacing="14">
+										<StackPanel Spacing="4">
+											<TextBlock Style="{StaticResource HashToolSectionTitleStyle}" Text="Inspect a hash" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Read the algorithm and parameters encoded in a hash. No password is required." />
+										</StackPanel>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Grid ColumnSpacing="10">
+											<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+											<TextBox x:Name="HashInspectStored" AutomationProperties.AutomationId="TxtHashInspectStored" AutomationProperties.Name="Hash to inspect" Header="Stored hash"
+											         Style="{StaticResource HashToolHashBoxStyle}" MinHeight="32" TextWrapping="NoWrap" TextChanged="HashInspectStored_TextChanged" />
+											<Button Grid.Column="1" AutomationProperties.AutomationId="BtnInspectHash" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Bottom" Click="InspectHashButton_Click" Content="Inspect hash" />
+										</Grid>
+									</StackPanel>
+								</Border>
+								<StackPanel x:Name="HashInspectionResults" Spacing="16" Visibility="Collapsed">
+									<ItemsRepeater x:Name="HashInspectionFacts" ItemTemplate="{StaticResource HashToolFactTemplate}">
+										<ItemsRepeater.Layout><UniformGridLayout MinItemWidth="170" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+									</ItemsRepeater>
+									<Border Style="{StaticResource HashToolCardStyle}">
+										<StackPanel Spacing="12">
+											<TextBlock x:Name="HashInspectionDetailsTitle" Style="{StaticResource HashToolSectionTitleStyle}" Text="Hash components" />
+											<ItemsRepeater x:Name="HashInspectionComponents" ItemTemplate="{StaticResource HashToolFactTemplate}">
+												<ItemsRepeater.Layout><UniformGridLayout MinItemWidth="150" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" /></ItemsRepeater.Layout>
+											</ItemsRepeater>
+											<TextBlock x:Name="HashInspectionText" AutomationProperties.AutomationId="TxtHashInspectionResult" AutomationProperties.LiveSetting="Polite"
+											           Style="{StaticResource PasswordToolHintStyle}" IsTextSelectionEnabled="True" />
+										</StackPanel>
+									</Border>
+								</StackPanel>
+							</StackPanel>
+						</Grid>
 					</ScrollViewer>
-					<InfoBar
-                        x:Name="HashErrorInfoBar"
-                        Grid.Row="3"
-                        Message="{x:Bind ViewModel.HashTool.ErrorMessage, Mode=OneWay}"
-                        Severity="Error"
-                        Title="Could not complete hash operation" />
+					<InfoBar x:Name="HashErrorInfoBar" Grid.Row="3" Message="{x:Bind ViewModel.HashTool.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Could not complete hash operation" />
 				</Grid>
 
 				<ScrollViewer x:Name="BackupPage" Grid.Row="1" Padding="24,8,48,20" HorizontalContentAlignment="Stretch"
 							  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"
 							  IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Backup.IsBusy), Mode=OneWay}">
 					<ScrollViewer.Resources>
+						<DataTemplate x:Key="BackupBrowseLinkTemplate">
+							<StackPanel Spacing="2">
+								<TextBlock x:Name="BrowseLinkLabel" Text="{Binding}" TextDecorations="None" />
+								<Border Height="1" Background="{Binding Foreground, ElementName=BrowseLinkLabel}" />
+							</StackPanel>
+						</DataTemplate>
 						<Style x:Key="BackupCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
 							<Setter Property="Padding" Value="20" />
 						</Style>
@@ -1089,75 +1311,95 @@
 								<ColumnDefinition x:Name="BackupSecondaryColumn" Width="0" />
 							</Grid.ColumnDefinitions>
 							<Border Style="{StaticResource BackupCardStyle}">
-								<StackPanel Spacing="14">
-									<Grid ColumnSpacing="10">
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="Auto" />
-											<ColumnDefinition Width="*" />
-											<ColumnDefinition Width="Auto" />
-										</Grid.ColumnDefinitions>
-										<Border Style="{StaticResource BackupSectionIconStyle}" AutomationProperties.AccessibilityView="Raw">
-											<FontIcon Glyph="&#xE74E;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-										</Border>
-										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-											<TextBlock AutomationProperties.AutomationId="TxtEncryptedBackupTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="Encrypted backup &amp; export" />
-											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Create and verify a portable encrypted backup file." />
-										</StackPanel>
-										<Button Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnBackupHelp" AutomationProperties.Name="About encrypted backups" AutomationProperties.HelpText="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it.">
-												<FontIcon FontSize="16" Glyph="&#xE946;" />
-												<ToolTipService.ToolTip>
-												<ToolTip>
-												<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Backups include items in Trash. Keep the backup password safe; you need it to restore the file. Creating a backup also verifies it." />
-												</ToolTip>
-												</ToolTipService.ToolTip>
-												</Button>
-									</Grid>
-									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-									<Border Style="{StaticResource BackupNoticeStyle}">
-										<Grid ColumnSpacing="8">
+								<Grid RowSpacing="14">
+									<Grid.RowDefinitions>
+										<RowDefinition Height="Auto" />
+										<RowDefinition Height="*" />
+									</Grid.RowDefinitions>
+									<StackPanel Spacing="14">
+										<Grid ColumnSpacing="10">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="Auto" />
 												<ColumnDefinition Width="*" />
 											</Grid.ColumnDefinitions>
-											<FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-											<TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap"
-													   Text="Keep a copy outside this device. You’ll need the backup password to open it." />
+											<Border Style="{StaticResource BackupSectionIconStyle}" AutomationProperties.AccessibilityView="Raw">
+												<Path Data="{Binding Data, Source={StaticResource BackupExportIcon}}" Fill="{ThemeResource AccentTextFillColorPrimaryBrush}"
+									      Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+											</Border>
+											<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+												<TextBlock AutomationProperties.AutomationId="TxtEncryptedBackupTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="Encrypted backup &amp; export" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Create a portable encrypted backup file." />
+											</StackPanel>
 										</Grid>
-									</Border>
-									<StackPanel Spacing="4">
-										<PasswordBox x:Name="BackupPassphrase" Password="{x:Bind ViewModel.Backup.BackupPassword, Mode=TwoWay}"
-													 AutomationProperties.AutomationId="TxtBackupPassword" AutomationProperties.Name="Backup password" Header="Backup password" />
-										<TextBlock x:Name="BackupPasswordError" AutomationProperties.AutomationId="BackupPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="At least 12 characters. Use a separate password from your Master Password." />
-									</StackPanel>
-									<StackPanel Spacing="4">
-										<PasswordBox x:Name="BackupPassphraseConfirmation" Password="{x:Bind ViewModel.Backup.ConfirmBackupPassword, Mode=TwoWay}"
-													 AutomationProperties.AutomationId="TxtConfirmBackupPassword" AutomationProperties.Name="Confirm backup password for creation"
-													 Header="Confirm backup password" ToolTipService.ToolTip="Confirmation is only required when creating a backup." />
-										<TextBlock x:Name="BackupConfirmationError" AutomationProperties.AutomationId="BackupConfirmationError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-									</StackPanel>
-									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-										<Button AutomationProperties.AutomationId="BtnVerifyBackup" AutomationProperties.Name="Verify backup file"
-												Click="VerifyBackupButton_Click" Content="Verify file" ToolTipService.ToolTip="Check that an existing backup is still readable using its backup password." />
-										<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnCreateBackup" Click="ExportBackupButton_Click" Content="Create backup" />
-									</StackPanel>
-									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-									<TextBlock FontWeight="SemiBold" Text="Import from backup (.json)" TextWrapping="Wrap" />
-									<Border Style="{StaticResource BackupFileDropStyle}" AllowDrop="True" DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Backup">
-										<StackPanel HorizontalAlignment="Center" Spacing="2">
-											<TextBlock Text="{x:Bind local:MainPage.BackupFileLabel(ViewModel.Backup.BackupImportFileName, &quot;Drop an encrypted backup file here&quot;), Mode=OneWay}"
-													   FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
-											<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseBackupImport" AutomationProperties.Name="Browse for backup file"
-															 Content="Browse local drive" Click="BrowseBackupImport_Click" Padding="4,2" HorizontalAlignment="Center" />
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Border Style="{StaticResource BackupNoticeStyle}">
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="Auto" />
+													<ColumnDefinition Width="*" />
+												</Grid.ColumnDefinitions>
+												<FontIcon Glyph="&#xE946;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+												<TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap"
+														   Text="Backups include items in Trash. Keep a copy outside this device." />
+											</Grid>
+										</Border>
+										<StackPanel Spacing="6">
+											<Grid HorizontalAlignment="Right" ColumnSpacing="6" RowSpacing="2">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="Auto" />
+													<ColumnDefinition Width="Auto" />
+													<ColumnDefinition Width="*" />
+												</Grid.ColumnDefinitions>
+												<Grid.RowDefinitions>
+													<RowDefinition Height="Auto" />
+													<RowDefinition Height="Auto" />
+												</Grid.RowDefinitions>
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Step 1: Choose Create backup" />
+												<TextBlock Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}" Text="→" AutomationProperties.AccessibilityView="Raw" />
+												<TextBlock Grid.Column="2" Style="{StaticResource PasswordToolHintStyle}" Text="Step 2: Set and confirm your password" />
+												<TextBlock Grid.Row="1" Style="{StaticResource PasswordToolHintStyle}" Text="Step 3: Choose where to save" />
+												<TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}" Text="→" AutomationProperties.AccessibilityView="Raw" />
+												<TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource PasswordToolHintStyle}" Text="Step 4: YourSafe verifies the file" />
+											</Grid>
+											<Button HorizontalAlignment="Right" Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnCreateBackup" Click="ExportBackupButton_Click" Content="Create backup" />
 										</StackPanel>
-									</Border>
-									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-										<Button AutomationProperties.AutomationId="BtnPreviewBackup" AutomationProperties.Name="Preview backup import"
-												Click="PreviewBackupImportButton_Click" Content="Preview import" ToolTipService.ToolTip="Preview new items using the backup password." />
-										<Button AutomationProperties.AutomationId="BtnImportBackup" AutomationProperties.Name="Import previewed new items from backup"
-												Click="ImportBackupButton_Click" Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportBackup, Mode=OneWay}" />
 									</StackPanel>
-								</StackPanel>
+									<StackPanel Grid.Row="1" Spacing="14" VerticalAlignment="Bottom">
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<TextBlock FontWeight="SemiBold" Text="Existing backup (.json)" VerticalAlignment="Center" />
+											<TextBlock Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}" TextAlignment="Right" VerticalAlignment="Center"
+											           Text="Step 1: Select file → Step 2: Preview and enter password → Step 3: Import" />
+										</Grid>
+										<Grid Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="8" AllowDrop="True"
+										      DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Backup">
+											<Rectangle Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="2" StrokeDashArray="4,3"
+										           RadiusX="8" RadiusY="8" Opacity="0.55" IsHitTestVisible="False" />
+											<StackPanel Margin="12,10" Spacing="3">
+												<TextBlock Text="{x:Bind local:MainPage.BackupFileLabel(ViewModel.Backup.BackupImportFileName, &quot;Drop an encrypted backup file here&quot;), Mode=OneWay}"
+												           FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+												<StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="2">
+													<TextBlock Text="or" Style="{StaticResource PasswordToolHintStyle}" VerticalAlignment="Center" />
+													<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseBackupImport" AutomationProperties.Name="Browse for backup file"
+												                 Click="BrowseBackupImport_Click" Padding="4,2" Content="Browse local file"
+												                 ContentTemplate="{StaticResource BackupBrowseLinkTemplate}" />
+												</StackPanel>
+											</StackPanel>
+										</Grid>
+										<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+											<Button AutomationProperties.AutomationId="BtnVerifyBackup" AutomationProperties.Name="Verify backup file"
+													Click="VerifyBackupButton_Click" Content="Verify file" ToolTipService.ToolTip="Check that an existing backup is still readable using its backup password." />
+											<Button AutomationProperties.AutomationId="BtnPreviewBackup" AutomationProperties.Name="Preview backup import"
+													Click="PreviewBackupImportButton_Click" Content="Preview import" ToolTipService.ToolTip="Preview new items using the backup password." />
+											<Button AutomationProperties.AutomationId="BtnImportBackup" AutomationProperties.Name="Import previewed new items from backup"
+													Click="ImportBackupButton_Click" Content="Import new items" IsEnabled="{x:Bind ViewModel.Backup.CanImportBackup, Mode=OneWay}" />
+										</StackPanel>
+									</StackPanel>
+								</Grid>
 							</Border>
 							<Border x:Name="CsvImportSection" Grid.Row="1" Style="{StaticResource BackupCardStyle}">
 								<StackPanel Spacing="14">
@@ -1165,23 +1407,15 @@
 										<Grid.ColumnDefinitions>
 											<ColumnDefinition Width="Auto" />
 											<ColumnDefinition Width="*" />
-											<ColumnDefinition Width="Auto" />
 										</Grid.ColumnDefinitions>
 										<Border Style="{StaticResource BackupSectionIconStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" AutomationProperties.AccessibilityView="Raw">
-											<FontIcon Glyph="&#xE8A5;" FontSize="16" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+											<Path Data="{Binding Data, Source={StaticResource BackupCsvIcon}}" Fill="{ThemeResource SystemFillColorCautionBrush}"
+											      Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
 										</Border>
 										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
 											<TextBlock AutomationProperties.AutomationId="TxtCsvImportTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="CSV import" />
-											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Bring logins over from browsers and password managers." />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Import logins from browsers and password managers. Preview shows which logins are new." />
 										</StackPanel>
-										<Button Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="BtnCsvImportHelp" AutomationProperties.Name="About CSV imports" AutomationProperties.HelpText="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged.">
-												<FontIcon FontSize="16" Glyph="&#xE946;" />
-												<ToolTipService.ToolTip>
-												<ToolTip>
-												<TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Preview passwords from a browser or password manager before importing. Matching accounts are skipped; existing items stay unchanged." />
-												</ToolTip>
-												</ToolTipService.ToolTip>
-												</Button>
 									</Grid>
 									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 									<Border Style="{StaticResource BackupNoticeStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}">
@@ -1190,7 +1424,7 @@
 												<ColumnDefinition Width="Auto" />
 												<ColumnDefinition Width="*" />
 											</Grid.ColumnDefinitions>
-											<FontIcon Glyph="&#xE7BA;" FontSize="15" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<FontIcon Glyph="&#xE7BA;" FontSize="17" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
 											<StackPanel Grid.Column="1" Spacing="3">
 												<TextBlock Text="Plaintext CSV" FontWeight="SemiBold" />
 												<TextBlock Text="CSV files contain unencrypted data. Keep them safe and delete them when you’re done." FontSize="12" TextWrapping="Wrap" />
@@ -1201,15 +1435,23 @@
 										<TextBlock Text="Required CSV columns" FontWeight="SemiBold" />
 										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Name or Title, and Password or TOTP" />
 									</StackPanel>
-									<Border Style="{StaticResource BackupFileDropStyle}" Padding="12,20" AllowDrop="True" DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Csv">
-										<StackPanel HorizontalAlignment="Center" Spacing="5">
-											<FontIcon Glyph="&#xE8B5;" FontSize="21" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+									<Grid Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="8" AllowDrop="True"
+									      DragOver="BackupImport_DragOver" Drop="BackupImport_Drop" Tag="Csv">
+										<Rectangle Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="2" StrokeDashArray="4,3"
+									           RadiusX="8" RadiusY="8" Opacity="0.55" IsHitTestVisible="False" />
+										<StackPanel Margin="12,20" Spacing="3">
+											<Path Data="{Binding Data, Source={StaticResource BackupCsvDropIcon}}" Fill="{ThemeResource AccentTextFillColorPrimaryBrush}"
+											      Width="26" Height="20" Stretch="Uniform" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
 											<TextBlock Text="{x:Bind local:MainPage.BackupFileLabel(ViewModel.Backup.CsvImportFileName, &quot;Drop your exported CSV here&quot;), Mode=OneWay}"
-													   TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
-											<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseCsvImport" AutomationProperties.Name="Browse for CSV file"
-															 Content="Browse local drive" Click="BrowseCsvImport_Click" Padding="4,2" HorizontalAlignment="Center" />
+											           FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+											<StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="2">
+												<TextBlock Text="or" Style="{StaticResource PasswordToolHintStyle}" VerticalAlignment="Center" />
+												<HyperlinkButton AutomationProperties.AutomationId="BtnBrowseCsvImport" AutomationProperties.Name="Browse for CSV file"
+											                 Click="BrowseCsvImport_Click" Padding="4,2" Content="Browse local file"
+											                 ContentTemplate="{StaticResource BackupBrowseLinkTemplate}" />
+											</StackPanel>
 										</StackPanel>
-									</Border>
+									</Grid>
 									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 									<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
 										<Button AutomationProperties.AutomationId="BtnPreviewCsv" Click="PreviewCsvButton_Click" Content="Preview CSV" />
@@ -1223,7 +1465,7 @@
 							<StackPanel Spacing="14">
 								<StackPanel Orientation="Horizontal" Spacing="10">
 									<Border Style="{StaticResource BackupSectionIconStyle}" AutomationProperties.AccessibilityView="Raw">
-										<FontIcon Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+										<FontIcon Glyph="&#xE823;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
 									</Border>
 									<TextBlock AutomationProperties.AutomationId="TxtLocalSnapshotsTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="Local snapshots" VerticalAlignment="Center" />
 								</StackPanel>
@@ -1251,7 +1493,7 @@
 														<ColumnDefinition Width="*" />
 														<ColumnDefinition Width="Auto" />
 													</Grid.ColumnDefinitions>
-													<FontIcon FontSize="16" Glyph="&#xE823;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+													<FontIcon FontSize="18" Glyph="&#xE823;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
 													<StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
 														<TextBlock FontWeight="SemiBold" Text="{x:Bind SecurityStateLabel}" TextWrapping="Wrap" />
 														<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind local:MainPage.BackupSnapshotDate(CreatedAtUtc)}" />
