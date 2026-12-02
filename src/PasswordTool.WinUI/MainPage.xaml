@@ -1951,182 +1951,287 @@
 							 Message="{x:Bind ViewModel.SecurityCheck.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Security Check could not run" />
 				</Grid>
 
-				<ScrollViewer x:Name="SettingsPage" Grid.Row="1" HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-					<StackPanel Style="{StaticResource PasswordToolFormStyle}">
-						<StackPanel Spacing="4">
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Settings" />
-							<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Enter your current Master Password to change security settings." TextWrapping="Wrap" />
-						</StackPanel>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Browser integration" />
-								<ToggleSwitch AutomationProperties.AutomationId="TglBrowserIntegration" AutomationProperties.Name="Allow browser integration for this app session" Header="Allow browser integration for this app session" IsOn="{x:Bind ViewModel.Settings.BrowserIntegrationEnabled, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.Settings.CanChangeBrowserIntegration, Mode=OneWay}" />
-								<TextBlock AutomationProperties.AutomationId="TxtBrowserIntegrationDescription" Style="{StaticResource PasswordToolDescriptionStyle}" Text="{x:Bind ViewModel.Settings.BrowserIntegrationDescription, Mode=OneWay}" TextWrapping="Wrap" />
-								<Button AutomationProperties.AutomationId="BtnUnlockBrowserIntegration" Content="Unlock vault" Click="LockVaultButton_Click"
-                                        Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(ViewModel.Settings.CanChangeBrowserIntegration), Mode=OneWay}" />
+				<ScrollViewer x:Name="SettingsPage" Grid.Row="1" HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+				              VerticalScrollBarVisibility="Auto" Padding="0,0,14,0" Visibility="Collapsed">
+					<ScrollViewer.Resources>
+						<Style x:Key="SettingsCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
+							<Setter Property="Padding" Value="20" />
+							<Setter Property="VerticalAlignment" Value="Top" />
+						</Style>
+						<Style x:Key="SettingsSectionTitleStyle" TargetType="TextBlock">
+							<Setter Property="FontSize" Value="18" />
+							<Setter Property="FontWeight" Value="SemiBold" />
+							<Setter Property="TextWrapping" Value="Wrap" />
+							<Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+						</Style>
+						<Style x:Key="SettingsNoticeStyle" TargetType="Border">
+							<Setter Property="Padding" Value="10,8" />
+							<Setter Property="CornerRadius" Value="8" />
+							<Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+							<Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+							<Setter Property="BorderThickness" Value="1" />
+						</Style>
+					</ScrollViewer.Resources>
+					<StackPanel>
+						<Border Padding="24,16,24,18" Background="{ThemeResource PasswordToolCardBackgroundBrush}"
+						        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+							<StackPanel Spacing="4" MaxWidth="1180" HorizontalAlignment="Stretch">
+								<TextBlock AutomationProperties.AutomationId="TxtSettingsTitle" Style="{StaticResource PasswordToolPageTitleStyle}" Text="Settings" />
+								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Manage browser autofill, vault security, appearance, and Windows app behavior." />
 							</StackPanel>
 						</Border>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<StackPanel Spacing="4">
-									<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Appearance" />
-									<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Appearance is saved on this device." />
-								</StackPanel>
-								<local:AppComboBox x:Name="AppThemeInput" Header="Background" AutomationProperties.AutomationId="CmbAppTheme" AutomationProperties.Name="App background" SelectionChanged="AppearanceSelection_Changed">
-									<ComboBoxItem Content="System" />
-									<ComboBoxItem Content="Light" />
-									<ComboBoxItem Content="Dark" />
-								</local:AppComboBox>
-								<local:AppComboBox x:Name="CredentialDensityInput" Header="Vault table density" AutomationProperties.Name="Vault table density"
-									AutomationProperties.AutomationId="CmbCredentialDensity" SelectionChanged="CredentialDensityInput_SelectionChanged">
-									<ComboBoxItem Content="Compact" />
-									<ComboBoxItem Content="Standard" />
-									<ComboBoxItem Content="Comfortable" />
-								</local:AppComboBox>
-							</StackPanel>
-						</Border>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<Grid ColumnSpacing="12">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="Auto" />
-									</Grid.ColumnDefinitions>
-									<TextBlock AutomationProperties.AutomationId="TxtSignInVaultLockTitle" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Sign-in and vault lock" VerticalAlignment="Center" />
-									<Button Grid.Column="1" AutomationProperties.AutomationId="BtnSessionHelp" AutomationProperties.Name="About the YourSafe session" AutomationProperties.HelpText="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-										<FontIcon Glyph="&#xE946;" FontSize="16" />
-										<ToolTipService.ToolTip>
-											<ToolTip>
-												<TextBlock MaxWidth="340" TextWrapping="Wrap" Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." />
-											</ToolTip>
-										</ToolTipService.ToolTip>
-									</Button>
-								</Grid>
-								<StackPanel Spacing="4">
-									<local:AppComboBox x:Name="VaultDurationInput" Header="Keep vault unlocked for" AutomationProperties.AutomationId="CmbVaultDuration" SelectedIndex="0">
-										<ComboBoxItem Content="1 minute" />
-										<ComboBoxItem Content="2 minutes" />
-										<ComboBoxItem Content="5 minutes" />
-										<ComboBoxItem Content="10 minutes" />
-										<ComboBoxItem Content="30 minutes" />
-										<ComboBoxItem Content="1 hour" />
-										<ComboBoxItem Content="2 hours" />
-										<ComboBoxItem Content="5 hours" />
-									</local:AppComboBox>
-									<TextBlock AutomationProperties.AutomationId="TxtVaultLockDescription" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." TextWrapping="Wrap" />
-								</StackPanel>
-								<Button AutomationProperties.AutomationId="BtnSaveSecuritySettings" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Click="SaveSettingsButton_Click" Content="Save security settings" />
-								<StackPanel Spacing="4">
-									<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Recovery Key" />
-									<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Use your Recovery Key to reset your Master Password and Authenticator. Create a new key if you need to replace the one you saved." TextWrapping="Wrap" />
-								</StackPanel>
-								<Grid ColumnSpacing="16">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="Auto" />
-									</Grid.ColumnDefinitions>
-									<TextBlock AutomationProperties.AutomationId="TxtBackupHealth" Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.Settings.BackupHealthText, Mode=OneWay}" VerticalAlignment="Center" />
-									<Button Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="BtnCreateRecoveryKey" Click="RotateRecoveryKeyButton_Click" Content="Create a new Recovery Key" />
-								</Grid>
-							</StackPanel>
-						</Border>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<StackPanel Spacing="4">
-									<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Master Password" />
-									<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Choose a new Master Password with at least 12 characters." />
-								</StackPanel>
-								<PasswordBox x:Name="CurrentMasterPassword" AutomationProperties.Name="Current Master Password" Header="Current Master Password" />
-								<TextBlock x:Name="SettingsCurrentPasswordError" AutomationProperties.AutomationId="SettingsCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<PasswordBox x:Name="ReplacementMasterPassword" AutomationProperties.Name="New Master Password" Header="New Master Password" />
-								<TextBlock x:Name="SettingsNewPasswordError" AutomationProperties.AutomationId="SettingsNewPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<PasswordBox x:Name="ConfirmReplacementMasterPassword" AutomationProperties.Name="Confirm new Master Password" Header="Confirm new Master Password" />
-								<TextBlock x:Name="SettingsConfirmPasswordError" AutomationProperties.AutomationId="SettingsConfirmPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<Grid ColumnSpacing="16">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="Auto" />
-									</Grid.ColumnDefinitions>
-									<StackPanel Spacing="4">
-										<StackPanel Orientation="Horizontal" Spacing="8">
-											<TextBlock Text="Password protection" FontWeight="SemiBold" VerticalAlignment="Center" />
-											<Button AutomationProperties.AutomationId="BtnPasswordProtectionHelp" AutomationProperties.Name="About password protection" Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24">
-												<FontIcon Glyph="&#xE946;" FontSize="16" />
-												<ToolTipService.ToolTip>
-													<ToolTip Padding="16">
-														<TextBlock MaxWidth="340" LineHeight="22" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Text="Password protection (KDF) makes guessing your password harder if someone copies your vault. Upgrading strengthens this protection without changing your Master Password or saved items." />
-													</ToolTip>
-												</ToolTipService.ToolTip>
-											</Button>
+						<StackPanel Margin="24" Spacing="16" MaxWidth="1180" HorizontalAlignment="Stretch">
+							<InfoBar IsClosable="True" IsOpen="{x:Bind ViewModel.Settings.IsStatusOpen, Mode=TwoWay}"
+							         Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Settings.IsStatusOpen), Mode=OneWay}"
+							         Message="{x:Bind ViewModel.Settings.StatusMessage, Mode=OneWay}" Severity="Informational" Title="Settings" />
+							<Grid x:Name="SettingsSections" RowSpacing="18" SizeChanged="SettingsSections_SizeChanged">
+								<Grid.RowDefinitions>
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="Auto" />
+								</Grid.RowDefinitions>
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="0" />
+								</Grid.ColumnDefinitions>
+								<StackPanel Spacing="18">
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<Grid ColumnSpacing="10">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="Auto" />
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<Border Width="34" Height="34" CornerRadius="8" Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}" VerticalAlignment="Top">
+													<FontIcon Glyph="&#xE774;" FontSize="17" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+												</Border>
+												<StackPanel Grid.Column="1" Spacing="3">
+													<TextBlock AutomationProperties.AutomationId="TxtSettingsBrowserTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Browser integration" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Allow browser integration for this app session" />
+												</StackPanel>
+												<ToggleSwitch Grid.Column="2" AutomationProperties.AutomationId="TglBrowserIntegration" AutomationProperties.Name="Allow browser integration for this app session"
+												              IsOn="{x:Bind ViewModel.Settings.BrowserIntegrationEnabled, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.Settings.CanChangeBrowserIntegration, Mode=OneWay}"
+												              MinWidth="0" VerticalAlignment="Top" />
+											</Grid>
+											<Border Style="{StaticResource SettingsNoticeStyle}">
+												<TextBlock AutomationProperties.AutomationId="TxtBrowserIntegrationDescription" Style="{StaticResource PasswordToolHintStyle}"
+												           Text="{x:Bind ViewModel.Settings.BrowserIntegrationDescription, Mode=OneWay}" />
+											</Border>
+											<Button AutomationProperties.AutomationId="BtnUnlockBrowserIntegration" Content="Unlock vault" Click="LockVaultButton_Click"
+											        Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(ViewModel.Settings.CanChangeBrowserIntegration), Mode=OneWay}" />
 										</StackPanel>
-										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Your password protection is up to date." Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(ViewModel.Settings.NeedsKdfUpgrade), Mode=OneWay}" />
-									</StackPanel>
-									<StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
-										<Button AutomationProperties.AutomationId="BtnUpgradePasswordProtection" HorizontalAlignment="Right" Click="UpgradeKdfButton_Click" Content="Upgrade password protection" IsEnabled="{x:Bind ViewModel.Settings.NeedsKdfUpgrade, Mode=OneWay}" />
-										<Button AutomationProperties.AutomationId="BtnChangeMasterPassword" Style="{StaticResource AccentButtonStyle}" Click="ChangeMasterPasswordButton_Click" Content="Change Master Password" />
-									</StackPanel>
-								</Grid>
-							</StackPanel>
-						</Border>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<StackPanel Spacing="4">
-									<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Authenticator" />
-									<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Set up a new Authenticator by scanning the QR code and entering its 6-digit code. Your current Authenticator stays active until you verify the new one." TextWrapping="Wrap" />
+									</Border>
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<StackPanel Spacing="3">
+												<Grid ColumnSpacing="12">
+													<Grid.ColumnDefinitions>
+														<ColumnDefinition Width="*" />
+														<ColumnDefinition Width="Auto" />
+													</Grid.ColumnDefinitions>
+													<TextBlock AutomationProperties.AutomationId="TxtSignInVaultLockTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Vault lock" VerticalAlignment="Center" />
+													<Button Grid.Column="1" AutomationProperties.AutomationId="BtnSessionHelp" AutomationProperties.Name="About the YourSafe session" AutomationProperties.HelpText="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+														<FontIcon Glyph="&#xE946;" FontSize="16" />
+														<ToolTipService.ToolTip>
+															<ToolTip>
+																<TextBlock MaxWidth="340" TextWrapping="Wrap" Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." />
+															</ToolTip>
+														</ToolTipService.ToolTip>
+													</Button>
+												</Grid>
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Set how long the vault stays unlocked." />
+											</StackPanel>
+											<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+											<Grid ColumnSpacing="12">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<local:AppComboBox x:Name="VaultDurationInput" Header="Keep vault unlocked for" AutomationProperties.AutomationId="CmbVaultDuration" SelectedIndex="0">
+													<ComboBoxItem Content="1 minute" />
+													<ComboBoxItem Content="2 minutes" />
+													<ComboBoxItem Content="5 minutes" />
+													<ComboBoxItem Content="10 minutes" />
+													<ComboBoxItem Content="30 minutes" />
+													<ComboBoxItem Content="1 hour" />
+													<ComboBoxItem Content="2 hours" />
+													<ComboBoxItem Content="5 hours" />
+												</local:AppComboBox>
+												<Button Grid.Column="1" AutomationProperties.AutomationId="BtnSaveSecuritySettings" Style="{StaticResource AccentButtonStyle}"
+												        VerticalAlignment="Bottom" Click="SaveSettingsButton_Click" Content="Save" />
+											</Grid>
+											<TextBlock AutomationProperties.AutomationId="TxtVaultLockDescription" Style="{StaticResource PasswordToolHintStyle}"
+											           Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." />
+										</StackPanel>
+									</Border>
 								</StackPanel>
-								<Button HorizontalAlignment="Right" Click="PrepareAuthenticatorResetButton_Click" Content="Change Authenticator" />
-								<Image x:Name="SettingsAuthenticatorQr" Width="220" Height="220" Visibility="Collapsed" />
-								<TextBlock x:Name="SettingsAuthenticatorSecret" FontFamily="Consolas" TextWrapping="Wrap" />
-								<PasswordBox x:Name="AuthenticatorResetMasterPassword" AutomationProperties.Name="Master Password for Authenticator reset" Header="Current Master Password" />
-								<TextBlock x:Name="SettingsAuthenticatorPasswordError" AutomationProperties.AutomationId="SettingsAuthenticatorPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<local:SixDigitCodeInput x:Name="AuthenticatorResetCode" />
-								<TextBlock x:Name="SettingsAuthenticatorCodeError" AutomationProperties.AutomationId="SettingsAuthenticatorCodeError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-								<Button HorizontalAlignment="Right" Click="ResetAuthenticatorButton_Click" Content="Verify new Authenticator" />
-							</StackPanel>
-						</Border>
 
-						<InfoBar
-                            IsClosable="True"
-                            IsOpen="{x:Bind ViewModel.Settings.IsStatusOpen, Mode=TwoWay}"
-                            Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Settings.IsStatusOpen), Mode=OneWay}"
-                            Message="{x:Bind ViewModel.Settings.StatusMessage, Mode=OneWay}"
-                            Severity="Informational"
-                            Title="Settings" />
+								<StackPanel x:Name="SettingsPreferences" Grid.Row="1" Spacing="18">
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<StackPanel Spacing="3">
+												<TextBlock AutomationProperties.AutomationId="TxtSettingsAppearanceTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Appearance" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Appearance preferences are saved on this device." />
+											</StackPanel>
+											<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+											<local:AppComboBox x:Name="AppThemeInput" Header="Background theme" AutomationProperties.AutomationId="CmbAppTheme" AutomationProperties.Name="App background" SelectionChanged="AppearanceSelection_Changed">
+												<ComboBoxItem Content="System" />
+												<ComboBoxItem Content="Light" />
+												<ComboBoxItem Content="Dark" />
+											</local:AppComboBox>
+											<local:AppComboBox x:Name="CredentialDensityInput" Header="Vault table density" AutomationProperties.Name="Vault table density"
+												AutomationProperties.AutomationId="CmbCredentialDensity" SelectionChanged="CredentialDensityInput_SelectionChanged">
+												<ComboBoxItem Content="Compact" />
+												<ComboBoxItem Content="Standard" />
+												<ComboBoxItem Content="Comfortable" />
+											</local:AppComboBox>
+										</StackPanel>
+									</Border>
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<Grid ColumnSpacing="12">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+												<StackPanel Spacing="3">
+													<TextBlock AutomationProperties.AutomationId="TxtSettingsStartupTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Startup" />
+													<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Open YourSafe automatically when Windows starts." />
+												</StackPanel>
+												<ToggleSwitch x:Name="StartupToggle" Grid.Column="1" AutomationProperties.AutomationId="TglWindowsStartup"
+												              AutomationProperties.Name="Open at startup" MinWidth="0" VerticalAlignment="Center" IsEnabled="False" Toggled="StartupToggle_Toggled" />
+											</Grid>
+											<TextBlock x:Name="StartupError" AutomationProperties.AutomationId="TxtStartupError" AutomationProperties.LiveSetting="Polite"
+											           Style="{StaticResource InputFieldErrorStyle}" Visibility="Collapsed" />
+										</StackPanel>
+									</Border>
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<Grid ColumnSpacing="10">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+												<StackPanel Spacing="3">
+													<TextBlock AutomationProperties.AutomationId="TxtSettingsUpdateTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="YourSafe updates" />
+													<TextBlock x:Name="InstalledVersionText" AutomationProperties.AutomationId="TxtInstalledVersion" Style="{StaticResource PasswordToolHintStyle}" />
+												</StackPanel>
+												<Button x:Name="CheckUpdatesButton" Grid.Column="1" AutomationProperties.AutomationId="BtnCheckForUpdates" VerticalAlignment="Center"
+												        Content="Check for updates" Click="CheckForUpdates_Click" />
+											</Grid>
+											<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+											<Grid ColumnSpacing="10">
+												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+												<TextBlock Text="Check for updates daily" VerticalAlignment="Center" TextWrapping="Wrap" />
+												<ToggleSwitch x:Name="DailyUpdateToggle" Grid.Column="1" AutomationProperties.AutomationId="TglDailyUpdateCheck"
+												              AutomationProperties.Name="Check for updates daily" MinWidth="0" Toggled="DailyUpdateCheck_Toggled" />
+											</Grid>
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Daily checks help you receive the latest security updates." />
+											<TextBlock x:Name="UpdateCheckStatus" AutomationProperties.AutomationId="TxtUpdateCheckStatus" AutomationProperties.LiveSetting="Polite"
+											           Style="{StaticResource PasswordToolDescriptionStyle}" Visibility="Collapsed" />
+											<HyperlinkButton x:Name="SettingsUpdateLink" AutomationProperties.AutomationId="LnkSettingsUpdate" Content="View release" Visibility="Collapsed" />
+										</StackPanel>
+									</Border>
+								</StackPanel>
 
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="Startup" />
-								<ToggleSwitch x:Name="StartupToggle" AutomationProperties.AutomationId="TglWindowsStartup"
-                                    Header="Open at startup" IsEnabled="False" Toggled="StartupToggle_Toggled" />
-								<TextBlock x:Name="StartupDescription" AutomationProperties.AutomationId="TxtStartupDescription"
-                                    Style="{StaticResource PasswordToolDescriptionStyle}" TextWrapping="Wrap" />
-								<TextBlock x:Name="StartupError" AutomationProperties.AutomationId="TxtStartupError" AutomationProperties.LiveSetting="Polite"
-                                    Style="{StaticResource InputFieldErrorStyle}" Visibility="Collapsed" />
-							</StackPanel>
-						</Border>
-
-						<Border Style="{StaticResource PasswordToolCardStyle}">
-							<StackPanel Spacing="12">
-								<TextBlock Style="{ThemeResource SubtitleTextBlockStyle}" Text="YourSafe updates" />
-								<TextBlock x:Name="InstalledVersionText" AutomationProperties.AutomationId="TxtInstalledVersion"
-                                    Style="{StaticResource PasswordToolDescriptionStyle}" />
-								<Button x:Name="CheckUpdatesButton" AutomationProperties.AutomationId="BtnCheckForUpdates"
-                                    Content="Check for updates" Click="CheckForUpdates_Click" />
-								<ToggleSwitch x:Name="DailyUpdateToggle" AutomationProperties.AutomationId="TglDailyUpdateCheck"
-                                    Header="Check for updates daily" Toggled="DailyUpdateCheck_Toggled" />
-								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" TextWrapping="Wrap"
-                                    Text="Recommended to turn on daily checks to keep YourSafe updated with the latest features and ensure a seamless experience." />
-								<TextBlock x:Name="UpdateCheckStatus" AutomationProperties.AutomationId="TxtUpdateCheckStatus" AutomationProperties.LiveSetting="Polite"
-                                    Style="{StaticResource PasswordToolDescriptionStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
-								<HyperlinkButton x:Name="SettingsUpdateLink" AutomationProperties.AutomationId="LnkSettingsUpdate"
-                                    Content="View release" Visibility="Collapsed" />
-							</StackPanel>
-						</Border>
+								<Border x:Name="SettingsCredentials" Grid.Row="2" Style="{StaticResource SettingsCardStyle}">
+									<StackPanel Spacing="14">
+										<StackPanel Spacing="3">
+											<TextBlock AutomationProperties.AutomationId="TxtSettingsCredentialsTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Credentials &amp; Recovery" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Use your Master Password to authorize a change." />
+										</StackPanel>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+											<StackPanel Spacing="3">
+												<StackPanel Orientation="Horizontal" Spacing="5">
+													<TextBlock Text="Master Password" FontWeight="SemiBold" VerticalAlignment="Center" />
+													<Button AutomationProperties.AutomationId="BtnPasswordProtectionHelp" AutomationProperties.Name="About password protection" Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24">
+														<FontIcon Glyph="&#xE946;" FontSize="16" />
+														<ToolTipService.ToolTip>
+															<ToolTip Padding="16">
+																<TextBlock MaxWidth="340" LineHeight="22" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Text="Password protection (KDF) makes guessing your password harder if someone copies your vault. Upgrading strengthens this protection without changing your Master Password or saved items." />
+															</ToolTip>
+														</ToolTipService.ToolTip>
+													</Button>
+												</StackPanel>
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Protects your vault encryption key. Use at least 12 characters." />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Password protection is up to date."
+												           Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(ViewModel.Settings.NeedsKdfUpgrade), Mode=OneWay}" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Password protection upgrade available."
+												           Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Settings.NeedsKdfUpgrade), Mode=OneWay}" />
+											</StackPanel>
+											<Button x:Name="OpenMasterPasswordChange" Grid.Column="1" AutomationProperties.AutomationId="BtnOpenMasterPasswordChange" VerticalAlignment="Center"
+											        Content="Change Master Password" Click="OpenMasterPasswordChange_Click" />
+										</Grid>
+										<Border x:Name="SettingsMasterPasswordForm" Visibility="Collapsed" Style="{StaticResource SettingsNoticeStyle}">
+											<StackPanel Spacing="8">
+												<PasswordBox x:Name="CurrentMasterPassword" AutomationProperties.Name="Current Master Password" Header="Current Master Password" />
+												<TextBlock x:Name="SettingsCurrentPasswordError" AutomationProperties.AutomationId="SettingsCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+												<PasswordBox x:Name="ReplacementMasterPassword" AutomationProperties.Name="New Master Password" Header="New Master Password" />
+												<TextBlock x:Name="SettingsNewPasswordError" AutomationProperties.AutomationId="SettingsNewPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+												<PasswordBox x:Name="ConfirmReplacementMasterPassword" AutomationProperties.Name="Confirm new Master Password" Header="Confirm new Master Password" />
+												<TextBlock x:Name="SettingsConfirmPasswordError" AutomationProperties.AutomationId="SettingsConfirmPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+												<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+													<Button AutomationProperties.AutomationId="BtnCancelMasterPasswordChange" Content="Cancel" Click="CancelMasterPasswordChange_Click"
+													        IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+													<Button AutomationProperties.AutomationId="BtnUpgradePasswordProtection" Click="UpgradeKdfButton_Click"
+													        Content="Upgrade password protection"
+													        Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.Settings.NeedsKdfUpgrade), Mode=OneWay}"
+													        IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+													<Button AutomationProperties.AutomationId="BtnChangeMasterPassword" Style="{StaticResource AccentButtonStyle}" Click="ChangeMasterPasswordButton_Click"
+													        Content="Change Master Password" IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+												</StackPanel>
+											</StackPanel>
+										</Border>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+											<StackPanel Spacing="3">
+												<TextBlock Text="Authenticator (2FA)" FontWeight="SemiBold" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Scan a new QR code and verify a 6-digit code before replacing your current Authenticator." />
+											</StackPanel>
+											<Button x:Name="OpenAuthenticatorChange" Grid.Column="1" AutomationProperties.AutomationId="BtnOpenAuthenticatorChange" VerticalAlignment="Center"
+											        Click="PrepareAuthenticatorResetButton_Click" Content="Change Authenticator" IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+										</Grid>
+										<Border x:Name="SettingsAuthenticatorForm" Visibility="Collapsed" Style="{StaticResource SettingsNoticeStyle}">
+											<StackPanel Spacing="12">
+												<Button x:Name="RefreshSettingsAuthenticator" HorizontalAlignment="Right" Click="RefreshAuthenticatorButton_Click"
+												        AutomationProperties.AutomationId="BtnRefreshSettingsAuthenticator" AutomationProperties.Name="Refresh Authenticator setup"
+												        ToolTipService.ToolTip="Generate a new setup key and QR code"
+												        IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}">
+													<StackPanel Orientation="Horizontal" Spacing="6">
+														<FontIcon Glyph="&#xE72C;" FontSize="14" />
+														<TextBlock Text="Refresh" />
+													</StackPanel>
+												</Button>
+												<Image x:Name="SettingsAuthenticatorQr" Width="200" Height="200" HorizontalAlignment="Center" AutomationProperties.Name="New Authenticator QR code" />
+												<TextBlock x:Name="SettingsAuthenticatorSecret" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4,0,0"
+												           FontFamily="Consolas" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+												<StackPanel Margin="0,4,0,8" Spacing="8">
+													<TextBlock HorizontalAlignment="Center" Text="Enter the code from your new Authenticator" TextWrapping="Wrap" />
+													<local:SixDigitCodeInput x:Name="AuthenticatorResetCode" HorizontalAlignment="Center" />
+													<TextBlock x:Name="SettingsAuthenticatorCodeError" HorizontalAlignment="Center" TextAlignment="Center"
+													           AutomationProperties.AutomationId="SettingsAuthenticatorCodeError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+												</StackPanel>
+												<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+													<Button AutomationProperties.AutomationId="BtnCancelAuthenticatorChange" Content="Cancel" Click="CancelAuthenticatorChange_Click"
+													        IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+													<Button AutomationProperties.AutomationId="BtnVerifyNewAuthenticator" Style="{StaticResource AccentButtonStyle}" Click="ResetAuthenticatorButton_Click" Content="Verify new Authenticator"
+													        IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Settings.IsBusy), Mode=OneWay}" />
+												</StackPanel>
+											</StackPanel>
+										</Border>
+										<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+											<StackPanel Spacing="3">
+												<TextBlock Text="Recovery Key" FontWeight="SemiBold" />
+												<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Use your Recovery Key to reset your Master Password and Authenticator." />
+												<TextBlock AutomationProperties.AutomationId="TxtBackupHealth" Style="{StaticResource PasswordToolHintStyle}"
+												           Text="{x:Bind ViewModel.Settings.BackupHealthText, Mode=OneWay}" />
+											</StackPanel>
+											<Button Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="BtnCreateRecoveryKey" Click="RotateRecoveryKeyButton_Click" Content="Create a new Recovery Key" />
+										</Grid>
+									</StackPanel>
+								</Border>
+							</Grid>
+						</StackPanel>
 					</StackPanel>
 				</ScrollViewer>
 

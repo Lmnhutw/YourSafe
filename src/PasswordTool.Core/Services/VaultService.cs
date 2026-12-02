@@ -692,6 +692,18 @@ public sealed class VaultService : IDisposable
     public bool ValidateAuthenticatorSetup(string secret, string code) =>
         totpService.IsSecretValid(secret) && totpService.VerifyCode(secret, code);
 
+    internal bool VerifyCurrentAuthenticatorCode(string code)
+    {
+        EnsureOpen();
+        return totpSecretBase32 is not null && totpService.VerifyCode(totpSecretBase32, code);
+    }
+
+    internal long ReadCredentialRevision()
+    {
+        EnsureOpen();
+        return storageService.LoadConfig().CredentialRevision;
+    }
+
     public bool VerifyTotpForSensitiveAction(string code)
     {
         ThrowIfDisposed();
@@ -824,6 +836,21 @@ public sealed class VaultService : IDisposable
         string masterPassword,
         string newTotpSecretBase32,
         string confirmationCode,
+        out string errorMessage) =>
+        TryResetAuthenticatorCore(masterPassword, null, newTotpSecretBase32, confirmationCode, out errorMessage);
+
+    internal bool TryResetAuthorizedAuthenticator(
+        long credentialRevision,
+        string newTotpSecretBase32,
+        string confirmationCode,
+        out string errorMessage) =>
+        TryResetAuthenticatorCore(null, credentialRevision, newTotpSecretBase32, confirmationCode, out errorMessage);
+
+    private bool TryResetAuthenticatorCore(
+        string? masterPassword,
+        long? authorizedRevision,
+        string newTotpSecretBase32,
+        string confirmationCode,
         out string errorMessage)
     {
         ThrowIfDisposed();
@@ -834,7 +861,15 @@ public sealed class VaultService : IDisposable
         try
         {
             var config = storageService.LoadConfig();
-            if (!TryVerifyCurrentMasterPassword(masterPassword, config, out verificationKey))
+            if (authorizedRevision is { } revision)
+            {
+                if (config.CredentialRevision != revision)
+                {
+                    errorMessage = "Your vault credentials changed. Start the Authenticator change again.";
+                    return false;
+                }
+            }
+            else if (!TryVerifyCurrentMasterPassword(masterPassword!, config, out verificationKey))
             {
                 errorMessage = "The Master Password is incorrect.";
                 return false;

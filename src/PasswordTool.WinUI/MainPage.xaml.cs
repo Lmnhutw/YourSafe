@@ -29,7 +29,6 @@ public sealed partial class MainPage : Page
     private int lifecycleLockInProgress;
     private Guid? editingItemId;
     private TotpConfiguration? draftTotp;
-    private AuthenticatorSetup? settingsAuthenticatorSetup;
     private bool recoveryWizardInProgress;
     private bool setupCompletionInProgress;
     private bool rotatingRecoveryKey;
@@ -680,7 +679,7 @@ public sealed partial class MainPage : Page
             newKey = await ConfirmRecoveryKeyAsync();
             if (newKey is null || version != ViewModel.LifecycleVersion) return;
             ViewModel.ConfirmRecoveryKeySaved(true);
-            var setup = ViewModel.Settings.PrepareAuthenticator();
+            var setup = ViewModel.CreateRecoveryAuthenticatorSetup();
             var secret = setup.SecretBase32;
             var qr = new Image { Width = 220, Height = 220, Source = await CreateQrBitmapAsync(setup.OtpAuthUri) };
             var code = new SixDigitCodeInput();
@@ -1399,18 +1398,10 @@ public sealed partial class MainPage : Page
 
     private void ClearSettingsInputs()
     {
-        ViewModel.Settings.CurrentMasterPasswordError = ViewModel.Settings.NewMasterPasswordError =
-            ViewModel.Settings.ConfirmMasterPasswordError = ViewModel.Settings.AuthenticatorMasterPasswordError =
-            ViewModel.Settings.AuthenticatorCodeError = ViewModel.Settings.SecuritySettingsPasswordError = string.Empty;
-        CurrentMasterPassword.Password = string.Empty;
-        ReplacementMasterPassword.Password = string.Empty;
-        ConfirmReplacementMasterPassword.Password = string.Empty;
-        AuthenticatorResetMasterPassword.Password = string.Empty;
-        AuthenticatorResetCode.Clear();
-        SettingsAuthenticatorSecret.Text = string.Empty;
-        SettingsAuthenticatorQr.Source = null;
-        SettingsAuthenticatorQr.Visibility = Visibility.Collapsed;
-        settingsAuthenticatorSetup = null;
+        settingsSecurityDialog?.Cancel();
+        ViewModel.Settings.SecuritySettingsPasswordError = string.Empty;
+        ClearMasterPasswordForm();
+        ClearAuthenticatorForm();
     }
 
     private void ClearBackupInputs()
@@ -1507,18 +1498,6 @@ public sealed partial class MainPage : Page
     }
 
 
-    private async void ChangeMasterPasswordButton_Click(object sender, RoutedEventArgs e)
-    {
-        var changed = await ViewModel.Settings.ChangeMasterPasswordAsync(
-            CurrentMasterPassword.Password,
-            ReplacementMasterPassword.Password,
-            ConfirmReplacementMasterPassword.Password);
-        if (!changed) return;
-        CurrentMasterPassword.Password = string.Empty;
-        ReplacementMasterPassword.Password = string.Empty;
-        ConfirmReplacementMasterPassword.Password = string.Empty;
-    }
-
     private async void UpgradeKdfButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || !button.IsEnabled) return;
@@ -1532,36 +1511,7 @@ public sealed partial class MainPage : Page
             if (await ViewModel.Settings.UpgradeKdfAsync(CurrentMasterPassword.Password))
                 CurrentMasterPassword.Password = string.Empty;
         }
-        finally { button.IsEnabled = ViewModel.Settings.NeedsKdfUpgrade; }
-    }
-
-    private async void PrepareAuthenticatorResetButton_Click(object sender, RoutedEventArgs e)
-    {
-        var version = ViewModel.LifecycleVersion;
-        var setup = settingsAuthenticatorSetup = ViewModel.Settings.PrepareAuthenticator();
-        var bitmap = await CreateQrBitmapAsync(setup.OtpAuthUri);
-        if (!ViewModel.IsCurrentUnlock(version) || settingsAuthenticatorSetup != setup) return;
-        SettingsAuthenticatorSecret.Text = setup.SecretBase32;
-        SettingsAuthenticatorQr.Source = bitmap;
-        SettingsAuthenticatorQr.Visibility = Visibility.Visible;
-        AuthenticatorResetCode.FocusFirst();
-    }
-
-    private async void ResetAuthenticatorButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (settingsAuthenticatorSetup is null) return;
-        var reset = await ViewModel.Settings.ResetAuthenticatorAsync(
-            AuthenticatorResetMasterPassword.Password,
-            settingsAuthenticatorSetup,
-            AuthenticatorResetCode.Code);
-        if (!reset) return;
-
-        AuthenticatorResetMasterPassword.Password = string.Empty;
-        AuthenticatorResetCode.Clear();
-        SettingsAuthenticatorSecret.Text = string.Empty;
-        SettingsAuthenticatorQr.Source = null;
-        SettingsAuthenticatorQr.Visibility = Visibility.Collapsed;
-        settingsAuthenticatorSetup = null;
+        finally { button.IsEnabled = !ViewModel.Settings.IsBusy; }
     }
 
     private async void BackupReminderCreate_Click(object sender, RoutedEventArgs e)

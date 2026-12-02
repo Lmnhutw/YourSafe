@@ -267,11 +267,14 @@ try {
         Capture '07-session-tooltip'
         Ui hover CmbVaultDuration | Out-Null
     }
-    Test 'Master Password actions remain visible in one row' {
+    Test 'Master Password actions appear together after the form is opened' {
         Ui invoke NavSettings | Out-Null
-        Ui wait-for BtnUpgradePasswordProtection -t 5000 | Out-Null
-        AssertHorizontal 'Master Password actions' BtnUpgradePasswordProtection BtnChangeMasterPassword
+        Reveal BtnOpenMasterPasswordChange
+        Ui invoke BtnOpenMasterPasswordChange | Out-Null
+        Reveal BtnChangeMasterPassword
+        AssertHorizontal 'Master Password actions' BtnCancelMasterPasswordChange BtnChangeMasterPassword
         Capture '07-master-password'
+        Ui invoke BtnCancelMasterPasswordChange | Out-Null
     }
     Test 'Unlocked Add opens an enabled editor without asking for a password' {
         Ui invoke NavVault | Out-Null
