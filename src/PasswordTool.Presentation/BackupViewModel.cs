@@ -9,7 +9,6 @@ namespace PasswordTool.Presentation;
 public sealed partial class BackupViewModel(
     AppFlowCoordinator flow,
     IFilePickerService filePicker,
-    IUserDialogService dialogs,
     IUserErrorMapper errorMapper,
     VaultWorkspaceViewModel vault) : ObservableObject
 {
@@ -33,7 +32,6 @@ public sealed partial class BackupViewModel(
     [ObservableProperty] public partial string SnapshotMasterPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial string SnapshotRestoreError { get; set; } = string.Empty;
     [ObservableProperty] public partial VaultSnapshotInfo? SelectedSnapshot { get; set; }
-    public bool SnapshotRestoreCanceled { get; private set; }
 
     public ObservableCollection<VaultSnapshotInfo> Snapshots { get; } = [];
 
@@ -225,22 +223,15 @@ public sealed partial class BackupViewModel(
     public async Task<bool> RestoreSnapshotAsync(string masterPassword, string? snapshotMasterPassword = null)
     {
         if (IsBusy || SelectedSnapshot is not { } snapshot) return false;
-        SnapshotRestoreCanceled = false;
         SnapshotMasterPasswordError = SnapshotRestoreError = string.Empty;
         IsStatusOpen = false;
         var restored = false;
         await RunAsync(async version =>
         {
-            var confirmed = await dialogs.ConfirmAsync("Restore snapshot", "Replace your current vault and security settings with the selected snapshot and return to sign in?", "Restore");
+            var validPassword = await flow.ValidateMasterPasswordAsync(masterPassword);
             EnsureCurrent(version);
-            if (!confirmed)
+            if (!validPassword)
             {
-                SnapshotRestoreCanceled = true;
-                return;
-            }
-            if (!await flow.ValidateMasterPasswordAsync(masterPassword))
-            {
-                EnsureCurrent(version);
                 SnapshotMasterPasswordError = "The Master Password is incorrect.";
                 return;
             }
@@ -314,7 +305,6 @@ public sealed partial class BackupViewModel(
         CanImportBackup = CanImportCsv = IsStatusOpen = false;
         IsBusy = false;
         SelectedSnapshot = null;
-        SnapshotRestoreCanceled = false;
         BackupPasswordError = ConfirmBackupPasswordError = SnapshotMasterPasswordError = SnapshotRestoreError = string.Empty;
         Snapshots.Clear();
     }

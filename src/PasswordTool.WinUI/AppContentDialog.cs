@@ -65,12 +65,13 @@ internal sealed class AppContentDialog : ContentDialog
         }
         if (CompactFooter && GetTemplateChild("CommandSpace") is Grid footer)
         {
-            footer.Padding = new Thickness(20, 10, 20, 10);
+            footer.Style = (Style)Application.Current.Resources["AuthenticationRecoveryFooterStyle"];
+            footer.ClearValue(Panel.BackgroundProperty);
+            footer.ClearValue(Grid.PaddingProperty);
+            if (GetTemplateChild("SecondaryButton") is Button secondary)
+                secondary.HorizontalAlignment = HorizontalAlignment.Left;
             if (GetTemplateChild("CloseButton") is Button close)
-            {
                 close.HorizontalAlignment = HorizontalAlignment.Right;
-                close.MinWidth = 96;
-            }
         }
         if (string.IsNullOrEmpty(PrimaryButtonText) || string.IsNullOrEmpty(CloseButtonText)
             || GetTemplateChild("CommandSpace") is not Grid commands) return;

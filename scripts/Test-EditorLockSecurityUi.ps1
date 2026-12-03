@@ -91,7 +91,7 @@ function AssertFreshEditor {
         if ((Ui get-property $selector -p Value).properties.Value -ne '') { throw "The new editor retained data: $selector" }
     }
     Reveal BtnEditorTotp
-    Ui wait-for BtnEditorTotp -p Name --value 'Add verification code' -t 5000 | Out-Null
+    Ui wait-for BtnEditorTotp -p Name --value 'Add authenticator code' -t 5000 | Out-Null
     Ui wait-for BtnRemoveTotp --gone -t 5000 | Out-Null
     Reveal BtnCancelItem
     Ui invoke BtnCancelItem | Out-Null

@@ -41,7 +41,7 @@ public sealed partial class MainPage
             await App.Services.GetRequiredService<AppFlowCoordinator>().CopyWebsiteTotpAsync(id);
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { await dialogs.ShowErrorAsync("Copy failed", "The verification code could not be copied. Try again."); }
+        catch (Exception) { await dialogs.ShowErrorAsync("Copy failed", "The authenticator code could not be copied. Try again."); }
         finally { button.IsEnabled = true; }
     }
 
@@ -52,7 +52,7 @@ public sealed partial class MainPage
         if (!await EnsureTotpUnlockedAsync()) return;
         var item = ViewModel.Vault.Items.FirstOrDefault(item => item.Id == id && item.HasTotp);
         if (item is null) return;
-        var livePanel = activeTotpPanel = new TotpPanel(id, item.Title, item.Username, compact: true);
+        var livePanel = activeTotpPanel = new TotpPanel(id, compact: true);
         var flyout = activeTotpFlyout = new Flyout
         {
             Content = livePanel,
@@ -113,7 +113,7 @@ public sealed partial class MainPage
         if (string.IsNullOrWhiteSpace(setupKey))
         {
             if (draftTotp is null) return true;
-            error = "Enter the setup key or choose Remove to delete the verification code.";
+            error = "Enter the setup key or choose Remove to delete the authenticator code.";
             return false;
         }
         if (setupKey.TrimStart().StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase))
@@ -165,7 +165,7 @@ public sealed partial class MainPage
         var version = ViewModel.LifecycleVersion;
         var revision = editorRevision;
         if (editorScan is not null || draftTotp is null || !IsCurrentEditor(version, revision) || !ViewModel.IsCurrentNormalUnlock(version)) return;
-        if (!await dialogs.ConfirmAsync("Remove verification code?", $"Remove the setup key from '{EditorItemTitle.Text}'? You can add a new key before saving.", "Remove")
+        if (!await dialogs.ConfirmAsync("Remove authenticator code?", $"Remove the setup key from '{EditorItemTitle.Text}'? You can add a new key before saving.", "Remove")
             || !IsCurrentEditor(version, revision) || !ViewModel.IsCurrentNormalUnlock(version)) return;
         SetEditorTotpConfiguration(null);
         SetEditorTotpStatus(string.Empty);

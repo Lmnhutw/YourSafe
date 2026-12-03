@@ -305,7 +305,7 @@ try {
                 Reveal BtnEditorAuthenticatorHelp
                 EnsureForeground BtnEditorAuthenticatorHelp
                 Ui send-keys enter --target BtnEditorAuthenticatorHelp --via send-input | Out-Null
-                Ui wait-for "Add the website's Authenticator setup key or setup link to generate its verification codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." -t 5000 | Out-Null
+                Ui wait-for "Add the website's Authenticator setup key or setup link to generate its authenticator codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." -t 5000 | Out-Null
                 Capture "$theme-authenticator-keyboard-help"
                 Reveal BtnCancelItem
                 Ui invoke BtnCancelItem | Out-Null

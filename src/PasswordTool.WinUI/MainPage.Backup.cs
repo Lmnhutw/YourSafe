@@ -186,11 +186,88 @@ public sealed partial class MainPage
             ViewModel.Backup.SelectDroppedImportSource(sender is FrameworkElement { Tag: "Csv" }, path);
     }
 
-    private void SelectBackupSnapshot_Click(object sender, RoutedEventArgs e)
+    private async void SelectBackupSnapshot_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: VaultSnapshotInfo snapshot }) return;
-        ViewModel.Backup.SelectedSnapshot = snapshot;
-        SnapshotMasterPassword.Focus(FocusState.Programmatic);
-        SnapshotMasterPassword.StartBringIntoView();
+        var backup = ViewModel.Backup;
+        var lifetime = App.Services.GetRequiredService<DialogLifetime>();
+        var version = ViewModel.LifecycleVersion;
+        var generation = lifetime.Generation;
+        if (backup.IsBusy || lifetime.IsDialogOpen || !CanRestore()) return;
+
+        var content = (StackPanel)((DataTemplate)Resources["SnapshotRestoreForm"]).LoadContent();
+        ((TextBlock)content.FindName("SnapshotRestoreSummary")).Text =
+            $"Replace the current vault and security settings with the snapshot from {BackupSnapshotDate(snapshot.CreatedAtUtc)} and return to sign in.";
+        var password = (PasswordBox)content.FindName("SnapshotMasterPassword");
+        var previousPassword = (PasswordBox)content.FindName("SnapshotPreviousMasterPassword");
+        var currentError = (TextBlock)content.FindName("SnapshotCurrentPasswordError");
+        var restoreError = (TextBlock)content.FindName("SnapshotRestoreError");
+        var dialog = new AppContentDialog
+        {
+            Title = "Restore snapshot",
+            Content = content,
+            PrimaryButtonText = "Restore",
+            CloseButtonText = "Cancel"
+        };
+        backup.SelectedSnapshot = snapshot;
+        dialog.Opened += (_, _) => password.Focus(FocusState.Programmatic);
+        password.PasswordChanged += (_, _) =>
+        {
+            InlineValidation.ClearError(password, currentError);
+            InlineValidation.ClearError(previousPassword, restoreError);
+        };
+        previousPassword.PasswordChanged += (_, _) => InlineValidation.ClearError(previousPassword, restoreError);
+
+        var restoring = false;
+        var restored = false;
+        dialog.Closing += (_, args) =>
+        {
+            if (restoring && CanRestore()) args.Cancel = true;
+        };
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            args.Cancel = true;
+            if (restoring || !CanRestore()) return;
+            var deferral = args.GetDeferral();
+            restoring = true;
+            dialog.IsPrimaryButtonEnabled = false;
+            password.IsEnabled = previousPassword.IsEnabled = false;
+            try
+            {
+                restored = await backup.RestoreSnapshotAsync(password.Password, previousPassword.Password);
+                args.Cancel = !restored;
+                if (!restored && CanRestore())
+                {
+                    password.IsEnabled = previousPassword.IsEnabled = true;
+                    InlineValidation.SetError(password, currentError, backup.SnapshotMasterPasswordError);
+                    InlineValidation.SetError(previousPassword, restoreError,
+                        backup.IsStatusOpen ? backup.StatusMessage : backup.SnapshotRestoreError);
+                    backup.IsStatusOpen = false;
+                }
+            }
+            finally
+            {
+                restoring = false;
+                dialog.IsPrimaryButtonEnabled = true;
+                deferral.Complete();
+            }
+        };
+
+        try { await lifetime.ShowAsync(dialog, CancellationToken.None, CanRestore); }
+        finally
+        {
+            password.Password = previousPassword.Password = string.Empty;
+            backup.SelectedSnapshot = null;
+        }
+        if (!restored) return;
+        await ViewModel.LockCommand.ExecuteAsync(null);
+        ClearEditor();
+        ClearSettingsInputs();
+        ClearBackupInputs();
+        ApplyShellState();
+        FocusCurrentAuthenticationStep();
+
+        bool CanRestore() => ViewModel.CurrentRoute == AppRoute.Backup && ViewModel.IsCurrentUnlock(version)
+            && lifetime.IsCurrent(generation);
     }
 }

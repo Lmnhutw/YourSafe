@@ -63,7 +63,7 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
                 {
                     new TextBlock
                     {
-                        Text = $"Permanently delete \"{groupName}\" and all its saved items, including passwords, verification codes, recovery codes, notes, and items in Trash? This cannot be undone.",
+                        Text = $"Permanently delete \"{groupName}\" and all its saved items, including passwords, authenticator codes, recovery codes, notes, and items in Trash? This cannot be undone.",
                         TextWrapping = TextWrapping.Wrap
                     },
                     instruction,

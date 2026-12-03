@@ -120,15 +120,15 @@ internal sealed class AutofillApprovalService(DialogLifetime dialogs) : IDisposa
                 var action = request.Action switch
                 {
                     AutofillAction.Password => "Approve to fill password?",
-                    AutofillAction.ViewTotp => "Approve to view verification code?",
-                    AutofillAction.CopyTotp => "Approve to copy verification code?",
+                    AutofillAction.ViewTotp => "Approve to view authenticator code?",
+                    AutofillAction.CopyTotp => "Approve to copy authenticator code?",
                     _ => throw new InvalidOperationException()
                 };
                 var disclosure = request.Action switch
                 {
                     AutofillAction.Password => "Your saved password will be shared with the extension for one autofill. The destination website can read the filled password.",
-                    AutofillAction.ViewTotp => "Your current verification code will be shared with the extension once.",
-                    AutofillAction.CopyTotp => "Your current verification code will be copied once. Other apps may read the clipboard. YourSafe tries to clear it after 30 seconds unless another app has replaced it.",
+                    AutofillAction.ViewTotp => "Your current authenticator code will be shared with the extension once.",
+                    AutofillAction.CopyTotp => "Your current authenticator code will be copied once. Other apps may read the clipboard. YourSafe tries to clear it after 30 seconds unless another app has replaced it.",
                     _ => throw new InvalidOperationException()
                 };
                 var content = (StackPanel)XamlReader.Load("""

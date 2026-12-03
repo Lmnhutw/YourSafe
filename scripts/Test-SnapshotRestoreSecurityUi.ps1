@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Ui')][int]$ProcessId,
     [Parameter(Mandatory, ParameterSetName = 'Ui')][string]$TestDirectory,
     [string]$WinAppPath = 'winapp',
+    [switch]$CaptureScreenshots,
     [Parameter(Mandatory, ParameterSetName = 'SelfCheck')][switch]$SelfCheck
 )
 
@@ -119,6 +120,7 @@ function Reveal([string]$Selector) {
 }
 
 function Capture([string]$Name) {
+    if (!$CaptureScreenshots) { return }
     $path = Join-Path $outputDirectory "snapshot-security-$Name.png"
     Ui screenshot -o $path | Out-Null
     $captures.Add($path)
@@ -144,18 +146,25 @@ function Credentials([string]$Current, [string]$Historical) {
     Ui set-value TxtSnapshotPreviousMasterPassword $Historical | Out-Null
 }
 
-function Restore([bool]$Confirm) {
-    Reveal BtnRestoreSnapshot
-    Ui invoke BtnRestoreSnapshot | Out-Null
+function SelectSnapshot {
+    if ((Ui search TxtSnapshotMasterPassword).matchCount -ne 0) { return }
+    Reveal ListLocalSnapshots
+    $button = @((Ui search $fixture.snapshotId).matches | Where-Object { $_.type -eq 'Button' })
+    if ($button.Count -ne 1) { throw 'Expected one Select button for the historical snapshot.' }
+    Reveal $button[0].selector
+    Ui invoke $button[0].selector | Out-Null
     Ui wait-for PrimaryButton -p Name --value Restore -t 5000 | Out-Null
     Ui wait-for CloseButton -p Name --value Cancel -t 5000 | Out-Null
+}
+
+function Restore([bool]$Confirm) {
     $button = if ($Confirm) { 'PrimaryButton' } else { 'CloseButton' }
     Ui invoke $button | Out-Null
-    Ui wait-for PrimaryButton --gone -t 15000 | Out-Null
+    if (!$Confirm) { Ui wait-for TxtSnapshotMasterPassword --gone -t 5000 | Out-Null }
 }
 
 function AssertFailure([string]$Expected) {
-    Ui wait-for BtnRestoreSnapshot -p IsEnabled --value True -t 15000 | Out-Null
+    Ui wait-for PrimaryButton -p IsEnabled --value True -t 15000 | Out-Null
     Reveal $(if ($Expected -ceq $currentError) { 'SnapshotCurrentPasswordError' } else { 'SnapshotRestoreError' })
     Ui wait-for $Expected -t 5000 | Out-Null
     AssertUnchanged
@@ -205,11 +214,8 @@ try {
     Test 'Current and historical password inputs use the guarded historical snapshot' {
         if ((Ui search TxtMasterPassword).matchCount -ne 0) { SignIn $currentPassword }
         Ui invoke NavBackup | Out-Null
-        Reveal ListLocalSnapshots
-        $snapshotItems = @((Ui search $fixture.snapshotId).matches | Where-Object { $_.type -in 'ListItem', 'DataItem' })
-        if ($snapshotItems.Count -ne 1) { throw 'Expected exactly one list item for the historical snapshot ID.' }
-        Ui invoke $snapshotItems[0].selector | Out-Null
-        Ui wait-for $snapshotItems[0].selector -p IsSelected --value True -t 5000 | Out-Null
+        Ui wait-for TxtSnapshotMasterPassword --gone -t 1000 | Out-Null
+        SelectSnapshot
         Reveal TxtSnapshotMasterPassword
         Ui wait-for TxtSnapshotMasterPassword -p Name --value 'Master Password for snapshot restore' -t 5000 | Out-Null
         Reveal TxtSnapshotPreviousMasterPassword
@@ -221,6 +227,7 @@ try {
         Credentials $currentPassword $historicalPassword
         Restore $false
         AssertUnchanged
+        SelectSnapshot
         # Refill only the historical input: a retained current password would restore.
         Reveal TxtSnapshotPreviousMasterPassword
         Ui set-value TxtSnapshotPreviousMasterPassword $historicalPassword | Out-Null
@@ -229,9 +236,11 @@ try {
         Capture cancel-current-cleared
     }
     Test 'Cancel clears the historical password and preserves the live vault/session' {
+        SelectSnapshot
         Credentials $currentPassword $historicalPassword
         Restore $false
         AssertUnchanged
+        SelectSnapshot
         Reveal TxtSnapshotMasterPassword
         Ui set-value TxtSnapshotMasterPassword $currentPassword | Out-Null
         Restore $true
@@ -274,7 +283,7 @@ try {
         AssertPair $fixture.snapshotConfigHash $fixture.snapshotVaultHash
         Capture restored-vault
         Ui invoke NavBackup | Out-Null
-        Reveal BtnRestoreSnapshot
+        Ui wait-for TxtSnapshotMasterPassword --gone -t 1000 | Out-Null
         Capture restored-inputs
     }
 }

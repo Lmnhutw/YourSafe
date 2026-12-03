@@ -31,13 +31,15 @@ public sealed partial class TotpPanel : UserControl, IDisposable
     private int announcedSeconds = -1;
     private long copyFeedbackUntil;
 
-    internal TotpPanel(Guid credentialId, string title, string username, bool compact = false)
+    private Button ActiveCopyButton => compact ? copy : detailsCopy;
+
+    internal TotpPanel(Guid credentialId, bool compact = false)
     {
         InitializeComponent();
         this.credentialId = credentialId;
         this.compact = compact;
         version = shell.LifecycleVersion;
-        timer.Interval = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled
+        timer.Interval = compact && new Windows.UI.ViewManagement.UISettings().AnimationsEnabled
             ? TimeSpan.FromMilliseconds(33) : TimeSpan.FromSeconds(1);
         var sector = new PathFigure { StartPoint = new Point(12, 12), IsClosed = true, IsFilled = true };
         sector.Segments.Add(countdownEdge);
@@ -45,25 +47,22 @@ public sealed partial class TotpPanel : UserControl, IDisposable
         countdownSector.Figures.Add(sector);
         if (compact)
         {
+            card.Style = (Style)Resources["CompactTotpCardStyle"];
             body.Style = (Style)Resources["CompactTotpPanelStyle"];
-            accountDetails.Visibility = Visibility.Collapsed;
-            ManageButton.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            accountTitle.Text = title;
-            accountUsername.Text = username;
+            firstHalf.Style = secondHalf.Style = (Style)Resources["CompactTotpCodeTextStyle"];
+            detailsHeader.Visibility = detailsActions.Visibility = Visibility.Collapsed;
+            timeIndicator.Visibility = compactActions.Visibility = Visibility.Visible;
         }
         ResetCopyFeedback();
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {
-            if (stopped) return;
+            if (stopped || timer.IsEnabled) return;
+            shell.PropertyChanged -= Shell_PropertyChanged;
             shell.PropertyChanged += Shell_PropertyChanged;
             await RefreshAsync();
             if (!stopped) timer.Start();
         };
-        Unloaded += (_, _) => Dispose();
     }
 
     private bool IsCurrent => !stopped && shell.IsCurrentNormalUnlock(version);
@@ -104,13 +103,12 @@ public sealed partial class TotpPanel : UserControl, IDisposable
             firstHalf.Text = value.Code[..half];
             secondHalf.Text = value.Code[half..];
             AutomationProperties.SetName(code, firstHalf.Text + "\u2009" + secondHalf.Text);
-            identity.Text = string.Join(" · ", new[] { value.Issuer, value.AccountName }.Where(text => !string.IsNullOrWhiteSpace(text)));
-            copy.IsEnabled = !copying;
+            ActiveCopyButton.IsEnabled = !copying;
             UpdateCountdown(now);
         }
         catch (Exception)
         {
-            if (!stopped) Stop("Verification code unavailable. Unlock the vault and reopen this panel.");
+            if (!stopped) Stop("Authenticator code unavailable. Unlock the vault and reopen this panel.");
         }
         finally { busy = false; }
     }
@@ -119,57 +117,58 @@ public sealed partial class TotpPanel : UserControl, IDisposable
     {
         if (current is null) return;
         var seconds = Math.Clamp((current.ExpiresAtUtc - now).TotalSeconds, 0, current.PeriodSeconds);
-        var remaining = seconds / current.PeriodSeconds;
-        if (remaining >= 0.999) progress.Data = fullCountdown;
-        else if (remaining <= 0) progress.Data = null;
-        else
+        if (compact)
         {
-            var angle = (1 - remaining) * 2 * Math.PI;
-            countdownEdge.Point = new Point(12 + 12 * Math.Sin(angle), 12 - 12 * Math.Cos(angle));
-            countdownArc.IsLargeArc = remaining > 0.5;
-            if (progress.Data != countdownSector) progress.Data = countdownSector;
+            var remaining = seconds / current.PeriodSeconds;
+            if (remaining >= 0.999) progress.Data = fullCountdown;
+            else if (remaining <= 0) progress.Data = null;
+            else
+            {
+                var angle = (1 - remaining) * 2 * Math.PI;
+                countdownEdge.Point = new Point(12 + 12 * Math.Sin(angle), 12 - 12 * Math.Cos(angle));
+                countdownArc.IsLargeArc = remaining > 0.5;
+                if (progress.Data != countdownSector) progress.Data = countdownSector;
+            }
         }
         var rounded = (int)Math.Ceiling(seconds);
         if (announcedSeconds == rounded) return;
         announcedSeconds = rounded;
-        AutomationProperties.SetHelpText(timeIndicator, $"Code expires in {rounded} seconds.");
+        if (compact) AutomationProperties.SetHelpText(timeIndicator, $"Code expires in {rounded} seconds.");
+        else secondsBadge.Text = $"{rounded}s";
     }
 
     private async void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (!IsCurrent || copying || !copy.IsEnabled) return;
+        if (!IsCurrent || copying || !ActiveCopyButton.IsEnabled) return;
         copying = true;
-        copy.IsEnabled = false;
+        ActiveCopyButton.IsEnabled = false;
         try
         {
             await flow.CopyWebsiteTotpAsync(credentialId, lifetime.Token);
             if (IsCurrent)
             {
-                copyIcon.Symbol = Symbol.Accept;
-                ToolTipService.SetToolTip(copy, "Copied");
-                AutomationProperties.SetHelpText(copy, "Copied.");
+                if (compact) copyIcon.Symbol = Symbol.Accept;
+                else detailsCopy.Content = "Copied";
+                ToolTipService.SetToolTip(ActiveCopyButton, "Copied");
+                AutomationProperties.SetHelpText(ActiveCopyButton, "Copied.");
                 copyFeedbackUntil = Environment.TickCount64 + 1500;
-                if (!compact)
-                {
-                    status.Text = "Copied.";
-                    status.Visibility = Visibility.Visible;
-                }
             }
         }
         catch (Exception) { if (!stopped) Stop("Copy failed. Unlock the vault and reopen this panel."); }
         finally
         {
             copying = false;
-            if (IsCurrent && current is not null) copy.IsEnabled = true;
+            if (IsCurrent && current is not null) ActiveCopyButton.IsEnabled = true;
         }
     }
 
     private void ResetCopyFeedback()
     {
         copyFeedbackUntil = 0;
-        copyIcon.Symbol = Symbol.Copy;
-        ToolTipService.SetToolTip(copy, "Copy verification code");
-        AutomationProperties.SetHelpText(copy, string.Empty);
+        if (compact) copyIcon.Symbol = Symbol.Copy;
+        else detailsCopy.Content = "Copy code";
+        ToolTipService.SetToolTip(ActiveCopyButton, "Copy authenticator code");
+        AutomationProperties.SetHelpText(ActiveCopyButton, string.Empty);
     }
 
     private void ClearCode()
@@ -180,7 +179,8 @@ public sealed partial class TotpPanel : UserControl, IDisposable
         progress.Data = null;
         announcedSeconds = -1;
         AutomationProperties.SetHelpText(timeIndicator, string.Empty);
-        copy.IsEnabled = false;
+        secondsBadge.Text = "—";
+        ActiveCopyButton.IsEnabled = false;
     }
 
     private void Stop(string message)
@@ -200,6 +200,6 @@ public sealed partial class TotpPanel : UserControl, IDisposable
         lifetime.Cancel();
         lifetime.Dispose();
         ClearCode();
-        identity.Text = status.Text = string.Empty;
+        status.Text = string.Empty;
     }
 }

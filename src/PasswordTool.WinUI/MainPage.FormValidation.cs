@@ -14,7 +14,6 @@ public sealed partial class MainPage
     {
         if (formValidationFields.Length > 0) return;
         var settings = ViewModel.Settings;
-        var backup = ViewModel.Backup;
         formValidationFields =
         [
             new(settings, nameof(settings.CurrentMasterPasswordError), CurrentMasterPassword,
@@ -24,20 +23,13 @@ public sealed partial class MainPage
             new(settings, nameof(settings.ConfirmMasterPasswordError), ConfirmReplacementMasterPassword,
                 SettingsConfirmPasswordError, () => settings.ConfirmMasterPasswordError),
             new(settings, nameof(settings.AuthenticatorCodeError), AuthenticatorResetCode,
-                SettingsAuthenticatorCodeError, () => settings.AuthenticatorCodeError),
-            new(backup, nameof(backup.SnapshotMasterPasswordError), SnapshotMasterPassword,
-                SnapshotCurrentPasswordError, () => backup.SnapshotMasterPasswordError),
-            new(backup, nameof(backup.SnapshotRestoreError), SnapshotPreviousMasterPassword,
-                SnapshotRestoreError, () => backup.SnapshotRestoreError)
+                SettingsAuthenticatorCodeError, () => settings.AuthenticatorCodeError)
         ];
         settings.PropertyChanged += FormValidation_PropertyChanged;
-        backup.PropertyChanged += FormValidation_PropertyChanged;
         CurrentMasterPassword.PasswordChanged += (_, _) => settings.CurrentMasterPasswordError = string.Empty;
         ReplacementMasterPassword.PasswordChanged += (_, _) => settings.NewMasterPasswordError = settings.ConfirmMasterPasswordError = string.Empty;
         ConfirmReplacementMasterPassword.PasswordChanged += (_, _) => settings.ConfirmMasterPasswordError = string.Empty;
         AuthenticatorResetCode.CodeChanged += (_, _) => settings.AuthenticatorCodeError = string.Empty;
-        SnapshotMasterPassword.PasswordChanged += (_, _) => backup.SnapshotMasterPasswordError = backup.SnapshotRestoreError = string.Empty;
-        SnapshotPreviousMasterPassword.PasswordChanged += (_, _) => backup.SnapshotRestoreError = string.Empty;
         RefreshFormValidation();
     }
 

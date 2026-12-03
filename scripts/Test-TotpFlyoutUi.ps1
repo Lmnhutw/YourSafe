@@ -50,8 +50,8 @@ Ui wait-for TxtVaultSearch -t 5000 | Out-Null
 function OpenTotp([string]$Title) {
     Ui click TxtVaultSearch | Out-Null
     Ui set-value TxtVaultSearch $Title | Out-Null
-    Ui wait-for 'View verification code' -t 5000 | Out-Null
-    Ui click (Element 'View verification code').automationId | Out-Null
+    Ui wait-for 'View authenticator code' -t 5000 | Out-Null
+    Ui click (Element 'View authenticator code').automationId | Out-Null
     Ui wait-for TxtTotpCode -t 5000 | Out-Null
     Ui wait-for BtnCopyTotp -p IsEnabled --value True -t 5000 | Out-Null
     Start-Sleep -Milliseconds 300
@@ -61,15 +61,15 @@ OpenTotp 'TOTP password account'
 $codeElement = Element 'TxtTotpCode'
 $indicator = Element 'TotpTimeRemaining'
 $copy = Element 'BtnCopyTotp'
-$rowCopy = Element 'Copy verification code'
-$manage = Element 'Manage verification code'
+$rowCopy = Element 'Copy authenticator code'
+$manage = Element 'Manage authenticator code'
 Ui screenshot -o (Join-Path $directory 'totp-flyout.png') | Out-Null
 if ($codeElement.name -notmatch '^\d{3}\u2009\d{3}$') { throw 'Expected six digits with a thin grouping space.' }
 $firstHalf = Element 'TxtTotpCodeFirstHalf'
 $secondHalf = Element 'TxtTotpCodeSecondHalf'
 if ([Math]::Abs($secondHalf.x - ($firstHalf.x + $firstHalf.width) - 4) -gt 1) { throw 'Code groups must have a four-pixel gap.' }
 if ([Math]::Abs(($copy.y + $copy.height / 2) - ($manage.y + $manage.height / 2)) -gt 3 -or $copy.x -le $manage.x) { throw 'Copy and Manage must share the footer row.' }
-if ($rowCopy.automationId -notlike 'CopyTotp_*' -or $copy.name -ne 'Copy current verification code securely') { throw 'The row and flyout must have distinct, accessible copy buttons.' }
+if ($rowCopy.automationId -notlike 'CopyTotp_*' -or $copy.name -ne 'Copy current authenticator code securely') { throw 'The row and flyout must have distinct, accessible copy buttons.' }
 if ([Math]::Abs(($indicator.y + $indicator.height / 2) - ($firstHalf.y + $firstHalf.height / 2)) -gt 3 -or $indicator.x -le $secondHalf.x) { throw 'The filled timer must sit to the right of the code.' }
 if (@((Ui search ProgressBar).matches).Count -gt 0 -or @((Ui search 's').matches | Where-Object { $_.type -eq 'Text' -and $_.name -match '^\d+s$' }).Count -gt 0) { throw 'The old countdown is still visible.' }
 Ui screenshot -o (Join-Path $directory 'totp-flyout.png') | Out-Null

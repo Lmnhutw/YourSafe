@@ -25,9 +25,9 @@ public sealed partial class SettingsViewModel(AppFlowCoordinator flow, IUserErro
     public bool CanChangeBrowserIntegration => BrowserIntegrationEnabled || flow.IsCurrentNormalUnlock(flow.LifecycleVersion);
 
     public string BrowserIntegrationDescription => BrowserIntegrationEnabled
-        ? "Browser integration is on. Matching account names and usernames are shared with your extension. Passwords and verification codes require your approval each time."
+        ? "Browser integration is on. Matching account names and usernames are shared with your extension. Passwords and authenticator codes require your approval each time."
         : CanChangeBrowserIntegration
-            ? "Browser integration is off. Your browser cannot access saved accounts. Turn it on to enable autofill and verification codes."
+            ? "Browser integration is off. Your browser cannot access saved accounts. Turn it on to enable autofill and authenticator codes."
             : "Unlock the vault before enabling browser integration.";
 
     internal void RefreshBrowserIntegrationStatus()

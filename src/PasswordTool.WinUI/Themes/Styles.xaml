@@ -67,7 +67,8 @@
     <Thickness x:Key="VerificationDialogPadding">28,28,28,0</Thickness>
     <Thickness x:Key="RecoveryAuthenticatorDialogPadding">28,24,28,16</Thickness>
     <Thickness x:Key="RecoveryDialogPadding">24,24,24,18</Thickness>
-    <Thickness x:Key="ItemDetailsDialogPadding">20,16,20,16</Thickness>
+    <Thickness x:Key="ItemDetailsDialogPadding">22,22,22,18</Thickness>
+    <x:Double x:Key="ItemDetailsDialogWidth">456</x:Double>
     <Thickness x:Key="RecoveryAuthenticatorFooterPadding">28,10</Thickness>
     <Thickness x:Key="VerificationFooterPadding">28,16,28,18</Thickness>
     <x:Double x:Key="VerificationFooterRowSpacing">12</x:Double>
@@ -190,6 +191,60 @@
     <Style x:Key="AuthenticationRecoveryFooterStyle" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
         <Setter Property="Padding" Value="24,12" />
+    </Style>
+
+    <Style x:Key="ItemDetailsCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <Style x:Key="ItemDetailsLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="CharacterSpacing" Value="45" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="ItemDetailsActionButtonStyle" BasedOn="{StaticResource AuthenticationRecoveryBackButtonStyle}" TargetType="Button">
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="ItemDetailsCopyButtonStyle" BasedOn="{StaticResource ItemDetailsActionButtonStyle}" TargetType="Button">
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ItemDetailsViewButtonStyle" BasedOn="{StaticResource ItemDetailsActionButtonStyle}" TargetType="Button">
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE890;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ItemDetailsCloseButtonStyle" BasedOn="{StaticResource AuthenticationAccentButtonStyle}" TargetType="Button">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="MinWidth" Value="70" />
+        <Setter Property="Padding" Value="14,4" />
+        <Setter Property="FontSize" Value="12" />
     </Style>
 
     <Style x:Key="AuthenticationBadgeStyle" TargetType="Border">

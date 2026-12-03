@@ -3,62 +3,86 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
-        <Style x:Key="DetailsTotpPanelStyle" TargetType="StackPanel">
-            <Setter Property="MinWidth" Value="280" />
-            <Setter Property="MaxWidth" Value="380" />
+        <Style x:Key="DetailsTotpCardStyle" BasedOn="{StaticResource ItemDetailsCardStyle}" TargetType="Border">
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Background" Value="{ThemeResource AuditNoticeFillBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TrashRestoreBorderBrush}" />
+        </Style>
+        <Style x:Key="CompactTotpCardStyle" TargetType="Border">
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style x:Key="CompactTotpPanelStyle" TargetType="StackPanel">
             <Setter Property="MinWidth" Value="256" />
             <Setter Property="MaxWidth" Value="256" />
         </Style>
         <Style x:Key="TotpCodeTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="CompactTotpCodeTextStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="32" />
             <Setter Property="FontFamily" Value="Consolas" />
         </Style>
     </UserControl.Resources>
-    <StackPanel x:Name="body" Spacing="8" Style="{StaticResource DetailsTotpPanelStyle}">
-        <StackPanel x:Name="accountDetails" Spacing="8">
-            <TextBlock x:Name="accountTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock x:Name="accountUsername" TextWrapping="Wrap" />
-            <TextBlock x:Name="identity" TextWrapping="Wrap" />
-            <TextBlock Text="Verification code" />
-        </StackPanel>
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Grid x:Name="code" ColumnSpacing="4"
-                  HorizontalAlignment="Left" VerticalAlignment="Center"
-                  AutomationProperties.AutomationId="TxtTotpCode" AutomationProperties.HelpText="Current verification code">
+    <Border x:Name="card" Style="{StaticResource DetailsTotpCardStyle}">
+        <StackPanel x:Name="body" Spacing="8">
+            <Grid x:Name="detailsHeader">
+                <TextBlock Text="AUTHENTICATOR CODE (TOTP)" Style="{StaticResource ItemDetailsLabelStyle}"
+                           Foreground="{ThemeResource AuthenticationLinkBrush}" VerticalAlignment="Center" />
+                <Border HorizontalAlignment="Right" Background="{ThemeResource PasswordToolCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource TrashRestoreBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="6,2">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Ellipse Width="5" Height="5" Fill="{ThemeResource AuthenticationLinkBrush}" />
+                        <TextBlock x:Name="secondsBadge" Text="—" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource AuthenticationLinkBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="firstHalf" Style="{StaticResource TotpCodeTextStyle}"
-                           AutomationProperties.AutomationId="TxtTotpCodeFirstHalf" />
-                <TextBlock x:Name="secondHalf" Grid.Column="1" Style="{StaticResource TotpCodeTextStyle}"
-                           AutomationProperties.AutomationId="TxtTotpCodeSecondHalf" />
+                <Grid x:Name="code" ColumnSpacing="4" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="TxtTotpCode" AutomationProperties.HelpText="Current authenticator code">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="firstHalf" Style="{StaticResource TotpCodeTextStyle}"
+                               AutomationProperties.AutomationId="TxtTotpCodeFirstHalf" />
+                    <TextBlock x:Name="secondHalf" Grid.Column="1" Style="{StaticResource TotpCodeTextStyle}"
+                               AutomationProperties.AutomationId="TxtTotpCodeSecondHalf" />
+                </Grid>
+                <Grid x:Name="timeIndicator" Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center"
+                      Visibility="Collapsed" AutomationProperties.AutomationId="TotpTimeRemaining"
+                      AutomationProperties.Name="Authenticator code time remaining">
+                    <Path x:Name="progress" Width="24" Height="24" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                </Grid>
+                <StackPanel x:Name="detailsActions" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="detailsCopy" Style="{StaticResource ItemDetailsCopyButtonStyle}" Content="Copy code"
+                            Foreground="{ThemeResource AuthenticationLinkBrush}" IsEnabled="False"
+                            AutomationProperties.AutomationId="BtnCopyDetailsTotp" AutomationProperties.Name="Copy authenticator code"
+                            Click="Copy_Click" />
+                    <Button x:Name="DetailsManageButton" x:FieldModifier="internal" Content="Manage"
+                            Style="{StaticResource ItemDetailsActionButtonStyle}" AutomationProperties.Name="Manage authenticator code" />
+                </StackPanel>
             </Grid>
-            <Grid x:Name="timeIndicator" Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center"
-                  AutomationProperties.AutomationId="TotpTimeRemaining" AutomationProperties.Name="Verification code time remaining">
-                <Path x:Name="progress" Width="24" Height="24" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Grid x:Name="compactActions" ColumnSpacing="12" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <HyperlinkButton x:Name="ManageButton" x:FieldModifier="internal" Content="Manage authenticator code →"
+                                 AutomationProperties.Name="Manage authenticator code" Padding="0,4,0,4" HorizontalAlignment="Left" />
+                <Button x:Name="copy" Grid.Column="1" MinWidth="36" MinHeight="32" Padding="8,4" IsEnabled="False"
+                        AutomationProperties.AutomationId="BtnCopyTotp" AutomationProperties.Name="Copy current authenticator code securely"
+                        Click="Copy_Click">
+                    <SymbolIcon x:Name="copyIcon" Symbol="Copy" />
+                </Button>
             </Grid>
-        </Grid>
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <HyperlinkButton x:Name="ManageButton" x:FieldModifier="internal" Content="Manage verification code →"
-                             AutomationProperties.Name="Manage verification code" Padding="0,4,0,4"
-                             HorizontalAlignment="Left" Visibility="Collapsed" />
-            <Button x:Name="copy" Grid.Column="1" MinWidth="36" MinHeight="32" Padding="8,4" IsEnabled="False"
-                    AutomationProperties.AutomationId="BtnCopyTotp" AutomationProperties.Name="Copy current verification code securely"
-                    Click="Copy_Click">
-                <SymbolIcon x:Name="copyIcon" Symbol="Copy" />
-            </Button>
-        </Grid>
-        <TextBlock x:Name="status" TextWrapping="Wrap" Visibility="Collapsed" />
-    </StackPanel>
+            <TextBlock x:Name="status" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </Border>
 </UserControl>

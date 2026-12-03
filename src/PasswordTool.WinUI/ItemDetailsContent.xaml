@@ -3,45 +3,148 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
-        <Style x:Key="DetailLabelStyle" TargetType="TextBlock">
-            <Setter Property="Opacity" Value="0.7" />
+        <Style x:Key="DetailRowStyle" TargetType="Grid">
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style x:Key="DetailDividerStyle" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         </Style>
         <Style x:Key="DetailValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="IsTextSelectionEnabled" Value="True" />
         </Style>
+        <Style x:Key="DetailAccountValueStyle" BasedOn="{StaticResource DetailValueStyle}" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas" />
+        </Style>
     </UserControl.Resources>
-    <StackPanel Spacing="12">
-        <Grid ColumnSpacing="16" RowSpacing="8">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="Title" Style="{StaticResource DetailLabelStyle}" />
-            <TextBlock x:Name="TitleValue" x:FieldModifier="internal" Grid.Column="1" Style="{StaticResource DetailValueStyle}" />
-            <TextBlock Grid.Row="1" Text="Username" Style="{StaticResource DetailLabelStyle}" />
-            <TextBlock x:Name="UsernameValue" x:FieldModifier="internal" Grid.Column="1" Grid.Row="1" Style="{StaticResource DetailValueStyle}" />
-            <TextBlock Grid.Row="2" Text="URL" Style="{StaticResource DetailLabelStyle}" />
-            <TextBlock x:Name="UrlValue" x:FieldModifier="internal" Grid.Column="1" Grid.Row="2" Style="{StaticResource DetailValueStyle}" />
-            <TextBlock Grid.Row="3" Text="Updated" Style="{StaticResource DetailLabelStyle}" />
-            <TextBlock x:Name="UpdatedValue" x:FieldModifier="internal" Grid.Column="1" Grid.Row="3" Style="{StaticResource DetailValueStyle}" />
+            <Border Style="{StaticResource AuthenticationBadgeStyle}" Width="38" Height="38" CornerRadius="11" VerticalAlignment="Top">
+                <FontIcon Glyph="&#xE8D7;" FontSize="17" Foreground="{ThemeResource AuthenticationLinkBrush}"
+                          AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="ITEM DETAILS" Style="{StaticResource ItemDetailsLabelStyle}"
+                           Foreground="{ThemeResource AuthenticationLinkBrush}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MaxWidth="250" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TitleValue" x:FieldModifier="internal" Style="{StaticResource AuthenticationTitleStyle}"
+                               FontSize="17" AutomationProperties.HeadingLevel="Level1" />
+                    <Border x:Name="TotpBadge" x:FieldModifier="internal" Grid.Column="1" Visibility="Collapsed"
+                            Background="{ThemeResource AuditSuccessFillBrush}" BorderBrush="{ThemeResource AuditSuccessBorderBrush}"
+                            BorderThickness="1" Padding="7,2" CornerRadius="10" VerticalAlignment="Center">
+                        <TextBlock Text="2FA Active" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource AuditSuccessTextBrush}" />
+                    </Border>
+                </Grid>
+                <TextBlock x:Name="UpdatedValue" x:FieldModifier="internal" Style="{StaticResource PasswordToolHintStyle}" />
+            </StackPanel>
+            <Button x:Name="HeaderClose" x:FieldModifier="internal" Grid.Column="2" VerticalAlignment="Top"
+                    Style="{StaticResource SubtleButtonStyle}" MinWidth="28" MinHeight="28" Padding="6"
+                    AutomationProperties.Name="Close details" ToolTipService.ToolTip="Close">
+                <FontIcon Glyph="&#xE711;" FontSize="11" />
+            </Button>
         </Grid>
-        <StackPanel x:Name="RecoveryDetails" x:FieldModifier="internal" Spacing="12" Visibility="Collapsed">
-            <TextBlock x:Name="RecoveryCodeCount" x:FieldModifier="internal" />
-            <TextBlock Style="{StaticResource DetailLabelStyle}" TextWrapping="Wrap"
-                       Text="Use these recovery codes to regain access to this website or app account. To reset your YourSafe Master Password and Authenticator, use your Recovery Key." />
-        </StackPanel>
+        <Border Style="{StaticResource DetailDividerStyle}" />
+
+        <Border Style="{StaticResource ItemDetailsCardStyle}">
+            <StackPanel>
+                <Grid Style="{StaticResource DetailRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="USERNAME" Style="{StaticResource ItemDetailsLabelStyle}" />
+                        <TextBlock x:Name="UsernameValue" x:FieldModifier="internal" Style="{StaticResource DetailAccountValueStyle}" />
+                    </StackPanel>
+                    <Button x:Name="CopyUsername" x:FieldModifier="internal" Content="Copy" AutomationProperties.Name="Copy username"
+                                Style="{StaticResource ItemDetailsCopyButtonStyle}" Grid.Column="1" />
+                </Grid>
+                <Border Style="{StaticResource DetailDividerStyle}" />
+                <Grid Style="{StaticResource DetailRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="PASSWORD" Style="{StaticResource ItemDetailsLabelStyle}" />
+                        <TextBlock x:Name="PasswordValue" x:FieldModifier="internal" Style="{StaticResource DetailAccountValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" x:Name="PasswordActions" x:FieldModifier="internal">
+                        <Button x:Name="ViewPassword" x:FieldModifier="internal" Content="View" AutomationProperties.Name="View password"
+                                Style="{StaticResource ItemDetailsViewButtonStyle}"  />
+                        <Button x:Name="CopyPassword" x:FieldModifier="internal" Content="Copy" AutomationProperties.Name="Copy password"
+                                Style="{StaticResource ItemDetailsCopyButtonStyle}"  />
+                    </StackPanel>
+                </Grid>
+                <Border Style="{StaticResource DetailDividerStyle}" />
+                <Grid Style="{StaticResource DetailRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="URL" Style="{StaticResource ItemDetailsLabelStyle}" />
+                        <TextBlock x:Name="UrlValue" x:FieldModifier="internal" Style="{StaticResource DetailAccountValueStyle}" />
+                        <TextBlock x:Name="UrlLinkBlock" x:FieldModifier="internal" Style="{StaticResource DetailAccountValueStyle}" Visibility="Collapsed">
+                            <Hyperlink x:Name="UrlLink" x:FieldModifier="internal"><Run x:Name="UrlLinkText" x:FieldModifier="internal" /></Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                    <Button x:Name="CopyUrl" x:FieldModifier="internal" Content="Copy" AutomationProperties.Name="Copy URL"
+                                Style="{StaticResource ItemDetailsCopyButtonStyle}" Grid.Column="1" />
+                </Grid>
+                <StackPanel>
+                    <Border Style="{StaticResource DetailDividerStyle}" />
+                    <Grid Style="{StaticResource DetailRowStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="NOTES" Style="{StaticResource ItemDetailsLabelStyle}" />
+                            <TextBlock x:Name="NotesValue" x:FieldModifier="internal" Style="{StaticResource DetailValueStyle}" />
+                        </StackPanel>
+                        <Button x:Name="ViewNotes" x:FieldModifier="internal" Content="View" AutomationProperties.Name="View notes"
+                                    Style="{StaticResource ItemDetailsViewButtonStyle}" Grid.Column="1" Visibility="Collapsed" />
+                    </Grid>
+                </StackPanel>
+                <StackPanel x:Name="RecoveryDetails" x:FieldModifier="internal" Visibility="Collapsed">
+                    <Border Style="{StaticResource DetailDividerStyle}" />
+                    <Grid Style="{StaticResource DetailRowStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="RECOVERY CODES" Style="{StaticResource ItemDetailsLabelStyle}" />
+                            <TextBlock x:Name="RecoveryCodeCount" x:FieldModifier="internal" Style="{StaticResource DetailValueStyle}" />
+                            <TextBlock Style="{StaticResource PasswordToolHintStyle}"
+                                       Text="Use these codes to regain access to this website or app account." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button x:Name="ViewRecoveryCodes" x:FieldModifier="internal" Content="View" AutomationProperties.Name="View recovery codes"
+                                    Style="{StaticResource ItemDetailsViewButtonStyle}"  />
+                            <Button x:Name="CopyRecoveryCodes" x:FieldModifier="internal" Content="Copy" AutomationProperties.Name="Copy recovery codes"
+                                    Style="{StaticResource ItemDetailsCopyButtonStyle}"  />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
         <ContentPresenter x:Name="TotpHost" x:FieldModifier="internal" Visibility="Collapsed" />
-        <Button x:Name="ManageTotp" x:FieldModifier="internal" Content="Manage verification code" Visibility="Collapsed" />
-        <Button x:Name="ViewPassword" x:FieldModifier="internal" Content="View password" Visibility="Collapsed" />
-        <Button x:Name="ViewRecoveryCodes" x:FieldModifier="internal" Content="View recovery codes" Visibility="Collapsed" />
-        <Button x:Name="CopyRecoveryCodes" x:FieldModifier="internal" Content="Copy recovery codes" Visibility="Collapsed" />
-        <Button x:Name="ViewNotes" x:FieldModifier="internal" Content="View notes" Visibility="Collapsed" />
+        <InfoBar x:Name="ActionError" x:FieldModifier="internal" Severity="Error" IsClosable="True" />
     </StackPanel>
 </UserControl>

@@ -1244,49 +1244,100 @@ public sealed partial class MainPage : Page
         var item = ViewModel.Vault.Items.FirstOrDefault(item => item.Id == id);
         if (item is null || !ViewModel.IsCurrentUnlock(version)) return;
         var content = new ItemDetailsContent();
+        const string mask = "••••••••••••";
         static string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
         content.TitleValue.Text = DisplayValue(item.Title);
         content.UsernameValue.Text = DisplayValue(item.Username);
         content.UrlValue.Text = DisplayValue(item.Url);
-        content.UpdatedValue.Text = DisplayValue(item.UpdatedDisplay);
+        content.UpdatedValue.Text = $"Updated {item.UpdatedDisplay}";
+        content.PasswordValue.Text = item.HasPassword ? mask : "—";
+        content.PasswordActions.Visibility = BoolToVisibility(item.HasPassword);
+        content.CopyUsername.Visibility = BoolToVisibility(!string.IsNullOrWhiteSpace(item.Username));
+        content.CopyUrl.Visibility = BoolToVisibility(!string.IsNullOrWhiteSpace(item.Url));
+        content.NotesValue.Text = item.HideNotes ? mask : DisplayValue(item.Notes);
+        content.ViewNotes.Visibility = BoolToVisibility(item.HideNotes);
+        content.TotpBadge.Visibility = BoolToVisibility(item.HasTotp);
+        if (Uri.TryCreate(item.Url, UriKind.Absolute, out var url) && url.Scheme is "http" or "https")
+        {
+            content.UrlLink.NavigateUri = url;
+            content.UrlLinkText.Text = $"{item.Url} ↗";
+            content.UrlValue.Visibility = Visibility.Collapsed;
+            content.UrlLinkBlock.Visibility = Visibility.Visible;
+        }
         if (item.HasRecoveryCodes)
         {
             content.RecoveryCodeCount.Text = $"{item.RecoveryCodeCount} recovery codes saved";
             content.RecoveryDetails.Visibility = Visibility.Visible;
         }
+        var styles = Application.Current.Resources;
         var dialog = new AppContentDialog
         {
-            Title = "View details", Content = content, CloseButtonText = "Close", CompactFooter = true,
+            Style = (Style)styles["AuthenticationDialogStyle"],
+            Content = content,
+            CloseButtonText = "Close",
+            SecondaryButtonText = "Edit item",
+            CloseButtonStyle = (Style)styles["ItemDetailsCloseButtonStyle"],
+            SecondaryButtonStyle = (Style)styles["ItemDetailsActionButtonStyle"],
+            CompactFooter = true,
             DefaultButton = ContentDialogButton.Close
         };
-        dialog.Resources["ContentDialogPadding"] = Application.Current.Resources["ItemDetailsDialogPadding"];
-        void ShowAction(Button button, bool available, Func<Task> action)
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dialog, "View details");
+        dialog.Resources["ContentDialogPadding"] = styles["ItemDetailsDialogPadding"];
+        dialog.Resources["ContentDialogMinWidth"] = styles["ItemDetailsDialogWidth"];
+        dialog.Resources["ContentDialogMaxWidth"] = styles["ItemDetailsDialogWidth"];
+        dialog.Resources["ContentDialogTopOverlay"] = styles["AuthenticationTransparentBrush"];
+        content.HeaderClose.Click += (_, _) => dialog.Hide();
+        Func<Task>? nextAction = null;
+        void OpenAfterClose(Button button, Func<Task> action)
         {
-            if (!available) return;
-            button.Visibility = Visibility.Visible;
-            button.Click += async (_, _) => { dialog.Hide(); await action(); };
+            button.Click += (_, _) =>
+            {
+                nextAction = action;
+                dialog.Hide();
+            };
         }
+        content.CopyUsername.Click += async (_, _) => await ViewModel.CopyUsernameAsync(id);
+        content.CopyPassword.Click += async (_, _) => await ViewModel.CopyPasswordAsync(id);
+        content.CopyUrl.Click += async (_, _) =>
+        {
+            content.ActionError.IsOpen = false;
+            try
+            {
+                await sensitiveClipboard.CopyAsync(item.Url, () => ViewModel.IsCurrentUnlock(version));
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception)
+            {
+                if (!ViewModel.IsCurrentUnlock(version)) return;
+                content.ActionError.Message = "Couldn't copy the URL. Try again.";
+                content.ActionError.IsOpen = true;
+            }
+        };
         TotpPanel? totpPanel = null;
         if (item.HasTotp)
         {
             if (!await EnsureTotpUnlockedAsync()) return;
             CloseTotpPanel();
-            totpPanel = activeTotpPanel = new TotpPanel(id, item.Title, item.Username);
+            totpPanel = activeTotpPanel = new TotpPanel(id);
             content.TotpHost.Content = totpPanel;
             content.TotpHost.Visibility = Visibility.Visible;
+            OpenAfterClose(totpPanel.DetailsManageButton, () => ManageTotpAsync(id));
         }
-        ShowAction(content.ManageTotp, item.HasTotp, () => ManageTotpAsync(id));
-        ShowAction(content.ViewPassword, item.HasPassword, () => ViewModel.RevealPasswordAsync(id));
-        ShowAction(content.ViewRecoveryCodes, item.HasRecoveryCodes, () => ViewModel.RevealRecoveryCodesAsync(id));
-        ShowAction(content.CopyRecoveryCodes, item.HasRecoveryCodes, () => CopyRecoveryCodesAsync(id));
-        ShowAction(content.ViewNotes, item.HasNotes, () => ViewModel.RevealNotesAsync(id));
-        try { await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(dialog, CancellationToken.None); }
+        OpenAfterClose(content.ViewPassword, () => ViewModel.RevealPasswordAsync(id));
+        OpenAfterClose(content.ViewRecoveryCodes, () => ViewModel.RevealRecoveryCodesAsync(id));
+        OpenAfterClose(content.CopyRecoveryCodes, () => CopyRecoveryCodesAsync(id));
+        OpenAfterClose(content.ViewNotes, () => ViewModel.RevealNotesAsync(id));
+        ContentDialogResult result;
+        try { result = await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(dialog, CancellationToken.None); }
         finally
         {
             totpPanel?.Dispose();
             if (activeTotpPanel == totpPanel) activeTotpPanel = null;
             content.TotpHost.Content = null;
         }
+        if (!ViewModel.IsCurrentUnlock(version)) return;
+        if (result == ContentDialogResult.Secondary) await OpenEditorAsync(id);
+        else if (nextAction is not null) await nextAction();
     }
 
     private async void SaveEditorButton_Click(object sender, RoutedEventArgs e) => await SaveEditorAsync();
@@ -1465,8 +1516,6 @@ public sealed partial class MainPage : Page
         ViewModel.Backup.BackupPasswordError = ViewModel.Backup.ConfirmBackupPasswordError =
             ViewModel.Backup.SnapshotMasterPasswordError = ViewModel.Backup.SnapshotRestoreError = string.Empty;
         ViewModel.Backup.BackupPassword = ViewModel.Backup.ConfirmBackupPassword = string.Empty;
-        SnapshotMasterPassword.Password = string.Empty;
-        SnapshotPreviousMasterPassword.Password = string.Empty;
     }
 
     private async void CopyUsernameRowButton_Click(object sender, RoutedEventArgs e)
@@ -1592,26 +1641,4 @@ public sealed partial class MainPage : Page
 
     private async void PreviewCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.PreviewCsvAsync();
     private async void ImportCsvButton_Click(object sender, RoutedEventArgs e) => await ViewModel.Backup.ImportCsvAsync();
-
-    private async void RestoreSnapshotButton_Click(object sender, RoutedEventArgs e)
-    {
-        bool restored;
-        try { restored = await ViewModel.Backup.RestoreSnapshotAsync(SnapshotMasterPassword.Password, SnapshotPreviousMasterPassword.Password); }
-        finally
-        {
-            if (ViewModel.Backup.SnapshotRestoreCanceled)
-            {
-                SnapshotMasterPassword.Password = string.Empty;
-                SnapshotPreviousMasterPassword.Password = string.Empty;
-            }
-        }
-        if (!restored) return;
-        await ViewModel.LockCommand.ExecuteAsync(null);
-        ClearEditor();
-        ClearSettingsInputs();
-        ClearBackupInputs();
-        ApplyShellState();
-        FocusCurrentAuthenticationStep();
-    }
-
 }

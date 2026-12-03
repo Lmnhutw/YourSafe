@@ -41,7 +41,7 @@ internal static class TotpConfigurationDialog
         var secret = content.Secret;
         secret.Password = setupKey;
         setupKey = string.Empty;
-        content.SecretHeader.Content = HeaderWithHelp("Secret key", "Can't scan the QR code? Choose manual setup on the website and copy its key here. This private string of letters and numbers is the secret key, not the changing verification code.", "HelpTotpSecret");
+        content.SecretHeader.Content = HeaderWithHelp("Secret key", "Can't scan the QR code? Choose manual setup on the website and copy its key here. This private string of letters and numbers is the secret key, not the changing authenticator code.", "HelpTotpSecret");
         content.UriHeader.Content = HeaderWithHelp("Setup link", "Paste a link starting with otpauth://totp/. It contains the secret and settings from the QR code. An ordinary website URL won't work. If no link is available, choose Enter a setup key.", "HelpTotpUri");
         content.IssuerHeader.Content = HeaderWithHelp("Website or service (optional)", "Issuer means the service that gave you the key, such as Google or GitHub. This label helps you recognize the account; it doesn't change the code.", "HelpTotpIssuer");
         content.PeriodHeader.Content = HeaderWithHelp("Code refresh interval (seconds)", "Match the website's interval, usually 30 seconds.", "HelpTotpPeriod");
@@ -67,7 +67,7 @@ internal static class TotpConfigurationDialog
         var periodError = content.PeriodError;
         var dialog = new AppContentDialog
         {
-            Title = existing is null ? "Add verification code" : "Edit verification code",
+            Title = existing is null ? "Add authenticator code" : "Edit authenticator code",
             Content = content,
             PrimaryButtonText = "Apply", CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary

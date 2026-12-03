@@ -121,6 +121,18 @@
 		<Style x:Key="VaultDataRowContainerStyle" BasedOn="{StaticResource VaultTableItemContainerStyle}" TargetType="ListViewItem">
 			<Setter Property="BorderThickness" Value="0" />
 		</Style>
+		<DataTemplate x:Key="SnapshotRestoreForm">
+			<StackPanel Spacing="8">
+				<TextBlock x:Name="SnapshotRestoreSummary" TextWrapping="Wrap" />
+				<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Enter your current Master Password. If the snapshot used a different password, enter it in the second field." />
+				<PasswordBox x:Name="SnapshotMasterPassword" AutomationProperties.AutomationId="TxtSnapshotMasterPassword"
+				AutomationProperties.Name="Master Password for snapshot restore" Header="Current Master Password" />
+				<TextBlock x:Name="SnapshotCurrentPasswordError" AutomationProperties.AutomationId="SnapshotCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+				<PasswordBox x:Name="SnapshotPreviousMasterPassword" AutomationProperties.AutomationId="TxtSnapshotPreviousMasterPassword"
+				AutomationProperties.Name="Snapshot Master Password if different" Header="Snapshot Master Password (if different)" />
+				<TextBlock x:Name="SnapshotRestoreError" AutomationProperties.AutomationId="SnapshotRestoreError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+			</StackPanel>
+		</DataTemplate>
 	</Page.Resources>
 
 	<Page.KeyboardAccelerators>
@@ -622,10 +634,10 @@
 																<ColumnDefinition Width="Auto" />
 															</Grid.ColumnDefinitions>
 															<TextBlock VerticalAlignment="Center" Text="••••••••" AutomationProperties.Name="2FA saved" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasTotp), Mode=OneTime}" />
-															<Button Grid.Column="1" Style="{StaticResource VaultRowIconButtonStyle}" HorizontalAlignment="Right" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('ViewTotp', Id)}" AutomationProperties.Name="View verification code" ToolTipService.ToolTip="View verification code" Tag="{x:Bind Id}" Click="ViewTotpRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasTotp), Mode=OneTime}">
+															<Button Grid.Column="1" Style="{StaticResource VaultRowIconButtonStyle}" HorizontalAlignment="Right" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('ViewTotp', Id)}" AutomationProperties.Name="View authenticator code" ToolTipService.ToolTip="View authenticator code" Tag="{x:Bind Id}" Click="ViewTotpRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasTotp), Mode=OneTime}">
 																<FontIcon Glyph="&#xE890;" />
 															</Button>
-															<Button Grid.Column="2" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyTotp', Id)}" AutomationProperties.Name="Copy verification code" ToolTipService.ToolTip="Copy verification code" Tag="{x:Bind Id}" Click="CopyTotpRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasTotp), Mode=OneTime}">
+															<Button Grid.Column="2" AutomationProperties.AutomationId="{x:Bind local:MainPage.ItemAutomationId('CopyTotp', Id)}" AutomationProperties.Name="Copy authenticator code" ToolTipService.ToolTip="Copy authenticator code" Tag="{x:Bind Id}" Click="CopyTotpRowButton_Click" Visibility="{x:Bind local:MainPage.BoolToVisibility(HasTotp), Mode=OneTime}">
 																<FontIcon Glyph="&#xE8C8;" />
 															</Button>
 														</Grid>
@@ -877,7 +889,7 @@
 						<StackPanel Margin="24" Spacing="24">
 							<StackPanel Spacing="4">
 								<TextBlock x:Name="EditorTitle" AutomationProperties.AutomationId="TxtEditorPageTitle" Style="{StaticResource PasswordToolPageTitleStyle}" Text="Add item" />
-								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Save a password, verification codes, recovery codes, and account details." />
+								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Save a password, authenticator codes, recovery codes, and account details." />
 							</StackPanel>
 							<Grid x:Name="EditorSections" RowSpacing="16" SizeChanged="EditorSections_SizeChanged">
 								<Grid.RowDefinitions>
@@ -996,11 +1008,11 @@
 												<FontIcon Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
 												<TextBlock Text="Authenticator" Style="{StaticResource EditorSectionTitleStyle}" VerticalAlignment="Center" />
 												<TextBlock Text="Optional" Style="{StaticResource PasswordToolHintStyle}" VerticalAlignment="Center" />
-												<Button Style="{StaticResource SubtleButtonStyle}" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="2" AutomationProperties.AutomationId="BtnEditorAuthenticatorHelp" AutomationProperties.Name="About the account Authenticator" AutomationProperties.HelpText="Add the website's Authenticator setup key or setup link to generate its verification codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." GotFocus="EditorHelp_GotFocus" LostFocus="EditorHelp_LostFocus" Click="EditorHelp_Click">
+												<Button Style="{StaticResource SubtleButtonStyle}" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="2" AutomationProperties.AutomationId="BtnEditorAuthenticatorHelp" AutomationProperties.Name="About the account Authenticator" AutomationProperties.HelpText="Add the website's Authenticator setup key or setup link to generate its authenticator codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." GotFocus="EditorHelp_GotFocus" LostFocus="EditorHelp_LostFocus" Click="EditorHelp_Click">
 										<FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 										<ToolTipService.ToolTip>
 										<ToolTip>
-										<TextBlock MaxWidth="300" TextWrapping="Wrap" Text="Add the website's Authenticator setup key or setup link to generate its verification codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." />
+										<TextBlock MaxWidth="300" TextWrapping="Wrap" Text="Add the website's Authenticator setup key or setup link to generate its authenticator codes. This is optional and separate from your YourSafe sign-in Authenticator. Changes are kept when you save the item." />
 										</ToolTip>
 										</ToolTipService.ToolTip>
 										</Button>
@@ -1026,7 +1038,7 @@
 												<HyperlinkButton x:Name="EditorTotpButton" AutomationProperties.AutomationId="BtnEditorTotp" Click="EditTotpButton_Click" Content="Advanced setup" Padding="0,4" FontSize="12" HorizontalAlignment="Left" />
 												<Button x:Name="EditorRemoveTotpButton" Grid.Column="1" MinHeight="32"
 												        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="1"
-												        AutomationProperties.AutomationId="BtnRemoveTotp" AutomationProperties.Name="Remove verification code" Click="RemoveTotpButton_Click" Content="Remove" Visibility="Collapsed" />
+												        AutomationProperties.AutomationId="BtnRemoveTotp" AutomationProperties.Name="Remove authenticator code" Click="RemoveTotpButton_Click" Content="Remove" Visibility="Collapsed" />
 											</Grid>
 										</StackPanel>
 									</Border>
@@ -1735,7 +1747,7 @@
 										   Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Backup.Snapshots.Count), Mode=OneWay}" />
 								<ListView AutomationProperties.AutomationId="ListLocalSnapshots" AutomationProperties.Name="Local snapshots"
 										  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-										  ItemsSource="{x:Bind ViewModel.Backup.Snapshots}" SelectedItem="{x:Bind ViewModel.Backup.SelectedSnapshot, Mode=TwoWay}">
+										  ItemsSource="{x:Bind ViewModel.Backup.Snapshots}" SelectionMode="None">
 									<ListView.ItemContainerStyle>
 										<Style TargetType="ListViewItem">
 											<Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -1757,26 +1769,12 @@
 														<TextBlock FontWeight="SemiBold" Text="{x:Bind SecurityStateLabel}" TextWrapping="Wrap" />
 														<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind local:MainPage.BackupSnapshotDate(CreatedAtUtc)}" />
 													</StackPanel>
-													<Button Grid.Column="2" Tag="{x:Bind}" Content="Select" VerticalAlignment="Center" Click="SelectBackupSnapshot_Click" />
+												<Button Grid.Column="2" Tag="{x:Bind}" AutomationProperties.AutomationId="{x:Bind Id}" Content="Select" VerticalAlignment="Center" Click="SelectBackupSnapshot_Click" />
 												</Grid>
 											</Border>
 										</DataTemplate>
 									</ListView.ItemTemplate>
 								</ListView>
-								<Border Style="{StaticResource BackupFileDropStyle}" Padding="14">
-									<StackPanel Spacing="8">
-										<TextBlock Text="Restore selected snapshot" FontWeight="SemiBold" />
-										<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Enter your current Master Password. If the snapshot used a different password, enter it in the second field." />
-										<PasswordBox x:Name="SnapshotMasterPassword" AutomationProperties.AutomationId="TxtSnapshotMasterPassword"
-													 AutomationProperties.Name="Master Password for snapshot restore" Header="Current Master Password" />
-										<TextBlock x:Name="SnapshotCurrentPasswordError" AutomationProperties.AutomationId="SnapshotCurrentPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-										<PasswordBox x:Name="SnapshotPreviousMasterPassword" AutomationProperties.AutomationId="TxtSnapshotPreviousMasterPassword"
-													 AutomationProperties.Name="Snapshot Master Password if different" Header="Snapshot Master Password (if different)" />
-										<TextBlock x:Name="SnapshotRestoreError" AutomationProperties.AutomationId="SnapshotRestoreError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-										<Button AutomationProperties.AutomationId="BtnRestoreSnapshot" HorizontalAlignment="Right" Click="RestoreSnapshotButton_Click"
-												IsEnabled="{x:Bind local:MainPage.HasSelection(ViewModel.Backup.SelectedSnapshot), Mode=OneWay}" Content="Restore selected snapshot" />
-									</StackPanel>
-								</Border>
 							</StackPanel>
 						</Border>
 					</StackPanel>

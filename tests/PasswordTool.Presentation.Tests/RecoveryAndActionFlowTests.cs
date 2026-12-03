@@ -924,7 +924,7 @@ public sealed class RecoveryAndActionFlowTests
             var picker = new Picker();
             var mapper = new UserErrorMapper();
             Shell = new(Flow, workspace, null!, new SettingsViewModel(Flow, mapper),
-                new BackupViewModel(Flow, picker, Dialogs, mapper, workspace), new SecurityCheckViewModel(Flow, mapper),
+                new BackupViewModel(Flow, picker, mapper, workspace), new SecurityCheckViewModel(Flow, mapper),
                 new TrashViewModel(Flow, Dialogs, mapper, workspace), new NavigationService(), clipboard ?? new Clipboard(), picker, mapper, Dialogs);
         }
 

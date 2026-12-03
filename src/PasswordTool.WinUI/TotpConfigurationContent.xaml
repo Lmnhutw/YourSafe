@@ -13,14 +13,14 @@
             <StackPanel x:Name="SecretField" x:FieldModifier="internal" Spacing="4">
                 <ContentPresenter x:Name="SecretHeader" x:FieldModifier="internal" />
                 <PasswordBox x:Name="Secret" x:FieldModifier="internal" PasswordRevealMode="Peek" MaxLength="4096"
-                             AutomationProperties.AutomationId="TxtTotpSecret" AutomationProperties.Name="Verification code secret key" />
+                             AutomationProperties.AutomationId="TxtTotpSecret" AutomationProperties.Name="Authenticator code secret key" />
                 <TextBlock x:Name="SecretError" x:FieldModifier="internal" Style="{StaticResource InputFieldErrorStyle}"
                            AutomationProperties.AutomationId="TxtTotpSecretError" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
             <StackPanel x:Name="UriField" x:FieldModifier="internal" Spacing="4" Visibility="Collapsed">
                 <ContentPresenter x:Name="UriHeader" x:FieldModifier="internal" />
                 <PasswordBox x:Name="Uri" x:FieldModifier="internal" PasswordRevealMode="Peek" MaxLength="4096"
-                             AutomationProperties.AutomationId="TxtTotpUri" AutomationProperties.Name="Verification code setup link" />
+                             AutomationProperties.AutomationId="TxtTotpUri" AutomationProperties.Name="Authenticator code setup link" />
                 <TextBlock x:Name="UriError" x:FieldModifier="internal" Style="{StaticResource InputFieldErrorStyle}"
                            AutomationProperties.AutomationId="TxtTotpUriError" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
