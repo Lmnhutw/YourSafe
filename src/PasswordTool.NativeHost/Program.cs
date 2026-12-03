@@ -9,6 +9,9 @@ using PasswordTool.Autofill.Transport;
 if (!OperatingSystem.IsWindows()) return 1;
 // The browser enforces the manifest's extension allowlist. Never trust JSON for peer identity.
 if (args.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(args[0], "^chrome-extension://[a-p]{32}/?$")) return 1;
+#if !DEBUG
+using var installerGuard = new Mutex(false, @"Local\PasswordTool.NativeHost.Release");
+#endif
 using var input = new LookaheadInput(Console.OpenStandardInput());
 using var output = Console.OpenStandardOutput();
 try

@@ -516,6 +516,7 @@ function Assert-InstallerTemplateContract {
         OutputDir = '{#OutputDir}'
         OutputBaseFilename = 'YourSafe-setup'
         UsePreviousAppDir = 'yes'
+        AppMutex = 'Local\PasswordTool.WinUI.SingleInstance,Local\PasswordTool.NativeHost.Release'
     }
     foreach ($entry in $expectedSetup.GetEnumerator()) {
         if (-not $setup.ContainsKey($entry.Key) -or $setup[$entry.Key] -cne $entry.Value) {
@@ -541,7 +542,7 @@ function Assert-InstallerTemplateContract {
     if (@(Get-InnoSectionLines -Lines $lines -SectionName 'UninstallDelete').Count -ne 0) {
         throw 'Inno Setup must not delete vault data or any path outside the application binaries.'
     }
-    $registryLines = @(Get-InnoSectionLines -Lines $lines -SectionName 'Registry')
+    $registryLines = @(Get-InnoSectionLines -Lines $lines -SectionName 'Registry' | Where-Object { $_ -notmatch '^#(?:if Has(?:Chrome|Edge)Host|endif)$' })
     $expectedRegistry = @(
         'Root: HKCU32; Subkey: "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.yoursafe.autofill"; ValueType: string; ValueName: ""; ValueData: "{app}\yoursafe-native-chrome.json"',
         'Root: HKCU32; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.yoursafe.autofill"; ValueType: string; ValueName: ""; ValueData: "{app}\yoursafe-native-chrome.json"',

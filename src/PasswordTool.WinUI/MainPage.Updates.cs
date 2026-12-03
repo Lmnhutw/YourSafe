@@ -17,15 +17,14 @@ public sealed partial class MainPage
     private void InitializeUpdateChecks()
     {
         var installed = ReleaseUpdateCheck.InstalledVersion;
+        InstalledVersionText.Text = $"Current version {installed}";
         if (installed == new Version(0, 0, 0))
         {
-            InstalledVersionText.Text = "Development build";
+            InstalledVersionText.Text += " (development)";
             CheckUpdatesButton.IsEnabled = DailyUpdateToggle.IsEnabled = false;
-            ShowUpdateCheckStatus("Update checks are available in versioned builds.");
             return;
         }
 
-        InstalledVersionText.Text = $"Installed version: {installed}";
         updatePreferencesPath = Path.Combine(App.Services.GetRequiredService<VaultService>().StorageDirectory, "update-preferences.json");
         updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
         Loaded += async (_, _) =>
