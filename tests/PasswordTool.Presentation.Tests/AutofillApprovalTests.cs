@@ -11,8 +11,8 @@ public sealed class AutofillApprovalTests
     {
         using var fixture = new Fixture();
         var settings = new SettingsViewModel(fixture.Flow, new UserErrorMapper());
-        const string off = "Browser integration is off. Your browser cannot access saved accounts. Turn it on to enable autofill and verification codes.";
-        const string on = "Browser integration is on. Matching account names and usernames are shared with your extension. Passwords and verification codes require your approval each time.";
+        const string off = "Browser integration is off. Your browser cannot access saved accounts. Turn it on to enable autofill and authenticator codes.";
+        const string on = "Browser integration is on. Matching account names and usernames are shared with your extension. Passwords and authenticator codes require your approval each time.";
         var changes = new List<string?>();
         settings.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
         Assert.Equal(off, settings.BrowserIntegrationDescription);
