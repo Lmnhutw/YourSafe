@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Markup;
 using PasswordTool.Presentation;
 using System.Runtime.CompilerServices;
 
@@ -14,11 +13,7 @@ internal static class InlineValidation
     private static readonly ConditionalWeakTable<Control, string> originalHelpText = new();
     public static TextBlock CreateError(string automationId)
     {
-        var error = (TextBlock)XamlReader.Load("""
-            <TextBlock xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                       FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-            """);
+        var error = new TextBlock { Style = (Style)Application.Current.Resources["InputFieldErrorStyle"] };
         AutomationProperties.SetAutomationId(error, automationId);
         AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
         return error;

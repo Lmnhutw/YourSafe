@@ -19,7 +19,7 @@ public sealed partial class MainPage : Page
     public ShellViewModel ViewModel { get; } = App.Services.GetRequiredService<ShellViewModel>();
     private readonly ISystemLockMonitor systemLockMonitor = App.Services.GetRequiredService<ISystemLockMonitor>();
     private readonly ISensitiveClipboardService sensitiveClipboard = App.Services.GetRequiredService<ISensitiveClipboardService>();
-    private readonly IUserDialogService dialogs = App.Services.GetRequiredService<IUserDialogService>();
+    private readonly NavigationDialogService dialogs = App.Services.GetRequiredService<NavigationDialogService>();
     private readonly AutofillApprovalService autofillApproval = App.Services.GetRequiredService<AutofillApprovalService>();
     private readonly AppearanceService appearance = App.Services.GetRequiredService<AppearanceService>();
     private readonly PasswordGeneratorDialogService passwordGeneratorDialog = App.Services.GetRequiredService<PasswordGeneratorDialogService>();
@@ -203,6 +203,8 @@ public sealed partial class MainPage : Page
     private async void UnlockButton_Click(object sender, RoutedEventArgs e)
     {
         if (!UnlockButton.IsEnabled || recoveryWizardInProgress) return;
+        RecoverySuccessInfoBar.IsOpen = false;
+        InlineValidation.ClearError(ForgotMasterPasswordButton, TxtRecoveryFlowError);
         UnlockButton.IsEnabled = false;
         try
         {
@@ -216,16 +218,22 @@ public sealed partial class MainPage : Page
             else
             {
                 VaultUnlockResult? submitted = null;
-                var code = await dialogs.PromptTotpAsync(
-                    "Sign in", "Enter the current 6-digit code from your Authenticator app.",
-                    async (value, token) =>
+                string? code;
+                AuthenticationCard.Visibility = Visibility.Collapsed;
+                try
+                {
+                    code = await dialogs.PromptSignInVerificationAsync(async (value, token) =>
                     {
                         submitted = await ViewModel.SubmitUnlockAsync(password, value, token);
                         return new OperationResult(submitted.Success, submitted.Message);
                     });
+                }
+                finally { AuthenticationCard.Visibility = Visibility.Visible; }
+
                 if (code is null)
                 {
                     MasterPasswordInput.Password = string.Empty;
+                    FocusCurrentAuthenticationStep();
                     return;
                 }
                 if (submitted is null || !await ViewModel.CompleteSubmittedUnlockAsync(submitted)) return;
@@ -486,61 +494,57 @@ public sealed partial class MainPage : Page
         var lifetime = App.Services.GetRequiredService<DialogLifetime>();
         var generation = lifetime.Generation;
         var key = PasswordTool.Core.Services.RecoveryKeyService.Generate();
-        var text = new TextBlock { Text = key, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), IsTextSelectionEnabled = false };
-        var copy = new Button { Content = "Copy key securely" };
-        var countdown = new TextBlock { Text = "0", FontSize = 18, MinWidth = 28, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(countdown, "Seconds until clipboard clears");
+        var content = new SaveRecoveryKeyContent();
+        content.KeyText.Text = key;
+        content.CopyStatus.Text = "Auto-clears in 30s";
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         long copiedAt = 0;
         var closed = false;
         void UpdateCountdown(object? sender, object args)
         {
             var remaining = Math.Max(0, (int)Math.Ceiling(30 - Stopwatch.GetElapsedTime(copiedAt).TotalSeconds));
-            countdown.Text = remaining.ToString();
+            content.CopyStatus.Text = remaining > 0 ? $"Auto-clears in {remaining}s" : "Copy again if needed";
             if (remaining == 0)
-            {
                 timer.Stop();
-                copy.Content = "Copy key securely";
-            }
         }
         timer.Tick += UpdateCountdown;
-        copy.Click += async (_, _) =>
+        content.CopyButton.Click += async (_, _) =>
         {
-            if (closed || !copy.IsEnabled) return;
-            copy.IsEnabled = false;
+            if (closed || !content.CopyButton.IsEnabled) return;
+            content.CopyButton.IsEnabled = false;
             try
             {
                 var startedAt = Stopwatch.GetTimestamp();
-                await sensitiveClipboard.CopyAsync(text.Text,
+                await sensitiveClipboard.CopyAsync(key,
                     () => !closed && version == ViewModel.LifecycleVersion && lifetime.IsCurrent(generation));
                 if (closed) return;
                 copiedAt = startedAt;
-                copy.Content = "Copied";
                 timer.Stop();
                 UpdateCountdown(null, EventArgs.Empty);
                 timer.Start();
             }
-            catch (Exception) { if (!closed) copy.Content = "Copy failed — click to retry"; }
-            finally { if (!closed) copy.IsEnabled = true; }
+            catch (Exception)
+            {
+                if (!closed)
+                {
+                    timer.Stop();
+                    content.CopyStatus.Text = "Copy failed. Try again.";
+                }
+            }
+            finally { if (!closed) content.CopyButton.IsEnabled = true; }
         };
-        var saved = new CheckBox { Content = "I saved this key in a safe place outside this device." };
-        var panel = new StackPanel { Spacing = 16 };
-        panel.Children.Add(new TextBlock { Text = "This Recovery Key lets you reset your Master Password and Authenticator. Save it somewhere safe outside this device. After you confirm it is saved, your previous Recovery Key will stop working. Existing backups still use their original backup passwords.", TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(text);
-        var copyRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        copyRow.Children.Add(copy);
-        copyRow.Children.Add(countdown);
-        panel.Children.Add(copyRow);
-        panel.Children.Add(new TextBlock
+        var dialog = new AppContentDialog(AuthenticationDialogLayout.SaveRecoveryKey)
         {
-            Text = "YourSafe tries to clear the copied key after 30 seconds or when you close this dialog, unless another app has replaced the clipboard contents. Copy again to restart the timer.\n\nPaste with Ctrl+V. YourSafe asks Windows not to save the key in clipboard history. Other apps may still read or keep the key.",
-            TextWrapping = TextWrapping.Wrap
-        });
-        panel.Children.Add(saved);
-        var dialog = new AppContentDialog { Title = "Save your Recovery Key", Content = panel, PrimaryButtonText = "I've saved it", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false };
+            Content = content,
+            PrimaryButtonText = "I've saved it",
+            CloseButtonText = "Cancel",
+            IsPrimaryButtonEnabled = false
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dialog, "Save your Recovery Key");
+        content.CloseButton.Click += (_, _) => dialog.Hide();
         dialog.Closed += (_, _) => closed = true;
-        saved.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
-        saved.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
+        content.Saved.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
+        content.Saved.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
         var confirmed = false;
         try
         {
@@ -550,10 +554,10 @@ public sealed partial class MainPage : Page
         finally
         {
             closed = true;
-            copy.IsEnabled = false;
+            content.CopyButton.IsEnabled = false;
             timer.Stop();
             timer.Tick -= UpdateCountdown;
-            text.Text = string.Empty;
+            content.KeyText.Text = string.Empty;
             key = string.Empty;
             await sensitiveClipboard.ClearOwnedValueAsync();
         }
@@ -593,7 +597,9 @@ public sealed partial class MainPage : Page
 
     private async void ForgotMasterPasswordButton_Click(object sender, RoutedEventArgs e)
     {
-        if (recoveryWizardInProgress) return;
+        if (recoveryWizardInProgress || !UnlockButton.IsEnabled) return;
+        RecoverySuccessInfoBar.IsOpen = false;
+        InlineValidation.ClearError(ForgotMasterPasswordButton, TxtRecoveryFlowError);
         recoveryWizardInProgress = true;
         var recovery = new PasswordBox { Header = "Recovery Key" };
         var password = new PasswordBox { Header = "New Master Password" };
@@ -613,21 +619,15 @@ public sealed partial class MainPage : Page
         try
         {
             var entryVersion = ViewModel.LifecycleVersion;
-            var explanation = new AppContentDialog
+            var recoveryExplanation = new RecoveryExplanationContent();
+            var explanation = new AppContentDialog(AuthenticationDialogLayout.RecoveryExplanation)
             {
-                Title = "Forgot Master Password?",
-                Content = new TextBlock
-                {
-                    FontSize = 16,
-                    TextWrapping = TextWrapping.Wrap,
-                    Text = "YourSafe cannot show or retrieve your Master Password.\n\n"
-                        + "If you saved your Recovery Key, you can use it to create a new Master Password and set up a new Authenticator. Your saved vault items are kept.\n\n"
-                        + "You will also receive a replacement Recovery Key. Save it before finishing; you will then return to sign in. Without your current Recovery Key, your Master Password and Authenticator cannot be reset."
-                },
+                Content = recoveryExplanation,
                 PrimaryButtonText = "Enter Recovery Key",
-                CloseButtonText = "Back to sign in",
-                DefaultButton = ContentDialogButton.Close
+                CloseButtonText = "Back to sign in"
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(explanation, "Forgot Master Password?");
+            recoveryExplanation.CloseButton.Click += (_, _) => explanation.Hide();
             if (await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(explanation, CancellationToken.None) != ContentDialogResult.Primary
                 || entryVersion != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.Unlock) return;
             ViewModel.BeginRecoveryKeyReset();
@@ -679,38 +679,109 @@ public sealed partial class MainPage : Page
             newKey = await ConfirmRecoveryKeyAsync();
             if (newKey is null || version != ViewModel.LifecycleVersion) return;
             ViewModel.ConfirmRecoveryKeySaved(true);
-            var setup = ViewModel.CreateRecoveryAuthenticatorSetup();
-            var secret = setup.SecretBase32;
-            var qr = new Image { Width = 220, Height = 220, Source = await CreateQrBitmapAsync(setup.OtpAuthUri) };
-            var code = new SixDigitCodeInput();
-            var codeError = InlineValidation.CreateError("TxtRecoveryAuthenticatorError");
-            var resetError = InlineValidation.CreateError("TxtRecoveryResetError");
-            var authPanel = new StackPanel { Spacing = 12 };
-            authPanel.Children.Add(qr);
-            authPanel.Children.Add(code);
-            authPanel.Children.Add(codeError);
-            authPanel.Children.Add(resetError);
-            var authDialog = new AppContentDialog { Title = "Set up new Authenticator", Content = authPanel, PrimaryButtonText = "Reset credentials", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
-            code.CodeChanged += (_, _) => InlineValidation.ClearError(code, codeError);
+            AuthenticatorSetup? setup = ViewModel.CreateRecoveryAuthenticatorSetup();
+            var verification = new SignInVerificationContent();
+            verification.ShowRecoverySetup(await CreateQrBitmapAsync(setup.OtpAuthUri));
+            var code = verification.Input;
+            var codeError = verification.Error;
+            var resetError = verification.ResetError;
+            var authDialog = new AppContentDialog(AuthenticationDialogLayout.RecoveryAuthenticator)
+            {
+                Content = verification,
+                PrimaryButtonText = "Verify",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(authDialog, "Set up new Authenticator");
+            var authDialogClosed = false;
+            var codeVerified = false;
+            void RequireVerification()
+            {
+                codeVerified = false;
+                authDialog.PrimaryButtonText = "Verify";
+                verification.VerifiedMessage.Visibility = Visibility.Collapsed;
+            }
+            authDialog.Closed += (_, _) => authDialogClosed = true;
+            code.CodeChanged += (_, _) =>
+            {
+                InlineValidation.ClearError(code, codeError);
+                if (codeVerified) RequireVerification();
+            };
             authDialog.Opened += (_, _) => code.FocusFirst();
+            verification.RefreshQrButton.Click += async (_, _) =>
+            {
+                if (authDialogClosed || !authDialog.IsPrimaryButtonEnabled || !verification.RefreshQrButton.IsEnabled) return;
+                verification.RefreshQrButton.IsEnabled = false;
+                authDialog.IsPrimaryButtonEnabled = false;
+                code.IsEnabled = false;
+                try
+                {
+                    var replacement = ViewModel.CreateRecoveryAuthenticatorSetup();
+                    var qr = await CreateQrBitmapAsync(replacement.OtpAuthUri);
+                    if (authDialogClosed || version != ViewModel.LifecycleVersion) return;
+                    setup = replacement;
+                    verification.ShowRecoverySetup(qr);
+                    RequireVerification();
+                    code.Clear();
+                    InlineValidation.ClearError(code, resetError);
+                }
+                catch (Exception)
+                {
+                    if (!authDialogClosed && version == ViewModel.LifecycleVersion)
+                        InlineValidation.SetError(code, resetError, "Couldn't refresh the QR code. Try again.", selectInput: false);
+                }
+                finally
+                {
+                    if (!authDialogClosed && version == ViewModel.LifecycleVersion)
+                    {
+                        verification.RefreshQrButton.IsEnabled = true;
+                        authDialog.IsPrimaryButtonEnabled = true;
+                        code.IsEnabled = true;
+                        code.FocusFirst();
+                    }
+                }
+            };
             InlineValidation.AttachAsyncSubmit(authDialog, code, codeError, async token =>
             {
                 token.ThrowIfCancellationRequested();
-                InlineValidation.ClearError(code, resetError);
-                if (!await ViewModel.ValidateAuthenticatorSetupAsync(setup, code.Code))
-                    return new OperationResult(false, "The code could not be verified. Enter the current code from your Authenticator app.");
-                token.ThrowIfCancellationRequested();
+                if (setup is not { } currentSetup) return new OperationResult(false, string.Empty);
+                verification.RefreshQrButton.IsEnabled = false;
                 try
                 {
-                    await ViewModel.ResetWithRecoveryKeyAsync(new RecoveryKeyResetRequest(recovery.Password, password.Password, newKey, true, secret, code.Code), token);
+                    InlineValidation.ClearError(code, resetError);
+                    var value = code.Code;
+                    if (!codeVerified)
+                    {
+                        var valid = await ViewModel.ValidateAuthenticatorSetupAsync(currentSetup, value);
+                        token.ThrowIfCancellationRequested();
+                        if (!valid)
+                            return new OperationResult(false, "The code could not be verified. Enter the current code from your Authenticator app.");
+                        codeVerified = true;
+                        authDialog.PrimaryButtonText = "Reset credentials";
+                        verification.VerifiedMessage.Visibility = Visibility.Visible;
+                        return new OperationResult(false, string.Empty);
+                    }
+                    try
+                    {
+                        await ViewModel.ResetWithRecoveryKeyAsync(new RecoveryKeyResetRequest(recovery.Password, password.Password, newKey, true, currentSetup.SecretBase32, value), token);
+                    }
+                    catch (AuthenticatorVerificationException exception)
+                    {
+                        RequireVerification();
+                        return new OperationResult(false, exception.Message);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        InlineValidation.SetError(code, resetError, App.Services.GetRequiredService<IUserErrorMapper>().Map(exception), false);
+                        return new OperationResult(false, string.Empty);
+                    }
+                    return new OperationResult(true, string.Empty);
                 }
-                catch (AuthenticatorVerificationException exception) { return new OperationResult(false, exception.Message); }
-                catch (Exception exception) when (exception is not OperationCanceledException)
+                finally
                 {
-                    InlineValidation.SetError(code, resetError, App.Services.GetRequiredService<IUserErrorMapper>().Map(exception), false);
-                    return new OperationResult(false, string.Empty);
+                    if (!authDialogClosed && version == ViewModel.LifecycleVersion)
+                        verification.RefreshQrButton.IsEnabled = true;
                 }
-                return new OperationResult(true, string.Empty);
             });
             try
             {
@@ -718,12 +789,13 @@ public sealed partial class MainPage : Page
                 if (await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(authDialog, CancellationToken.None) != ContentDialogResult.Primary) return;
                 await ViewModel.LockCommand.ExecuteAsync(null);
                 ApplyShellState();
+                RecoverySuccessInfoBar.IsOpen = true;
             }
             finally
             {
-                secret = string.Empty;
+                setup = null;
                 code.Clear();
-                qr.Source = null;
+                verification.ClearRecoveryQr();
                 if (version != ViewModel.LifecycleVersion)
                 {
                     ViewModel.RefreshFlowState();
@@ -732,7 +804,13 @@ public sealed partial class MainPage : Page
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { await dialogs.ShowErrorAsync("Reset was not completed", "Check the Recovery Key, matching passwords, and current Authenticator code. No incomplete credential changes were saved."); }
+        catch (Exception)
+        {
+            var message = wizardVersion is null
+                ? "Couldn't open password recovery. Try again."
+                : "Couldn't finish password recovery. Try signing in or start recovery again.";
+            InlineValidation.SetError(ForgotMasterPasswordButton, TxtRecoveryFlowError, message, selectInput: false);
+        }
         finally
         {
             recovery.Password = password.Password = confirm.Password = string.Empty;
@@ -819,8 +897,8 @@ public sealed partial class MainPage : Page
         UnlockPanel.Visibility = Visibility.Collapsed;
         UnlockHeading.Text = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
         UnlockDescription.Text = ViewModel.IsSignedIn
-            ? "Enter your Master Password to unlock the vault."
-            : "Enter your Master Password and Authenticator code to sign in.";
+            ? "Enter your Master Password to unlock your local vault."
+            : "Enter your Master Password to unlock your local vault. Authenticator verification follows if enabled.";
         UnlockButton.Content = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UnlockButton, ViewModel.IsSignedIn ? "Unlock vault" : "Sign in");
 
@@ -859,7 +937,9 @@ public sealed partial class MainPage : Page
             }
         }
 
-        AuthenticationCard.MaxWidth = UnlockPanel.Visibility == Visibility.Visible ? 460 : 600;
+        var showingSignIn = UnlockPanel.Visibility == Visibility.Visible;
+        AuthenticationCard.Style = (Style)Application.Current.Resources[showingSignIn
+            ? "AuthenticationSignInCardStyle" : "AuthenticationSetupCardStyle"];
         ApplyRoute(ViewModel.CurrentRoute);
     }
 
@@ -1163,53 +1243,28 @@ public sealed partial class MainPage : Page
         var version = ViewModel.LifecycleVersion;
         var item = ViewModel.Vault.Items.FirstOrDefault(item => item.Id == id);
         if (item is null || !ViewModel.IsCurrentUnlock(version)) return;
-        var panel = new StackPanel { Spacing = 12 };
-        var details = new Grid { ColumnSpacing = 16, RowSpacing = 8 };
-        details.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        details.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        foreach (var (label, value) in new[]
-        {
-            ("Title", item.Title), ("Username", item.Username),
-            ("URL", item.Url), ("Updated", item.UpdatedDisplay)
-        })
-        {
-            var row = details.RowDefinitions.Count;
-            details.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var heading = new TextBlock { Text = label, Opacity = 0.7 };
-            var text = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(value) ? "—" : value,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true
-            };
-            Grid.SetRow(heading, row);
-            Grid.SetRow(text, row);
-            Grid.SetColumn(text, 1);
-            details.Children.Add(heading);
-            details.Children.Add(text);
-        }
-        panel.Children.Add(details);
+        var content = new ItemDetailsContent();
+        static string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+        content.TitleValue.Text = DisplayValue(item.Title);
+        content.UsernameValue.Text = DisplayValue(item.Username);
+        content.UrlValue.Text = DisplayValue(item.Url);
+        content.UpdatedValue.Text = DisplayValue(item.UpdatedDisplay);
         if (item.HasRecoveryCodes)
         {
-            panel.Children.Add(new TextBlock { Text = $"{item.RecoveryCodeCount} recovery codes saved" });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Use these recovery codes to regain access to this website or app account. To reset your YourSafe Master Password and Authenticator, use your Recovery Key.",
-                TextWrapping = TextWrapping.Wrap,
-                Opacity = 0.7
-            });
+            content.RecoveryCodeCount.Text = $"{item.RecoveryCodeCount} recovery codes saved";
+            content.RecoveryDetails.Visibility = Visibility.Visible;
         }
         var dialog = new AppContentDialog
         {
-            Title = "View details", Content = panel, CloseButtonText = "Close", CompactFooter = true,
+            Title = "View details", Content = content, CloseButtonText = "Close", CompactFooter = true,
             DefaultButton = ContentDialogButton.Close
         };
-        dialog.Resources["ContentDialogPadding"] = new Thickness(20, 16, 20, 16);
-        void View(string label, Func<Task> action)
+        dialog.Resources["ContentDialogPadding"] = Application.Current.Resources["ItemDetailsDialogPadding"];
+        void ShowAction(Button button, bool available, Func<Task> action)
         {
-            var button = new Button { Content = label };
+            if (!available) return;
+            button.Visibility = Visibility.Visible;
             button.Click += async (_, _) => { dialog.Hide(); await action(); };
-            panel.Children.Add(button);
         }
         TotpPanel? totpPanel = null;
         if (item.HasTotp)
@@ -1217,19 +1272,20 @@ public sealed partial class MainPage : Page
             if (!await EnsureTotpUnlockedAsync()) return;
             CloseTotpPanel();
             totpPanel = activeTotpPanel = new TotpPanel(id, item.Title, item.Username);
-            panel.Children.Add(totpPanel);
-            View("Manage verification code", () => ManageTotpAsync(id));
+            content.TotpHost.Content = totpPanel;
+            content.TotpHost.Visibility = Visibility.Visible;
         }
-        if (item.HasPassword) View("View password", () => ViewModel.RevealPasswordAsync(id));
-        if (item.HasRecoveryCodes) View("View recovery codes", () => ViewModel.RevealRecoveryCodesAsync(id));
-        if (item.HasRecoveryCodes) View("Copy recovery codes", () => CopyRecoveryCodesAsync(id));
-        if (item.HasNotes) View("View notes", () => ViewModel.RevealNotesAsync(id));
+        ShowAction(content.ManageTotp, item.HasTotp, () => ManageTotpAsync(id));
+        ShowAction(content.ViewPassword, item.HasPassword, () => ViewModel.RevealPasswordAsync(id));
+        ShowAction(content.ViewRecoveryCodes, item.HasRecoveryCodes, () => ViewModel.RevealRecoveryCodesAsync(id));
+        ShowAction(content.CopyRecoveryCodes, item.HasRecoveryCodes, () => CopyRecoveryCodesAsync(id));
+        ShowAction(content.ViewNotes, item.HasNotes, () => ViewModel.RevealNotesAsync(id));
         try { await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(dialog, CancellationToken.None); }
         finally
         {
             totpPanel?.Dispose();
             if (activeTotpPanel == totpPanel) activeTotpPanel = null;
-            panel.Children.Clear();
+            content.TotpHost.Content = null;
         }
     }
 

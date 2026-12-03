@@ -625,8 +625,17 @@ async function verifyStorage(browser, base) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => !document.querySelector('.storage-replay').disabled);
   await page.locator('.storage-replay').click();
-  const path = await page.locator('.storage-packet').evaluate(packet => ({ x: packet.style.getPropertyValue('--copy-x'), y: parseFloat(packet.style.getPropertyValue('--copy-y')) }));
-  assert.equal(path.x, '0px', 'mobile copy moves vertically');
+  const path = await page.locator('.storage-packet').evaluate(packet => {
+    const [animation] = packet.getAnimations();
+    animation.pause();
+    animation.currentTime = 0;
+    const start = packet.getBoundingClientRect();
+    animation.currentTime = 1200;
+    const end = packet.getBoundingClientRect();
+    animation.play();
+    return { x: end.x - start.x, y: end.y - start.y };
+  });
+  assert.equal(path.x, 0, 'mobile copy moves vertically');
   assert.ok(path.y > 0);
   await page.waitForFunction(() => !document.querySelector('.storage-figure').classList.contains('is-playing'));
   assert.deepEqual(errors, []);

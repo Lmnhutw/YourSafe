@@ -5,6 +5,9 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AuthenticationActionBrush" Color="#2563EB" />
+            <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="#1D4ED8" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#EEF2F6" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="#E9F1FF" />
@@ -19,6 +22,9 @@
             <SolidColorBrush x:Key="VaultTableHeaderBrush" Color="#F5F5F5" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AuthenticationActionBrush" Color="#2563EB" />
+            <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="#ADCFFF" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#202020" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#2B2B2B" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="#273956" />
@@ -33,6 +39,9 @@
             <SolidColorBrush x:Key="VaultTableHeaderBrush" Color="#333333" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="AuthenticationActionBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="{ThemeResource SystemColorHotlightColor}" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
@@ -52,6 +61,24 @@
     <Thickness x:Key="PasswordToolPagePadding">24</Thickness>
     <Thickness x:Key="PasswordToolCardPadding">24</Thickness>
     <CornerRadius x:Key="PasswordToolCardCornerRadius">12</CornerRadius>
+    <x:Double x:Key="VerificationDialogWidth">400</x:Double>
+    <x:Double x:Key="RecoveryExplanationDialogWidth">468</x:Double>
+    <x:Double x:Key="SaveRecoveryKeyDialogWidth">456</x:Double>
+    <Thickness x:Key="VerificationDialogPadding">28,28,28,0</Thickness>
+    <Thickness x:Key="RecoveryAuthenticatorDialogPadding">28,24,28,16</Thickness>
+    <Thickness x:Key="RecoveryDialogPadding">24,24,24,18</Thickness>
+    <Thickness x:Key="ItemDetailsDialogPadding">20,16,20,16</Thickness>
+    <Thickness x:Key="RecoveryAuthenticatorFooterPadding">28,10</Thickness>
+    <Thickness x:Key="VerificationFooterPadding">28,16,28,18</Thickness>
+    <x:Double x:Key="VerificationFooterRowSpacing">12</x:Double>
+    <x:Double x:Key="RecoveryAuthenticatorCancelMinWidth">88</x:Double>
+    <x:Double x:Key="RecoveryAuthenticatorPrimaryMinWidth">128</x:Double>
+    <x:Double x:Key="RecoveryExplanationButtonWidth">148</x:Double>
+    <x:Double x:Key="RecoveryFooterButtonHeight">32</x:Double>
+    <x:Double x:Key="RecoveryFooterButtonFontSize">12</x:Double>
+    <Thickness x:Key="RecoveryFooterButtonPadding">10,4</Thickness>
+    <SolidColorBrush x:Key="AuthenticationTransparentBrush" Color="Transparent" />
+    <Thickness x:Key="VerificationDialogSeparatorThickness">0</Thickness>
 
     <Style x:Key="PasswordToolPageTitleStyle" BasedOn="{StaticResource TitleTextBlockStyle}" TargetType="TextBlock">
         <Setter Property="TextWrapping" Value="Wrap" />
@@ -64,6 +91,114 @@
 
     <Style x:Key="PasswordToolHintStyle" BasedOn="{StaticResource PasswordToolDescriptionStyle}" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style x:Key="InputFieldErrorStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <DataTemplate x:Key="FieldHelpButtonTemplate">
+        <Button Style="{StaticResource SubtleButtonStyle}" Width="24" Height="24"
+                MinWidth="0" MinHeight="0" Padding="2" VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+            <FontIcon Glyph="&#xE946;" FontSize="14" />
+        </Button>
+    </DataTemplate>
+
+    <Style x:Key="AuthenticationTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="AuthenticationDescriptionStyle" BasedOn="{StaticResource PasswordToolDescriptionStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="19" />
+    </Style>
+
+    <Style x:Key="AuthenticationAccentButtonStyle" BasedOn="{StaticResource AccentButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource AuthenticationActionBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource AuthenticationActionTextBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="AuthenticationLineIconStyle" TargetType="Path">
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="StrokeThickness" Value="1.6" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    </Style>
+
+    <Style x:Key="AuthenticationRecoveryBackButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PasswordToolDividerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="AuthenticationRecoveryButtonStyle" BasedOn="{StaticResource AuthenticationAccentButtonStyle}" TargetType="Button">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" />
+                        <Path Style="{StaticResource AuthenticationLineIconStyle}" Width="13" Height="12"
+                              Stroke="{ThemeResource AuthenticationActionTextBrush}" Data="M1,6 H11 M7,2 L11,6 L7,10" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AuthenticationBackButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="11,6,12,6" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Style="{StaticResource AuthenticationLineIconStyle}" Width="13" Height="12"
+                              Stroke="{ThemeResource TextFillColorSecondaryBrush}" Data="M11,6 H1 M5,2 L1,6 L5,10" />
+                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AuthenticationDialogStyle" BasedOn="{StaticResource DefaultContentDialogStyle}" TargetType="ContentDialog">
+        <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <Style x:Key="AuthenticationRecoveryFooterStyle" TargetType="Grid">
+        <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+        <Setter Property="Padding" Value="24,12" />
+    </Style>
+
+    <Style x:Key="AuthenticationBadgeStyle" TargetType="Border">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Background" Value="{ThemeResource TrashRestoreBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TrashRestoreBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
     </Style>
 
     <Style x:Key="PasswordToolFormStyle" TargetType="StackPanel">
@@ -92,5 +227,15 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource PasswordToolCardCornerRadius}" />
+    </Style>
+
+    <Style x:Key="AuthenticationSetupCardStyle" TargetType="Border" BasedOn="{StaticResource PasswordToolCardStyle}">
+        <Setter Property="MaxWidth" Value="600" />
+        <Setter Property="Padding" Value="32" />
+    </Style>
+
+    <Style x:Key="AuthenticationSignInCardStyle" TargetType="Border" BasedOn="{StaticResource PasswordToolCardStyle}">
+        <Setter Property="MaxWidth" Value="{StaticResource VerificationDialogWidth}" />
+        <Setter Property="Padding" Value="28" />
     </Style>
 </ResourceDictionary>

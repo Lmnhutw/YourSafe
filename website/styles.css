@@ -1402,13 +1402,18 @@ code {
 }
 
 .storage-packet {
+  --packet-size: 32px;
+  --packet-start-x: 0px;
+  --packet-start-y: 16px;
+  --packet-end-x: calc(100% - var(--packet-size));
+  --packet-end-y: var(--packet-start-y);
   position: absolute;
-  left: 0;
-  top: 16px;
+  left: var(--packet-start-x);
+  top: var(--packet-start-y);
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--packet-size);
+  height: var(--packet-size);
   border-radius: 4px;
   background: var(--accent);
   color: var(--white);
@@ -1423,20 +1428,24 @@ code {
   0%,
   8% {
     opacity: 0;
-    transform: translate(0, 0);
+    left: var(--packet-start-x);
+    top: var(--packet-start-y);
   }
   16% {
     opacity: 1;
-    transform: translate(0, 0);
+    left: var(--packet-start-x);
+    top: var(--packet-start-y);
   }
   72%,
   85% {
     opacity: 1;
-    transform: translate(var(--copy-x, 0px), var(--copy-y, 0px));
+    left: var(--packet-end-x);
+    top: var(--packet-end-y);
   }
   100% {
     opacity: 0;
-    transform: translate(var(--copy-x, 0px), var(--copy-y, 0px));
+    left: var(--packet-end-x);
+    top: var(--packet-end-y);
   }
 }
 
@@ -2167,8 +2176,10 @@ details p {
   }
 
   .storage-packet {
-    top: 0;
-    left: 6px;
+    --packet-start-x: 6px;
+    --packet-start-y: 0px;
+    --packet-end-x: var(--packet-start-x);
+    --packet-end-y: calc(100% - var(--packet-size));
   }
 
   .storage-destination {

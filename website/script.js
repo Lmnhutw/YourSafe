@@ -266,15 +266,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 const storage = document.querySelector(".storage-figure");
-const storageTrack = storage.querySelector(".storage-track");
 const storagePacket = storage.querySelector(".storage-packet");
 const storageReplay = storage.querySelector(".storage-replay");
-
-new ResizeObserver(() => {
-  const vertical = window.matchMedia("(max-width: 680px)").matches;
-  storagePacket.style.setProperty("--copy-x", vertical ? "0px" : `${storageTrack.clientWidth - storagePacket.offsetWidth}px`);
-  storagePacket.style.setProperty("--copy-y", vertical ? `${storageTrack.clientHeight - storagePacket.offsetHeight}px` : "0px");
-}).observe(storageTrack);
 
 function playStorage() {
   if (reducedMotion.matches) return;

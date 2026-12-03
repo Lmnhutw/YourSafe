@@ -3,17 +3,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using PasswordTool.Core.Models;
 using PasswordTool.Presentation;
 using Windows.Foundation;
-using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace PasswordTool_WinUI;
 
 /// <summary>A live, secret-free view shared by the vault flyout and Details.</summary>
-internal sealed class TotpPanel : UserControl, IDisposable
+public sealed partial class TotpPanel : UserControl, IDisposable
 {
     private readonly AppFlowCoordinator flow = App.Services.GetRequiredService<AppFlowCoordinator>();
     private readonly ShellViewModel shell = App.Services.GetRequiredService<ShellViewModel>();
@@ -22,22 +20,10 @@ internal sealed class TotpPanel : UserControl, IDisposable
     private readonly bool compact;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer = new();
-    private readonly Grid code = new() { ColumnSpacing = 4, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock firstHalf = new() { FontSize = 32, FontFamily = new FontFamily("Consolas") };
-    private readonly TextBlock secondHalf = new() { FontSize = 32, FontFamily = new FontFamily("Consolas") };
-    private readonly TextBlock identity = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-    private readonly Path progress = (Path)XamlReader.Load("""
-        <Path xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Width="24" Height="24" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-        """);
-    private readonly Grid timeIndicator = new() { Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center };
     private readonly EllipseGeometry fullCountdown = new() { Center = new Point(12, 12), RadiusX = 12, RadiusY = 12 };
     private readonly PathGeometry countdownSector = new();
     private readonly LineSegment countdownEdge = new();
     private readonly ArcSegment countdownArc = new() { Point = new Point(12, 0), Size = new Size(12, 12), SweepDirection = SweepDirection.Clockwise };
-    private readonly SymbolIcon copyIcon = new(Symbol.Copy);
-    private readonly Button copy = new() { MinWidth = 36, MinHeight = 32, Padding = new Thickness(8, 4, 8, 4), IsEnabled = false };
     private TotpCodeResult? current;
     private bool busy;
     private bool copying;
@@ -45,8 +31,9 @@ internal sealed class TotpPanel : UserControl, IDisposable
     private int announcedSeconds = -1;
     private long copyFeedbackUntil;
 
-    public TotpPanel(Guid credentialId, string title, string username, bool compact = false, HyperlinkButton? manage = null)
+    internal TotpPanel(Guid credentialId, string title, string username, bool compact = false)
     {
+        InitializeComponent();
         this.credentialId = credentialId;
         this.compact = compact;
         version = shell.LifecycleVersion;
@@ -56,47 +43,18 @@ internal sealed class TotpPanel : UserControl, IDisposable
         sector.Segments.Add(countdownEdge);
         sector.Segments.Add(countdownArc);
         countdownSector.Figures.Add(sector);
-        var body = new StackPanel { Spacing = 8, MinWidth = compact ? 256 : 280, MaxWidth = compact ? 256 : 380 };
-        if (!compact)
+        if (compact)
         {
-            body.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            body.Children.Add(new TextBlock { Text = username, TextWrapping = TextWrapping.Wrap });
-            body.Children.Add(identity);
-            body.Children.Add(new TextBlock { Text = "Verification code" });
+            body.Style = (Style)Resources["CompactTotpPanelStyle"];
+            accountDetails.Visibility = Visibility.Collapsed;
+            ManageButton.Visibility = Visibility.Visible;
         }
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        code.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        code.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        code.Children.Add(firstHalf);
-        Grid.SetColumn(secondHalf, 1);
-        code.Children.Add(secondHalf);
-        row.Children.Add(code);
-        timeIndicator.Children.Add(progress);
-        Grid.SetColumn(timeIndicator, 1);
-        row.Children.Add(timeIndicator);
-        body.Children.Add(row);
-        var actions = new Grid { ColumnSpacing = 12 };
-        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (manage is not null) actions.Children.Add(manage);
-        copy.Content = copyIcon;
+        else
+        {
+            accountTitle.Text = title;
+            accountUsername.Text = username;
+        }
         ResetCopyFeedback();
-        Grid.SetColumn(copy, 1);
-        actions.Children.Add(copy);
-        body.Children.Add(actions);
-        body.Children.Add(status);
-        Content = body;
-        AutomationProperties.SetHelpText(code, "Current verification code");
-        AutomationProperties.SetAutomationId(code, "TxtTotpCode");
-        AutomationProperties.SetAutomationId(firstHalf, "TxtTotpCodeFirstHalf");
-        AutomationProperties.SetAutomationId(secondHalf, "TxtTotpCodeSecondHalf");
-        AutomationProperties.SetName(copy, "Copy current verification code securely");
-        AutomationProperties.SetAutomationId(copy, "BtnCopyTotp");
-        AutomationProperties.SetName(timeIndicator, "Verification code time remaining");
-        AutomationProperties.SetAutomationId(timeIndicator, "TotpTimeRemaining");
-        copy.Click += Copy_Click;
         timer.Tick += Tick;
         Loaded += async (_, _) =>
         {

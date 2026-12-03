@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Markup;
 using PasswordTool.Core.Models;
 using PasswordTool.Core.Services;
 using PasswordTool.Presentation;
@@ -14,14 +13,7 @@ internal static class TotpConfigurationDialog
 {
     private static StackPanel HeaderWithHelp(string label, string explanation, string helpId)
     {
-        var help = (Button)XamlReader.Load("""
-            <Button xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    Style="{StaticResource SubtleButtonStyle}" Width="24" Height="24"
-                    MinWidth="0" MinHeight="0" Padding="2" VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                <FontIcon Glyph="&#xE946;" FontSize="14" />
-            </Button>
-            """);
+        var help = (Button)((DataTemplate)Application.Current.Resources["FieldHelpButtonTemplate"]).LoadContent();
         var tooltip = new ToolTip { Content = new TextBlock { Text = explanation, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 } };
         ToolTipService.SetToolTip(help, tooltip);
         AutomationProperties.SetName(help, $"Help: {label}");
@@ -37,60 +29,49 @@ internal static class TotpConfigurationDialog
         };
     }
 
-    private static StackPanel FieldWithHelp(Control input, string label, string explanation, string helpId)
-    {
-        AutomationProperties.SetName(input, label);
-        return new StackPanel { Spacing = 4, Children = { HeaderWithHelp(label, explanation, helpId), input } };
-    }
-
     public static async Task<TotpConfiguration?> ShowAsync(TotpConfiguration? existing, string title, string username, string setupKey)
     {
         var shell = App.Services.GetRequiredService<ShellViewModel>();
         var version = shell.LifecycleVersion;
         if (!shell.IsCurrentNormalUnlock(version)) return null;
         var parser = App.Services.GetRequiredService<TotpService>();
-        var method = new RadioButtons { Header = HeaderWithHelp("Choose a method", "Get a setup key or link from the website's two-step verification settings.", "HelpTotpInputMethod"), Items = { "Enter a setup key", "Paste a setup link" }, SelectedIndex = 0 };
-        var secret = new PasswordBox { Password = setupKey, PasswordRevealMode = PasswordRevealMode.Peek, MaxLength = 4096 };
+        var content = new TotpConfigurationContent();
+        var method = content.Method;
+        method.Header = HeaderWithHelp("Choose a method", "Get a setup key or link from the website's two-step verification settings.", "HelpTotpInputMethod");
+        var secret = content.Secret;
+        secret.Password = setupKey;
         setupKey = string.Empty;
-        var secretField = FieldWithHelp(secret, "Secret key", "Can't scan the QR code? Choose manual setup on the website and copy its key here. This private string of letters and numbers is the secret key, not the changing verification code.", "HelpTotpSecret");
-        var secretError = InlineValidation.CreateError("TxtTotpSecretError");
-        secretField.Children.Add(secretError);
-        var uri = new PasswordBox { PasswordRevealMode = PasswordRevealMode.Peek, MaxLength = 4096 };
-        var uriField = FieldWithHelp(uri, "Setup link", "Paste a link starting with otpauth://totp/. It contains the secret and settings from the QR code. An ordinary website URL won't work. If no link is available, choose Enter a setup key.", "HelpTotpUri");
-        var uriError = InlineValidation.CreateError("TxtTotpUriError");
-        uriField.Children.Add(uriError);
-        uriField.Visibility = Visibility.Collapsed;
-        var issuer = new TextBox { Text = existing?.Issuer ?? title, MaxLength = 4096 };
-        var issuerField = FieldWithHelp(issuer, "Website or service (optional)", "Issuer means the service that gave you the key, such as Google or GitHub. This label helps you recognize the account; it doesn't change the code.", "HelpTotpIssuer");
-        var account = new TextBox { Header = "Account name", Text = existing?.AccountName ?? username, MaxLength = 4096 };
-        var algorithm = new AppComboBox { Header = "Algorithm", ItemsSource = Enum.GetValues<TotpAlgorithm>(), SelectedItem = existing?.Algorithm ?? TotpAlgorithm.Sha1 };
-        var digits = new AppComboBox { Header = "Digits", ItemsSource = new[] { 6, 8 }, SelectedItem = existing?.Digits ?? 6 };
-        var algorithmError = InlineValidation.CreateError("TxtTotpAlgorithmError");
-        var digitsError = InlineValidation.CreateError("TxtTotpDigitsError");
-        var period = new TextBox { Text = (existing?.Period ?? 30).ToString(CultureInfo.InvariantCulture), MaxLength = 10 };
-        var periodField = FieldWithHelp(period, "Code refresh interval (seconds)", "Match the website's interval, usually 30 seconds.", "HelpTotpPeriod");
-        var periodError = InlineValidation.CreateError("TxtTotpPeriodError");
-        periodField.Children.Add(periodError);
-        var advancedBody = new StackPanel { Spacing = 12, Children = { algorithm, algorithmError, digits, digitsError, periodField } };
-        var advanced = new Expander { Header = "Advanced settings", Content = advancedBody, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var manual = new StackPanel { Spacing = 12, Children = { issuerField, account, advanced } };
-        var review = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        var body = new StackPanel { Spacing = 12, MinWidth = 320, MaxWidth = 420, Children = { method, secretField, uriField, manual, review } };
+        content.SecretHeader.Content = HeaderWithHelp("Secret key", "Can't scan the QR code? Choose manual setup on the website and copy its key here. This private string of letters and numbers is the secret key, not the changing verification code.", "HelpTotpSecret");
+        content.UriHeader.Content = HeaderWithHelp("Setup link", "Paste a link starting with otpauth://totp/. It contains the secret and settings from the QR code. An ordinary website URL won't work. If no link is available, choose Enter a setup key.", "HelpTotpUri");
+        content.IssuerHeader.Content = HeaderWithHelp("Website or service (optional)", "Issuer means the service that gave you the key, such as Google or GitHub. This label helps you recognize the account; it doesn't change the code.", "HelpTotpIssuer");
+        content.PeriodHeader.Content = HeaderWithHelp("Code refresh interval (seconds)", "Match the website's interval, usually 30 seconds.", "HelpTotpPeriod");
+        var uri = content.Uri;
+        var issuer = content.Issuer;
+        issuer.Text = existing?.Issuer ?? title;
+        var account = content.Account;
+        account.Text = existing?.AccountName ?? username;
+        var algorithm = content.Algorithm;
+        algorithm.ItemsSource = Enum.GetValues<TotpAlgorithm>();
+        algorithm.SelectedItem = existing?.Algorithm ?? TotpAlgorithm.Sha1;
+        var digits = content.Digits;
+        digits.ItemsSource = new[] { 6, 8 };
+        digits.SelectedItem = existing?.Digits ?? 6;
+        var period = content.Period;
+        period.Text = (existing?.Period ?? 30).ToString(CultureInfo.InvariantCulture);
+        var advanced = content.Advanced;
+        var review = content.Review;
+        var secretError = content.SecretError;
+        var uriError = content.UriError;
+        var algorithmError = content.AlgorithmError;
+        var digitsError = content.DigitsError;
+        var periodError = content.PeriodError;
         var dialog = new AppContentDialog
         {
             Title = existing is null ? "Add verification code" : "Edit verification code",
-            Content = new ScrollViewer { Content = body, MaxHeight = 520, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+            Content = content,
             PrimaryButtonText = "Apply", CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary
         };
-        AutomationProperties.SetAutomationId(secret, "TxtTotpSecret");
-        AutomationProperties.SetAutomationId(uri, "TxtTotpUri");
-        AutomationProperties.SetName(secret, "Verification code secret key");
-        AutomationProperties.SetName(uri, "Verification code setup link");
-        AutomationProperties.SetAutomationId(method, "TotpInputMethod");
-        AutomationProperties.SetAutomationId(period, "TxtTotpPeriod");
-        AutomationProperties.SetAutomationId(issuer, "TxtTotpIssuer");
-        AutomationProperties.SetAutomationId(advanced, "TotpWebsiteSettings");
         TotpConfiguration? parsed = null;
         void ClearErrors()
         {
@@ -147,8 +128,8 @@ internal static class TotpConfigurationDialog
         method.SelectionChanged += (_, _) =>
         {
             var importing = method.SelectedIndex == 1;
-            secretField.Visibility = manual.Visibility = importing ? Visibility.Collapsed : Visibility.Visible;
-            uriField.Visibility = review.Visibility = importing ? Visibility.Visible : Visibility.Collapsed;
+            content.SecretField.Visibility = content.Manual.Visibility = importing ? Visibility.Collapsed : Visibility.Visible;
+            content.UriField.Visibility = review.Visibility = importing ? Visibility.Visible : Visibility.Collapsed;
             parsed = null;
             ClearErrors();
             review.Text = string.Empty;
@@ -171,7 +152,6 @@ internal static class TotpConfigurationDialog
             issuer.Text = account.Text = review.Text = string.Empty;
             parsed = null;
             existing = null;
-            body.Children.Clear();
         }
     }
 }

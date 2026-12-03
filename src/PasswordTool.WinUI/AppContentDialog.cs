@@ -3,14 +3,61 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace PasswordTool_WinUI;
 
+internal enum AuthenticationDialogLayout
+{
+    Verification,
+    RecoveryAuthenticator,
+    RecoveryExplanation,
+    SaveRecoveryKey
+}
+
 internal sealed class AppContentDialog : ContentDialog
 {
+    private readonly AuthenticationDialogLayout? authenticationLayout;
+
     public bool CompactFooter { get; init; }
     public bool CenterTitle { get; init; }
+
+    public AppContentDialog() { }
+
+    public AppContentDialog(AuthenticationDialogLayout layout)
+    {
+        authenticationLayout = layout;
+        var styles = Application.Current.Resources;
+        var verification = layout is AuthenticationDialogLayout.Verification or AuthenticationDialogLayout.RecoveryAuthenticator;
+        Style = (Style)styles["AuthenticationDialogStyle"];
+        PrimaryButtonStyle = (Style)styles[layout == AuthenticationDialogLayout.RecoveryExplanation
+            ? "AuthenticationRecoveryButtonStyle" : "AuthenticationAccentButtonStyle"];
+        CloseButtonStyle = (Style)styles[layout == AuthenticationDialogLayout.Verification
+            ? "AuthenticationBackButtonStyle" : "AuthenticationRecoveryBackButtonStyle"];
+        var width = styles[verification ? "VerificationDialogWidth"
+            : layout == AuthenticationDialogLayout.SaveRecoveryKey ? "SaveRecoveryKeyDialogWidth" : "RecoveryExplanationDialogWidth"];
+        Resources["ContentDialogMinWidth"] = width;
+        Resources["ContentDialogMaxWidth"] = width;
+        Resources["ContentDialogPadding"] = styles[layout switch
+        {
+            AuthenticationDialogLayout.Verification => "VerificationDialogPadding",
+            AuthenticationDialogLayout.RecoveryAuthenticator => "RecoveryAuthenticatorDialogPadding",
+            _ => "RecoveryDialogPadding"
+        }];
+        Resources["ContentDialogTopOverlay"] = styles["AuthenticationTransparentBrush"];
+
+        if (layout == AuthenticationDialogLayout.Verification)
+        {
+            Resources["ContentDialogSeparatorThickness"] = styles["VerificationDialogSeparatorThickness"];
+            Resources["ContentDialogSmokeFill"] = styles["AuthenticationTransparentBrush"];
+        }
+    }
 
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
+        if (authenticationLayout is { } layout)
+        {
+            ApplyAuthenticationLayout(layout);
+            return;
+        }
+
         if (CenterTitle && GetTemplateChild("Title") is ContentControl title)
         {
             title.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -40,5 +87,55 @@ internal sealed class AppContentDialog : ContentDialog
                 _ => 2
             };
         }
+    }
+
+    private void ApplyAuthenticationLayout(AuthenticationDialogLayout layout)
+    {
+        if (GetTemplateChild("ContentScrollViewer") is ScrollViewer scroll)
+            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+
+        if (GetTemplateChild("CommandSpace") is not Grid footer
+            || GetTemplateChild("PrimaryButton") is not Button primary
+            || GetTemplateChild("CloseButton") is not Button close) return;
+
+        var styles = Application.Current.Resources;
+        close.HorizontalAlignment = HorizontalAlignment.Left;
+        if (layout != AuthenticationDialogLayout.Verification)
+        {
+            footer.Style = (Style)styles["AuthenticationRecoveryFooterStyle"];
+            footer.ClearValue(Panel.BackgroundProperty);
+            footer.ClearValue(Grid.PaddingProperty);
+            if (layout == AuthenticationDialogLayout.RecoveryAuthenticator)
+            {
+                footer.Padding = (Thickness)styles["RecoveryAuthenticatorFooterPadding"];
+                close.MinWidth = (double)styles["RecoveryAuthenticatorCancelMinWidth"];
+                primary.MinWidth = (double)styles["RecoveryAuthenticatorPrimaryMinWidth"];
+            }
+            Grid.SetColumn(close, 0);
+            Grid.SetColumn(primary, footer.ColumnDefinitions.Count - 1);
+            primary.HorizontalAlignment = HorizontalAlignment.Right;
+            foreach (var button in new[] { close, primary })
+            {
+                if (layout == AuthenticationDialogLayout.RecoveryExplanation)
+                    button.Width = (double)styles["RecoveryExplanationButtonWidth"];
+                button.Height = button.MinHeight = (double)styles["RecoveryFooterButtonHeight"];
+                button.Padding = (Thickness)styles["RecoveryFooterButtonPadding"];
+                button.FontSize = (double)styles["RecoveryFooterButtonFontSize"];
+            }
+            close.TabIndex = 0;
+            primary.TabIndex = 1;
+            return;
+        }
+
+        footer.Padding = (Thickness)styles["VerificationFooterPadding"];
+        footer.RowSpacing = (double)styles["VerificationFooterRowSpacing"];
+        footer.RowDefinitions.Clear();
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumnSpan(primary, footer.ColumnDefinitions.Count);
+        Grid.SetColumn(close, 0);
+        Grid.SetRow(close, 1);
+        primary.TabIndex = 0;
+        close.TabIndex = 1;
     }
 }

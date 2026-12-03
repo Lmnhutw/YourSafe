@@ -1,0 +1,107 @@
+<UserControl
+    x:Class="PasswordTool_WinUI.SaveRecoveryKeyContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="RecoveryKeyPanelStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Spacing="13">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource AuthenticationBadgeStyle}" Width="36" Height="36" CornerRadius="10" VerticalAlignment="Top">
+                <Path Style="{StaticResource AuthenticationLineIconStyle}" Width="17" Height="17"
+                      Stroke="{ThemeResource AuthenticationLinkBrush}"
+                      Data="M9,12 C8,10.7 8,9 8.5,7.5 C9.5,4.2 12.8,2.7 15.9,3.8 C19,4.9 20.5,8.1 19.4,11.2 C18.3,14.3 15.2,15.7 12.2,14.7 L6.3,20.6 H3.4 V17.7 Z M15,7.4 A1,1 0 1 1 15,9.4 A1,1 0 1 1 15,7.4 Z" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Save your Recovery Key" Style="{StaticResource AuthenticationTitleStyle}" FontSize="18"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Style="{StaticResource AuthenticationDescriptionStyle}" FontSize="12" LineHeight="17"
+                           Text="Use this key to reset your Master Password and Authenticator. Store it somewhere safe outside this device." />
+            </StackPanel>
+            <Button x:Name="CloseButton" x:FieldModifier="internal" Grid.Column="2" VerticalAlignment="Top"
+                    MinWidth="28" MinHeight="28" Padding="6" Style="{StaticResource SubtleButtonStyle}"
+                    AutomationProperties.Name="Close" ToolTipService.ToolTip="Close">
+                <FontIcon Glyph="&#xE711;" FontSize="11" />
+            </Button>
+        </Grid>
+        <Border Style="{StaticResource RecoveryKeyPanelStyle}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="NEW RECOVERY KEY" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.HeadingLevel="Level2" />
+                <Border Background="{ThemeResource PasswordToolCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12,9">
+                    <TextBlock x:Name="KeyText" x:FieldModifier="internal" FontFamily="Consolas" FontSize="12" LineHeight="17"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="False" />
+                </Border>
+                <TextBlock Text="Copy this key and save it somewhere safe. It’s shown only once."
+                           Style="{StaticResource PasswordToolHintStyle}" FontSize="11" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="CopyButton" x:FieldModifier="internal" AutomationProperties.Name="Copy key"
+                            Style="{StaticResource AuthenticationRecoveryBackButtonStyle}" MinHeight="30" Padding="10,4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8C8;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Text="Copy key" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="CopyStatus" x:FieldModifier="internal" Grid.Column="1" VerticalAlignment="Center"
+                               FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource RecoveryKeyPanelStyle}"
+                Background="{ThemeResource AuditWarningFillBrush}" BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top" Margin="0,1,0,0"
+                          Foreground="{ThemeResource AuditWarningTextBrush}" AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{ThemeResource AuditWarningTextBrush}">
+                        <Bold><Run Text="Any previous Recovery Key " /></Bold><Underline><Run Text="stops working once you confirm" /></Underline><Run Text=" and finish saving your credentials. Existing backups still use their original backup passwords." />
+                    </TextBlock>
+                    <RichTextBlock TextWrapping="Wrap" FontSize="12" LineHeight="20"
+                                   Foreground="{ThemeResource AuditWarningTextBrush}">
+                        <Paragraph>
+                            <Run Text="Paste with " /><InlineUIContainer>
+                                <Border Padding="4,0" CornerRadius="4" BorderThickness="1"
+                                        Background="{ThemeResource PasswordToolCardBackgroundBrush}"
+                                        BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform Y="3" />
+                                    </Border.RenderTransform>
+                                    <TextBlock Text="Ctrl+V" FontFamily="Consolas" FontSize="11"
+                                               Foreground="{ThemeResource AuditWarningTextBrush}" />
+                                </Border>
+                            </InlineUIContainer><Run Text=". YourSafe tries to clear the clipboard on close unless another app has overwritten it." />
+                        </Paragraph>
+                    </RichTextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Border Style="{StaticResource RecoveryKeyPanelStyle}" Padding="12,4">
+            <CheckBox x:Name="Saved" x:FieldModifier="internal" MinHeight="32" Padding="8,0,0,0" HorizontalAlignment="Stretch"
+                      VerticalContentAlignment="Center"
+                      AutomationProperties.Name="I saved this key in a safe place outside this device.">
+                <TextBlock Text="I saved this key in a safe place outside this device." FontSize="12" TextWrapping="Wrap" />
+            </CheckBox>
+        </Border>
+    </StackPanel>
+</UserControl>

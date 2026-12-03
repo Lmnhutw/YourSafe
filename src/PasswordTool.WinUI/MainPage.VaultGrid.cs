@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using PasswordTool.Presentation;
 using Windows.System;
@@ -13,7 +12,6 @@ namespace PasswordTool_WinUI;
 public sealed partial class MainPage
 {
     private const double CredentialScrollBarSpace = 16;
-    private const double CredentialSortIconSize = 12;
     private static readonly (CredentialColumn Column, VaultSortOrder Ascending, VaultSortOrder Descending)[] SortableCredentialColumns =
     [
         (CredentialColumn.Title, VaultSortOrder.TitleAscending, VaultSortOrder.TitleDescending),
@@ -327,69 +325,15 @@ public sealed partial class MainPage
             bool? descending = current == sort.Ascending ? false : current == sort.Descending ? true : null;
             var status = descending switch { false => "Sorted ascending", true => "Sorted descending", _ => "Not sorted" };
 
-            if (button.Content is string label)
+            button.ApplyTemplate();
+            VisualStateManager.GoToState(button, descending switch
             {
-                var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                var labelBorder = new Border
-                {
-                    BorderThickness = new Thickness(0, 0, 0, 1),
-                    Child = new TextBlock { Text = label }
-                };
-                content.Children.Add(labelBorder);
-                content.Children.Add(new PathIcon
-                {
-                    Width = CredentialSortIconSize, Height = CredentialSortIconSize,
-                    VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7
-                });
-                button.PointerEntered += (_, _) => labelBorder.BorderBrush = button.Foreground;
-                button.PointerExited += (_, _) => labelBorder.BorderBrush = null;
-                button.Content = content;
-            }
-
-            var icon = (PathIcon)((StackPanel)button.Content).Children[1];
-            icon.Data = CreateCredentialSortIcon(descending);
+                false => "Ascending",
+                true => "Descending",
+                _ => "Unsorted"
+            }, useTransitions: false);
             AutomationProperties.SetItemStatus(button, status);
             AutomationProperties.SetHelpText(button, status);
-        }
-    }
-
-    private static PathGeometry CreateCredentialSortIcon(bool? descending)
-    {
-        var geometry = new PathGeometry();
-        if (descending is null)
-        {
-            for (var index = 0; index < 3; index++) AddBar(0, 3 + index * 4, 8);
-            AddPolygon((12, 0), (16, 4), (15, 5), (13, 3), (13, 13),
-                (15, 11), (16, 12), (12, 16), (8, 12), (9, 11),
-                (11, 13), (11, 3), (9, 5), (8, 4));
-        }
-        else
-        {
-            for (var index = 0; index < 4; index++) AddBar(8, 1 + index * 4, 8 - index);
-            (double X, double Y)[] arrow =
-            [
-                (3, 0), (7, 4), (6, 5), (4, 3), (4, 16),
-                (2, 16), (2, 3), (1, 4), (0, 3)
-            ];
-            if (descending == true)
-            {
-                for (var index = 0; index < arrow.Length; index++)
-                    arrow[index].Y = 16 - arrow[index].Y;
-            }
-            AddPolygon(arrow);
-        }
-        return geometry;
-
-        void AddBar(double x, double y, double length) =>
-            AddPolygon((x, y), (x + length, y), (x + length, y + 2), (x, y + 2));
-
-        void AddPolygon(params (double X, double Y)[] points)
-        {
-            const double scale = CredentialSortIconSize / 16;
-            var figure = new PathFigure { StartPoint = new(points[0].X * scale, points[0].Y * scale), IsClosed = true };
-            foreach (var (x, y) in points.Skip(1))
-                figure.Segments.Add(new LineSegment { Point = new(x * scale, y * scale) });
-            geometry.Figures.Add(figure);
         }
     }
 

@@ -114,6 +114,21 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
         Func<string, CancellationToken, Task<OperationResult>> submit, CancellationToken cancellationToken = default) =>
         PromptTotpDialogAsync(title, message, cancellationToken, submit);
 
+    public Task<string?> PromptSignInVerificationAsync(Func<string, CancellationToken, Task<OperationResult>> submit)
+    {
+        var content = new SignInVerificationContent();
+        var dialog = new AppContentDialog(AuthenticationDialogLayout.Verification)
+        {
+            Content = content,
+            PrimaryButtonText = "Unlock Vault",
+            IsPrimaryButtonEnabled = false,
+            CloseButtonText = "Back",
+            DefaultButton = ContentDialogButton.Primary
+        };
+        AutomationProperties.SetName(dialog, "Two-Factor Verification");
+        return PromptTotpDialogAsync(dialog, content.Input, content.Error, CancellationToken.None, submit);
+    }
+
     public Task<string?> PromptBackupPassphraseAsync(
         string title,
         string message,
@@ -140,14 +155,14 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
         {
             Title = title,
             Content = new ScrollViewer { Content = text, MaxHeight = 360 },
-            PrimaryButtonText = "Copy securely",
+            PrimaryButtonText = "Copy",
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close
         };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
-            dialog.PrimaryButtonText = "Copy securely";
+            dialog.PrimaryButtonText = "Copy";
             try
             {
                 await clipboard.CopyAsync(value,
@@ -206,7 +221,7 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
         return value;
     }
 
-    private async Task<string?> PromptTotpDialogAsync(string title, string message, CancellationToken cancellationToken,
+    private Task<string?> PromptTotpDialogAsync(string title, string message, CancellationToken cancellationToken,
         Func<string, CancellationToken, Task<OperationResult>>? submit = null)
     {
         var input = new SixDigitCodeInput();
@@ -229,6 +244,12 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary
         };
+        return PromptTotpDialogAsync(dialog, input, error, cancellationToken, submit);
+    }
+
+    private async Task<string?> PromptTotpDialogAsync(ContentDialog dialog, SixDigitCodeInput input, TextBlock error,
+        CancellationToken cancellationToken, Func<string, CancellationToken, Task<OperationResult>>? submit)
+    {
         input.CodeChanged += (_, _) =>
         {
             dialog.IsPrimaryButtonEnabled = input.Code.Length == 6;
@@ -236,7 +257,7 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
         };
         if (submit is not null)
             InlineValidation.AttachAsyncSubmit(dialog, input, error, token => submit(input.Code, token), cancellationToken);
-        dialog.Loaded += (_, _) => input.FocusFirst();
+        dialog.Opened += (_, _) => input.FocusFirst();
         try
         {
             var result = await ShowDialogAsync(dialog, cancellationToken);

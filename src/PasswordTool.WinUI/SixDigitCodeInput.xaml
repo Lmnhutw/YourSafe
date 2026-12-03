@@ -3,13 +3,78 @@
     x:Class="PasswordTool_WinUI.SixDigitCodeInput"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    AutomationProperties.Name="6-digit code">
-    <StackPanel x:Name="DigitPanel" Orientation="Horizontal" Spacing="8">
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 1 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 2 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 3 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 4 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 5 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-        <TextBox Width="36" Height="46" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center" MaxLength="6" AutomationProperties.Name="Digit 6 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
-    </StackPanel>
+    AutomationProperties.Name="6-digit code"
+    Width="256" HorizontalAlignment="Left">
+    <UserControl.Resources>
+        <ThemeShadow x:Key="DigitFocusShadow" />
+        <Style x:Key="DigitBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Height" Value="46" />
+            <Setter Property="Padding" Value="4,6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{ThemeResource PasswordToolDividerBrush}" />
+            <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="MaxLength" Value="6" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Frame.BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Focused">
+                                        <VisualState.Setters>
+                                            <Setter Target="Frame.BorderBrush" Value="{ThemeResource AuthenticationLinkBrush}" />
+                                            <Setter Target="Frame.Shadow" Value="{StaticResource DigitFocusShadow}" />
+                                            <Setter Target="Frame.Translation" Value="0,0,4" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Frame.Background" Value="{ThemeResource ControlFillColorDisabledBrush}" />
+                                            <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" />
+                            <ScrollViewer x:Name="ContentElement" Padding="{TemplateBinding Padding}"
+                                          Margin="{TemplateBinding BorderThickness}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
+                                          IsTabStop="False" ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="DigitPanel" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+        <TextBox Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 1 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+        <TextBox Grid.Column="1" Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 2 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+        <TextBox Grid.Column="2" Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 3 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+        <TextBox Grid.Column="3" Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 4 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+        <TextBox Grid.Column="4" Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 5 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+        <TextBox Grid.Column="5" Style="{StaticResource DigitBoxStyle}" AutomationProperties.Name="Digit 6 of 6" TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" />
+    </Grid>
 </UserControl>

@@ -52,15 +52,16 @@ public sealed partial class MainPage
         if (!await EnsureTotpUnlockedAsync()) return;
         var item = ViewModel.Vault.Items.FirstOrDefault(item => item.Id == id && item.HasTotp);
         if (item is null) return;
-        var manage = new HyperlinkButton { Content = "Manage verification code →", Padding = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(manage, "Manage verification code");
-        var livePanel = activeTotpPanel = new TotpPanel(id, item.Title, item.Username, compact: true, manage: manage);
-        var presenterStyle = new Style(typeof(FlyoutPresenter));
-        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12)));
-        var flyout = activeTotpFlyout = new Flyout { Content = livePanel, Placement = FlyoutPlacementMode.Bottom, FlyoutPresenterStyle = presenterStyle };
+        var livePanel = activeTotpPanel = new TotpPanel(id, item.Title, item.Username, compact: true);
+        var flyout = activeTotpFlyout = new Flyout
+        {
+            Content = livePanel,
+            Placement = FlyoutPlacementMode.Bottom,
+            FlyoutPresenterStyle = (Style)Resources["VaultTotpFlyoutPresenterStyle"]
+        };
         var version = ViewModel.LifecycleVersion;
         var manageRequested = false;
-        manage.Click += (_, _) => { manageRequested = true; CloseTotpPanel(); };
+        livePanel.ManageButton.Click += (_, _) => { manageRequested = true; CloseTotpPanel(); };
         flyout.Closed += async (_, _) =>
         {
             livePanel.Dispose();

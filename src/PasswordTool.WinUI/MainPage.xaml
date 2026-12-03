@@ -14,12 +14,6 @@
     mc:Ignorable="d">
 
 	<Page.Resources>
-		<Style x:Key="InputFieldErrorStyle" TargetType="TextBlock">
-			<Setter Property="FontSize" Value="12" />
-			<Setter Property="TextWrapping" Value="Wrap" />
-			<Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
-			<Setter Property="Visibility" Value="Collapsed" />
-		</Style>
 		<Style TargetType="local:AppComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
 			<Setter Property="HorizontalAlignment" Value="Stretch" />
 			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -40,7 +34,45 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="Button">
-						<ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" Background="Transparent" VerticalAlignment="Center" />
+						<StackPanel Orientation="Horizontal" Spacing="5" Padding="{TemplateBinding Padding}" Background="Transparent" VerticalAlignment="Center">
+							<VisualStateManager.VisualStateGroups>
+								<VisualStateGroup x:Name="CommonStates">
+									<VisualState x:Name="Normal" />
+									<VisualState x:Name="PointerOver">
+										<VisualState.Setters>
+											<Setter Target="SortLabel.TextDecorations" Value="Underline" />
+										</VisualState.Setters>
+									</VisualState>
+									<VisualState x:Name="Pressed">
+										<VisualState.Setters>
+											<Setter Target="SortLabel.TextDecorations" Value="Underline" />
+										</VisualState.Setters>
+									</VisualState>
+								</VisualStateGroup>
+								<VisualStateGroup x:Name="SortStates">
+									<VisualState x:Name="Unsorted" />
+									<VisualState x:Name="Ascending">
+										<VisualState.Setters>
+											<Setter Target="UnsortedIcon.Visibility" Value="Collapsed" />
+											<Setter Target="AscendingIcon.Visibility" Value="Visible" />
+										</VisualState.Setters>
+									</VisualState>
+									<VisualState x:Name="Descending">
+										<VisualState.Setters>
+											<Setter Target="UnsortedIcon.Visibility" Value="Collapsed" />
+											<Setter Target="DescendingIcon.Visibility" Value="Visible" />
+										</VisualState.Setters>
+									</VisualState>
+								</VisualStateGroup>
+							</VisualStateManager.VisualStateGroups>
+							<TextBlock x:Name="SortLabel" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+							           Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}" />
+							<Grid Width="12" Height="12" VerticalAlignment="Center" Opacity="0.7" AutomationProperties.AccessibilityView="Raw">
+								<PathIcon x:Name="UnsortedIcon" Data="M0,3 H8 V5 H0 Z M0,7 H8 V9 H0 Z M0,11 H8 V13 H0 Z M12,0 L16,4 L15,5 L13,3 V13 L15,11 L16,12 L12,16 L8,12 L9,11 L11,13 V3 L9,5 L8,4 Z" />
+								<PathIcon x:Name="AscendingIcon" Visibility="Collapsed" Data="M8,1 H16 V3 H8 Z M8,5 H15 V7 H8 Z M8,9 H14 V11 H8 Z M8,13 H13 V15 H8 Z M3,0 L7,4 L6,5 L4,3 V16 H2 V3 L1,4 L0,3 Z" />
+								<PathIcon x:Name="DescendingIcon" Visibility="Collapsed" Data="M8,1 H16 V3 H8 Z M8,5 H15 V7 H8 Z M8,9 H14 V11 H8 Z M8,13 H13 V15 H8 Z M3,16 L7,12 L6,11 L4,13 V0 H2 V13 L1,12 L0,13 Z" />
+							</Grid>
+						</StackPanel>
 					</ControlTemplate>
 				</Setter.Value>
 			</Setter>
@@ -77,6 +109,9 @@
 			<Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
 			<Setter Property="FontSize" Value="14" />
 		</Style>
+		<Style x:Key="VaultTotpFlyoutPresenterStyle" TargetType="FlyoutPresenter">
+			<Setter Property="Padding" Value="12" />
+		</Style>
 		<Style x:Key="VaultTableItemContainerStyle" TargetType="ListViewItem">
 			<Setter Property="Padding" Value="0" />
 			<Setter Property="Margin" Value="0" />
@@ -100,12 +135,10 @@
 			<ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
 				<Border
                     x:Name="AuthenticationCard"
-                    MaxWidth="600"
                     Margin="24"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
-                    Padding="32"
-                    Style="{StaticResource PasswordToolCardStyle}">
+                    Style="{StaticResource AuthenticationSetupCardStyle}">
 					<StackPanel Spacing="16">
 						<StackPanel x:Name="LoadingPanel" Spacing="12">
 							<ProgressRing IsActive="True" />
@@ -174,20 +207,35 @@
 							</StackPanel>
 						</StackPanel>
 
-						<StackPanel x:Name="UnlockPanel" Spacing="16" Visibility="Collapsed">
-							<FontIcon HorizontalAlignment="Left" FontSize="36" Glyph="&#xE72E;" />
-							<TextBlock x:Name="UnlockHeading" Text="Sign in" FontSize="32" Style="{StaticResource PasswordToolPageTitleStyle}" />
-							<TextBlock x:Name="UnlockDescription" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Enter your Master Password and Authenticator code to sign in." TextWrapping="Wrap" />
-							<PasswordBox x:Name="MasterPasswordInput" FontSize="18" MinHeight="44" AutomationProperties.AutomationId="TxtMasterPassword" Header="Master Password" AutomationProperties.Name="Master Password" KeyDown="MasterPasswordInput_KeyDown">
-								<PasswordBox.HeaderTemplate>
-									<DataTemplate>
-										<TextBlock Text="{Binding}" FontSize="16" />
-									</DataTemplate>
-								</PasswordBox.HeaderTemplate>
-							</PasswordBox>
+						<StackPanel x:Name="UnlockPanel" Spacing="14" Visibility="Collapsed">
+							<StackPanel Spacing="6" Margin="0,0,0,8">
+								<Border Width="46" Height="46" Margin="0,0,0,4" HorizontalAlignment="Center"
+								        Background="{ThemeResource AuthenticationActionBrush}" CornerRadius="15">
+									<FontIcon Glyph="&#xE72E;" FontSize="19" Foreground="{ThemeResource AuthenticationActionTextBrush}"
+									          AutomationProperties.AccessibilityView="Raw" />
+								</Border>
+								<TextBlock x:Name="UnlockHeading" Text="Sign in" TextAlignment="Center"
+								           Style="{StaticResource AuthenticationTitleStyle}" AutomationProperties.HeadingLevel="Level1" />
+								<TextBlock x:Name="UnlockDescription" TextAlignment="Center"
+								           Style="{StaticResource AuthenticationDescriptionStyle}" />
+							</StackPanel>
+							<PasswordBox x:Name="MasterPasswordInput" MinHeight="40" CornerRadius="8"
+							             AutomationProperties.AutomationId="TxtMasterPassword" AutomationProperties.Name="Master Password"
+							             Header="Master Password" PlaceholderText="Enter your Master Password" PasswordRevealMode="Peek"
+							             KeyDown="MasterPasswordInput_KeyDown" />
 							<TextBlock x:Name="TxtMasterPasswordError" AutomationProperties.AutomationId="TxtMasterPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-							<Button x:Name="UnlockButton" FontSize="16" MinHeight="44" Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnUnlock" HorizontalAlignment="Stretch" AutomationProperties.Name="Sign in" Click="UnlockButton_Click" Content="Sign in" />
-							<Button FontSize="16" MinHeight="40" Content="Forgot Master Password?" Click="ForgotMasterPasswordButton_Click" />
+							<Button x:Name="UnlockButton" Style="{StaticResource AuthenticationAccentButtonStyle}"
+							        AutomationProperties.AutomationId="BtnUnlock" HorizontalAlignment="Stretch"
+							        AutomationProperties.Name="Sign in" Click="UnlockButton_Click" Content="Sign in" />
+							<HyperlinkButton x:Name="ForgotMasterPasswordButton" HorizontalAlignment="Center"
+							                 Foreground="{ThemeResource AuthenticationLinkBrush}"
+							                 Content="Forgot Master Password?" Click="ForgotMasterPasswordButton_Click" />
+							<TextBlock x:Name="TxtRecoveryFlowError" AutomationProperties.AutomationId="TxtRecoveryFlowError"
+							           AutomationProperties.LiveSetting="Polite" TextAlignment="Center"
+							           Style="{StaticResource InputFieldErrorStyle}" />
+							<InfoBar x:Name="RecoverySuccessInfoBar" AutomationProperties.AutomationId="RecoverySuccessInfoBar"
+							         Severity="Success" IsClosable="True" Title="Recovery completed"
+							         Message="Sign in with your new Master Password and Authenticator." />
 						</StackPanel>
 
 						<InfoBar

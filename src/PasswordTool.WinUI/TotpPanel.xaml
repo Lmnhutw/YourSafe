@@ -1,0 +1,64 @@
+<UserControl
+    x:Class="PasswordTool_WinUI.TotpPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="DetailsTotpPanelStyle" TargetType="StackPanel">
+            <Setter Property="MinWidth" Value="280" />
+            <Setter Property="MaxWidth" Value="380" />
+        </Style>
+        <Style x:Key="CompactTotpPanelStyle" TargetType="StackPanel">
+            <Setter Property="MinWidth" Value="256" />
+            <Setter Property="MaxWidth" Value="256" />
+        </Style>
+        <Style x:Key="TotpCodeTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="FontFamily" Value="Consolas" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel x:Name="body" Spacing="8" Style="{StaticResource DetailsTotpPanelStyle}">
+        <StackPanel x:Name="accountDetails" Spacing="8">
+            <TextBlock x:Name="accountTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="accountUsername" TextWrapping="Wrap" />
+            <TextBlock x:Name="identity" TextWrapping="Wrap" />
+            <TextBlock Text="Verification code" />
+        </StackPanel>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="code" ColumnSpacing="4"
+                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="TxtTotpCode" AutomationProperties.HelpText="Current verification code">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="firstHalf" Style="{StaticResource TotpCodeTextStyle}"
+                           AutomationProperties.AutomationId="TxtTotpCodeFirstHalf" />
+                <TextBlock x:Name="secondHalf" Grid.Column="1" Style="{StaticResource TotpCodeTextStyle}"
+                           AutomationProperties.AutomationId="TxtTotpCodeSecondHalf" />
+            </Grid>
+            <Grid x:Name="timeIndicator" Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="TotpTimeRemaining" AutomationProperties.Name="Verification code time remaining">
+                <Path x:Name="progress" Width="24" Height="24" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Grid>
+        </Grid>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <HyperlinkButton x:Name="ManageButton" x:FieldModifier="internal" Content="Manage verification code →"
+                             AutomationProperties.Name="Manage verification code" Padding="0,4,0,4"
+                             HorizontalAlignment="Left" Visibility="Collapsed" />
+            <Button x:Name="copy" Grid.Column="1" MinWidth="36" MinHeight="32" Padding="8,4" IsEnabled="False"
+                    AutomationProperties.AutomationId="BtnCopyTotp" AutomationProperties.Name="Copy current verification code securely"
+                    Click="Copy_Click">
+                <SymbolIcon x:Name="copyIcon" Symbol="Copy" />
+            </Button>
+        </Grid>
+        <TextBlock x:Name="status" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+</UserControl>

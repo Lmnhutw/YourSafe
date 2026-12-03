@@ -133,12 +133,8 @@ public sealed partial class MainPage
 
     private StackPanel CreateBackupPasswordHeader(string requirements)
     {
-        var help = new Button
-        {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
-            Content = new FontIcon { Glyph = "\uE946", FontSize = 14 },
-            Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(2)
-        };
+        var help = (Button)((DataTemplate)Application.Current.Resources["FieldHelpButtonTemplate"]).LoadContent();
+        help.ClearValue(Control.ForegroundProperty);
         AutomationProperties.SetAutomationId(help, "BtnBackupPasswordRequirements");
         AutomationProperties.SetName(help, "About the backup password");
         AutomationProperties.SetHelpText(help, requirements);

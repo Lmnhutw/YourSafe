@@ -31,7 +31,8 @@ internal static class ServiceRegistration
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IUserErrorMapper, UserErrorMapper>();
         services.AddSingleton<ISensitiveClipboardService, SensitiveClipboardService>();
-        services.AddSingleton<IUserDialogService, NavigationDialogService>();
+        services.AddSingleton<NavigationDialogService>();
+        services.AddSingleton<IUserDialogService>(provider => provider.GetRequiredService<NavigationDialogService>());
         services.AddSingleton<IFilePickerService, WinAppFilePickerService>();
         services.AddSingleton<ISystemLockMonitor, SystemLockMonitor>();
         services.AddSingleton<PasswordGeneratorDialogService>();
