@@ -27,15 +27,15 @@ body {
   display: flex;
   flex-direction: column;
   width: 360px;
-  max-width: 100vw;
-  max-height: min(600px, 100vh);
+  height: 480px;
   overflow: hidden;
   margin: 0;
-  padding: 10px;
+  padding: 6px;
   background: var(--canvas);
   color: var(--text);
 }
 .popup {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -47,7 +47,7 @@ body {
 }
 header, .site, footer { flex-shrink: 0; }
 header, .brand, .site { display: flex; align-items: center; }
-header { gap: 8px; padding: 12px 14px; }
+header { gap: 8px; padding: 9px 14px; }
 .brand { gap: 9px; min-width: 0; margin-inline-end: auto; }
 .mark { display: block; width: 34px; height: 34px; border-radius: 9px; }
 h1 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.025em; }
@@ -73,24 +73,12 @@ h1 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.025em; }
 .origin { margin: 0; color: var(--text); font: 12px/1.45 Consolas, monospace; overflow-wrap: anywhere; min-width: 0; }
 .origin:empty::before { content: "Checking this tab…"; color: var(--muted); font-family: "Segoe UI", system-ui, sans-serif; }
 
-main { min-height: 0; padding: 15px 14px; overflow: auto; }
+main { flex: 1; min-height: 0; padding: 15px 14px; overflow: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .section-label { margin: 0 0 9px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
 #accounts { display: grid; gap: 8px; padding: 3px; margin: -3px; }
 .account, .state-account { display: flex; align-items: center; gap: 10px; padding: 9px; border: 1px solid var(--line); border-radius: 12px; }
 .account:focus-within { border-color: var(--link); background: var(--subtle); }
-.account-mark {
-  display: grid;
-  place-items: center;
-  width: 33px;
-  height: 33px;
-  flex: none;
-  border: 1px solid var(--blue-line);
-  border-radius: 8px;
-  background: var(--blue-soft);
-  color: var(--link);
-  font-weight: 750;
-}
 .account-label { display: grid; flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .account-label strong { font-size: 14px; line-height: 1.32; font-weight: 700; }
 .account-label > span { color: var(--muted); font-size: 12px; }
@@ -127,9 +115,9 @@ button:disabled { cursor: default; opacity: .55; }
   background-color: currentColor;
   mask: url("icons/refresh.png") center / contain no-repeat;
 }
-.account-actions .button-quiet { padding-inline: 4px; color: var(--link); font-size: 12px; }
-.button-fill { padding-inline: 8px; }
-.button-fill .icon { width: 14px; height: 14px; }
+main button { min-height: 30px; padding: 4px 8px; font-size: 12px; }
+.account-actions .button-quiet { padding-inline: 4px; color: var(--link); }
+.button-fill .icon { width: 12px; height: 12px; }
 .button-copy { color: var(--green); background: var(--green-soft); border-color: var(--green-line); }
 .button-copy:hover:not(:disabled) { color: var(--text); background: var(--green-soft); border-color: var(--green); }
 
@@ -171,6 +159,7 @@ button:disabled { cursor: default; opacity: .55; }
 .state-card[data-kind="message"] .state-icon { display: none; }
 .state-detail, .open-app-feedback { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .state-account { width: 100%; margin-top: 4px; background: var(--surface); }
+.state-account .account-label { text-align: center; }
 .card-action { width: 100%; margin-top: 5px; }
 .open-app-feedback { margin-top: 11px; text-align: center; }
 

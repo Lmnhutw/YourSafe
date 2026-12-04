@@ -73,11 +73,13 @@
 							</VisualStateManager.VisualStateGroups>
 							<TextBlock x:Name="SortLabel" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
 							           Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}" />
-							<Grid Width="12" Height="12" VerticalAlignment="Center" Opacity="0.7" AutomationProperties.AccessibilityView="Raw">
-								<PathIcon x:Name="UnsortedIcon" Data="M0,3 H8 V5 H0 Z M0,7 H8 V9 H0 Z M0,11 H8 V13 H0 Z M12,0 L16,4 L15,5 L13,3 V13 L15,11 L16,12 L12,16 L8,12 L9,11 L11,13 V3 L9,5 L8,4 Z" />
-								<PathIcon x:Name="AscendingIcon" Visibility="Collapsed" Data="M8,1 H16 V3 H8 Z M8,5 H15 V7 H8 Z M8,9 H14 V11 H8 Z M8,13 H13 V15 H8 Z M3,0 L7,4 L6,5 L4,3 V16 H2 V3 L1,4 L0,3 Z" />
-								<PathIcon x:Name="DescendingIcon" Visibility="Collapsed" Data="M8,1 H16 V3 H8 Z M8,5 H15 V7 H8 Z M8,9 H14 V11 H8 Z M8,13 H13 V15 H8 Z M3,16 L7,12 L6,11 L4,13 V0 H2 V13 L1,12 L0,13 Z" />
+							<Viewbox Width="14" Height="14" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+							<Grid Width="12" Height="12">
+								<Path x:Name="UnsortedIcon" Stroke="{TemplateBinding Foreground}" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,3 H6 M1,6 H6 M1,9 H6 M9,2 V10 M7.5,3.5 L9,2 L10.5,3.5 M7.5,8.5 L9,10 L10.5,8.5" />
+								<Path x:Name="AscendingIcon" Visibility="Collapsed" Stroke="{TemplateBinding Foreground}" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M6,3 H11 M6,6 H10 M6,9 H9 M3,10 V2 M1.5,3.5 L3,2 L4.5,3.5" />
+								<Path x:Name="DescendingIcon" Visibility="Collapsed" Stroke="{TemplateBinding Foreground}" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M6,3 H11 M6,6 H10 M6,9 H9 M3,2 V10 M1.5,8.5 L3,10 L4.5,8.5" />
 							</Grid>
+							</Viewbox>
 						</StackPanel>
 					</ControlTemplate>
 				</Setter.Value>
@@ -933,7 +935,7 @@
 					</Border>
 				</Grid>
 
-				<Grid x:Name="TrashPage" Grid.Row="1" Visibility="Collapsed">
+				<Grid x:Name="TrashPage" Grid.Row="1" MaxWidth="1228" HorizontalAlignment="Stretch" Visibility="Collapsed">
 					<Grid.Resources>
 						<Style x:Key="TrashColumnHeaderStyle" TargetType="TextBlock">
 							<Setter Property="FontSize" Value="12" />
@@ -953,7 +955,7 @@
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="*" />
 					</Grid.RowDefinitions>
-					<Border Background="{ThemeResource PasswordToolCardBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="24,10,24,18">
+					<Border Padding="24,24,24,0">
 						<Grid ColumnSpacing="12">
 							<Grid.ColumnDefinitions>
 								<ColumnDefinition Width="*" />
@@ -1502,9 +1504,6 @@
 											        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="3,1">
 												<SelectorBar x:Name="ToolPasswordType" AutomationProperties.AutomationId="ToolPasswordTypeSelector" AutomationProperties.Name="Password type"
 												             SelectionChanged="ToolPasswordType_SelectionChanged">
-													<SelectorBar.Resources>
-														<StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="PasswordToolCardBackgroundBrush" />
-													</SelectorBar.Resources>
 													<SelectorBarItem Text="Password" IsSelected="True" AutomationProperties.AutomationId="ToolUsePassword" />
 													<SelectorBarItem x:Name="ToolUsePassphrase" Text="Passphrase" AutomationProperties.AutomationId="ToolUsePassphrase"
 													                 ToolTipService.ToolTip="A passphrase uses randomly chosen word pairs separated by hyphens. It is usually longer and easier to read or type."
@@ -1790,7 +1789,7 @@
 					<InfoBar x:Name="HashErrorInfoBar" Grid.Row="3" Message="{x:Bind ViewModel.HashTool.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Could not complete hash operation" />
 				</Grid>
 
-				<ScrollViewer x:Name="BackupPage" Grid.Row="1" Padding="24,8,48,20" HorizontalContentAlignment="Stretch"
+				<ScrollViewer x:Name="BackupPage" Grid.Row="1" Padding="24,24,48,20" HorizontalContentAlignment="Stretch"
 							  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"
 							  IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Backup.IsBusy), Mode=OneWay}">
 					<ScrollViewer.Resources>
@@ -2046,24 +2045,15 @@
 					</StackPanel>
 				</ScrollViewer>
 
-				<Grid x:Name="SecurityCheckPage" Grid.Row="1" Padding="24,8,24,18" MaxWidth="1280" Visibility="Collapsed">
+				<Grid x:Name="SecurityCheckPage" Grid.Row="1" Padding="24,16,24,18" MaxWidth="1280" Visibility="Collapsed">
 					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
 						<RowDefinition Height="*" />
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="Auto" />
 					</Grid.RowDefinitions>
-					<ListView AutomationProperties.AutomationId="SecurityFindingsList" AutomationProperties.Name="Security Check results"
-							  ItemsSource="{x:Bind ViewModel.SecurityCheck.VisibleFindings, Mode=OneWay}"
-							  SelectedItem="{x:Bind ViewModel.SecurityCheck.SelectedFinding, Mode=TwoWay}" Padding="{StaticResource AuditScrollGutter}">
-						<ListView.ItemContainerStyle>
-							<Style TargetType="ListViewItem">
-								<Setter Property="HorizontalContentAlignment" Value="Stretch" />
-								<Setter Property="Padding" Value="0" />
-								<Setter Property="Background" Value="{ThemeResource VaultTableBackgroundBrush}" />
-							</Style>
-						</ListView.ItemContainerStyle>
-						<ListView.Header>
-							<StackPanel>
+					
+							<StackPanel Margin="{StaticResource AuditScrollGutter}">
 								<Grid Margin="0,8,0,18" ColumnSpacing="20">
 									<Grid.ColumnDefinitions>
 										<ColumnDefinition Width="*" />
@@ -2198,14 +2188,44 @@
 									<TextBlock Grid.Column="3" Text="Last rotated" Style="{StaticResource AuditHeaderCellStyle}" />
 									<TextBlock Grid.Column="4" Text="Actions" Style="{StaticResource AuditHeaderCellStyle}" HorizontalAlignment="Right" />
 								</Grid>
-								<Border Padding="16,24" BorderThickness="1,0,1,0" BorderBrush="{ThemeResource PasswordToolDividerBrush}"
+								<Border MinHeight="160" Padding="16,24" BorderThickness="1,0,1,1" BorderBrush="{ThemeResource PasswordToolDividerBrush}"
 										Background="{ThemeResource VaultTableBackgroundBrush}"
 										Visibility="{x:Bind local:MainPage.AuditShowMessage(ViewModel.SecurityCheck.EmptyMessage, ViewModel.SecurityCheck.IsBusy), Mode=OneWay}">
 									<TextBlock Text="{x:Bind ViewModel.SecurityCheck.EmptyMessage, Mode=OneWay}"
 											   Style="{StaticResource PasswordToolDescriptionStyle}" AutomationProperties.LiveSetting="Polite" />
 								</Border>
+								<Border BorderThickness="1,0,1,1" BorderBrush="{ThemeResource PasswordToolDividerBrush}"
+										Background="{ThemeResource VaultTableHeaderBrush}" CornerRadius="0,0,12,12" Padding="14,10"
+										Visibility="{x:Bind local:MainPage.AuditShowMessage(ViewModel.SecurityCheck.EmptyMessage, ViewModel.SecurityCheck.IsBusy), Mode=OneWay}">
+									<Grid ColumnSpacing="14">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="Auto" />
+										</Grid.ColumnDefinitions>
+										<TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+												   Style="{StaticResource PasswordToolHintStyle}" Text="{x:Bind ViewModel.SecurityCheck.Summary, Mode=OneWay}" />
+										<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+											<Button IsEnabled="{x:Bind local:MainPage.HasSelection(ViewModel.SecurityCheck.SelectedFinding), Mode=OneWay}"
+													Click="EditSecurityFindingButton_Click" Content="Edit selected item" />
+											<Button Style="{StaticResource AccentButtonStyle}" IsEnabled="{x:Bind ViewModel.SecurityCheck.HasReusedPasswords, Mode=OneWay}"
+													Click="ReviewReusedPasswords_Click" Content="Review reused passwords" />
+										</StackPanel>
+									</Grid>
+								</Border>
 							</StackPanel>
-						</ListView.Header>
+						
+					<ListView Grid.Row="1" AutomationProperties.AutomationId="SecurityFindingsList" AutomationProperties.Name="Security Check results"
+							  ItemsSource="{x:Bind ViewModel.SecurityCheck.VisibleFindings, Mode=OneWay}"
+							  SelectedItem="{x:Bind ViewModel.SecurityCheck.SelectedFinding, Mode=TwoWay}" Margin="{StaticResource AuditScrollGutter}"
+							  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+						<ListView.ItemContainerStyle>
+							<Style TargetType="ListViewItem">
+								<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+								<Setter Property="Padding" Value="0" />
+								<Setter Property="Background" Value="{ThemeResource VaultTableBackgroundBrush}" />
+							</Style>
+						</ListView.ItemContainerStyle>
+						
 						<ListView.ItemTemplate>
 							<DataTemplate x:DataType="models:VaultSecurityFinding">
 								<Grid Padding="14,10" ColumnSpacing="12"
@@ -2239,7 +2259,8 @@
 							</DataTemplate>
 						</ListView.ItemTemplate>
 					</ListView>
-					<Border Grid.Row="1" Margin="{StaticResource AuditScrollGutter}" BorderThickness="1" BorderBrush="{ThemeResource PasswordToolDividerBrush}"
+					<Border Grid.Row="2" Margin="{StaticResource AuditScrollGutter}" BorderThickness="1" BorderBrush="{ThemeResource PasswordToolDividerBrush}"
+							Visibility="{x:Bind local:MainPage.AuditShowResultsFooter(ViewModel.SecurityCheck.EmptyMessage, ViewModel.SecurityCheck.IsBusy), Mode=OneWay}"
 							Background="{ThemeResource VaultTableHeaderBrush}" CornerRadius="0,0,12,12" Padding="14,10">
 						<Grid ColumnSpacing="14">
 							<Grid.ColumnDefinitions>
@@ -2256,7 +2277,7 @@
 							</StackPanel>
 						</Grid>
 					</Border>
-					<InfoBar Grid.Row="2" Margin="{StaticResource AuditScrollGutter}" IsClosable="True" IsOpen="{x:Bind ViewModel.SecurityCheck.IsErrorOpen, Mode=TwoWay}"
+					<InfoBar Grid.Row="3" Margin="{StaticResource AuditScrollGutter}" IsClosable="True" IsOpen="{x:Bind ViewModel.SecurityCheck.IsErrorOpen, Mode=TwoWay}"
 							 Message="{x:Bind ViewModel.SecurityCheck.ErrorMessage, Mode=OneWay}" Severity="Error" Title="Security Check could not run" />
 				</Grid>
 
@@ -2282,8 +2303,7 @@
 						</Style>
 					</ScrollViewer.Resources>
 					<StackPanel>
-						<Border Padding="24,16,24,18" Background="{ThemeResource PasswordToolCardBackgroundBrush}"
-						        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+						<Border Padding="24,24,24,0">
 							<StackPanel Spacing="4" MaxWidth="1180" HorizontalAlignment="Stretch">
 								<TextBlock AutomationProperties.AutomationId="TxtSettingsTitle" Style="{StaticResource PasswordToolPageTitleStyle}" Text="Settings" />
 								<TextBlock Style="{StaticResource PasswordToolDescriptionStyle}" Text="Manage browser autofill, vault security, appearance, and Windows app behavior." />

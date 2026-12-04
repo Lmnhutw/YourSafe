@@ -16,6 +16,9 @@ public sealed partial class MainPage
     public static Visibility AuditShowMessage(string message, bool isBusy) =>
         BoolToVisibility(!isBusy && message.Length > 0);
 
+    public static Visibility AuditShowResultsFooter(string message, bool isBusy) =>
+        BoolToVisibility(isBusy || message.Length == 0);
+
     public static string AuditAccountDetail(string username, string domain) =>
         string.IsNullOrWhiteSpace(username) ? domain : username;
 

@@ -1,5 +1,36 @@
 import { canonicalOrigin, isCredential, isStatus, isTotp, record, type Credential, type Totp } from './protocol';
 
+function diagnosticsEnabled(): boolean {
+  try {
+    return window.localStorage.getItem('yoursafe.popupDiagnostics') === '1';
+  } catch {
+    return false;
+  }
+}
+
+const popupDiagnostics = diagnosticsEnabled();
+if (popupDiagnostics) {
+  console.info('[YourSafe popup] Script started', { width: window.innerWidth, height: window.innerHeight });
+
+  let viewportWasTooSmall = false;
+  function checkViewport(): void {
+    const { innerWidth: width, innerHeight: height } = window;
+    const tooSmall = width < 100 || height < 100;
+    if (tooSmall && !viewportWasTooSmall)
+      console.warn('[YourSafe popup] Viewport too small', { width, height });
+    viewportWasTooSmall = tooSmall;
+  }
+
+  checkViewport();
+  window.addEventListener('resize', checkViewport);
+  window.addEventListener('error', event => {
+    console.error('[YourSafe popup] Uncaught error', { line: event.lineno, column: event.colno });
+  });
+  window.addEventListener('unhandledrejection', () => {
+    console.error('[YourSafe popup] Unhandled promise rejection');
+  });
+}
+
 function element<T extends HTMLElement>(id: string, kind: { new(): T }): T {
   const found = document.getElementById(id);
   if (!(found instanceof kind)) throw new Error('Invalid popup layout');
@@ -119,12 +150,7 @@ function rejectPending(error: Error): void {
   pending.clear();
 }
 
-function accountIdentity(account: Credential): HTMLElement[] {
-  const mark = document.createElement('span');
-  mark.className = 'account-mark';
-  mark.setAttribute('aria-hidden', 'true');
-  const initials = (account.title.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2).join('').toUpperCase();
-  mark.textContent = account.title.includes('+') && initials ? initials.slice(0, 1).toLowerCase() + '+' : initials || 'YS';
+function accountIdentity(account: Credential): HTMLElement {
   const label = document.createElement('div');
   label.className = 'account-label';
   const name = document.createElement('strong');
@@ -132,7 +158,7 @@ function accountIdentity(account: Credential): HTMLElement[] {
   const username = document.createElement('span');
   username.textContent = account.username || 'No username';
   label.append(name, username);
-  return [mark, label];
+  return label;
 }
 
 function accountRow(account: Credential, token: string): HTMLElement {
@@ -166,7 +192,7 @@ function accountRow(account: Credential, token: string): HTMLElement {
     button.addEventListener('click', () => { void perform({ action: 'select', account, token }); });
     controls.append(button);
   }
-  row.append(...accountIdentity(account), controls);
+  row.append(accountIdentity(account), controls);
   return row;
 }
 
@@ -228,7 +254,8 @@ function present(next: Screen, focus = false): void {
   card.hidden = kind === 'ready' || kind === 'code' || off;
   card.dataset.kind = kind === 'error' || kind === 'loading' ? 'message' : kind;
   summary.hidden = !('selection' in next) || kind === 'code';
-  summary.replaceChildren(...('selection' in next && kind !== 'code' ? accountIdentity(next.selection.account) : []));
+  summary.replaceChildren();
+  if ('selection' in next && kind !== 'code') summary.append(accountIdentity(next.selection.account));
 
   let announcement: string;
   switch (next.kind) {
@@ -294,6 +321,8 @@ function present(next: Screen, focus = false): void {
 function failure(error: unknown, focus = false): void {
   epoch++;
   const reason = errorCode(error);
+  if (popupDiagnostics && (reason === 'desktopUnavailable' || reason === 'protocolMismatch' || reason === 'unavailable'))
+    console.error('[YourSafe popup] Request failed', { reason });
   if (reason === 'desktopUnavailable' || reason === 'protocolMismatch') setConnection('disconnected');
   else if (['locked', 'integrationLocked', 'integrationDisabled', 'approvalDeclined'].includes(reason)) setConnection('connected');
   if (!origin.textContent || reason === 'tabChanged' || reason === 'targetChanged') origin.textContent = 'Website unavailable';
@@ -513,6 +542,10 @@ async function open(): Promise<void> {
     else await discover();
   } catch (error) { if (epoch === currentEpoch) failure(error); }
   finally {
+    if (popupDiagnostics) console.info('[YourSafe popup] Startup finished', {
+      width: window.innerWidth, height: window.innerHeight,
+      state: status.dataset.state, connection: connection.dataset.state
+    });
     if (portOpen) connectionTimer = setTimeout(() => { void probeConnection(); }, connection.dataset.state === 'checking' ? 0 : 5000);
   }
 }

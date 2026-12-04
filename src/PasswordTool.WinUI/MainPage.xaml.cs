@@ -1125,8 +1125,10 @@ public sealed partial class MainPage : Page
             2 => SetupAuthenticatorPanel,
             _ => OnboardingRecoveryStep
         };
+        panel.InvalidateMeasure();
         panel.Measure(new Windows.Foundation.Size(SetupStepBody.ActualWidth, double.PositiveInfinity));
         var nextHeight = panel.DesiredSize.Height;
+        if (nextHeight <= 0) return;
         if (Math.Abs(nextHeight - previousHeight) < 1) return;
 
         var animation = new DoubleAnimation
