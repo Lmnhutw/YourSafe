@@ -288,11 +288,9 @@ public sealed class AppFlowCoordinator
         if (!string.Equals(masterPassword, confirmation, StringComparison.Ordinal))
             throw new ArgumentException("The Master Password values do not match.", nameof(confirmation));
 
-        var secret = totpService.GenerateSecret();
+        var setup = CreateAuthenticatorSetup();
         FlowState = AppFlowState.SetupAuthenticator;
-        return new AuthenticatorSetup(
-            secret,
-            totpService.CreateOtpAuthUri(secret, "YourSafe", Environment.UserName));
+        return setup;
     }
 
     public AuthenticatorSetup CreateAuthenticatorSetup()

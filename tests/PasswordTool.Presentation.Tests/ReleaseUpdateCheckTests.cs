@@ -19,7 +19,7 @@ public sealed class ReleaseUpdateCheckTests
         Assert.True(result.Succeeded);
         Assert.Equal(expected, result.Newer?.ToString());
         if (result.Newer is { } newer)
-            Assert.Equal("https://github.com/Lmnhutw/YourSafe/releases/tag/v0.1.10", ReleaseUpdateCheck.ReleasePage(newer).AbsoluteUri);
+            Assert.Equal("https://lmnhutw.github.io/YourSafe/home", ReleaseUpdateCheck.DownloadPage.AbsoluteUri);
     }
 
     [Theory]

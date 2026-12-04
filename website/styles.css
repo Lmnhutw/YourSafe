@@ -851,6 +851,11 @@ code {
   justify-self: end !important;
 }
 
+.features,
+.section-tint {
+  background: var(--tint);
+}
+
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -860,21 +865,26 @@ code {
 .feature-panel {
   min-width: 0;
   padding: 2rem;
-  background: var(--tint);
+  background: var(--paper);
   border-radius: 16px;
 }
 .feature-panel > p:not(.eyebrow),
 .extension-copy > p:not(.eyebrow) {
   color: var(--muted);
 }
-.feature-overview,
-.feature-extension {
+.feature-overview {
   grid-column: 1 / -1;
 }
 
-.feature-overview {
-  padding: 0 0 1rem;
-  background: transparent;
+.feature-vault-frame {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.feature-vault-frame img {
+  box-shadow: none;
 }
 
 .feature-heading {
@@ -936,10 +946,9 @@ code {
   grid-template-columns: 0.9fr 1.1fr;
   align-items: start;
   gap: 3rem;
-  padding: 3rem;
 }
 
-.extension-copy h3 {
+.extension-copy h2 {
   font-size: clamp(1.65rem, 2.5vw, 2.5rem);
 }
 
@@ -982,7 +991,7 @@ code {
   gap: 1.25rem;
   max-width: 540px;
   margin: 0 auto;
-  padding-top: 2.25rem;
+  padding-top: 3rem;
 }
 
 .extension-visuals .app-figure {
@@ -1083,7 +1092,8 @@ code {
 }
 /* Fixed three-row slide: header / bounded media / footer */
 .showcase-desktop,
-.showcase-extension {
+.showcase-extension,
+.showcase-backup {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 1rem;
@@ -1116,9 +1126,9 @@ code {
 }
 
 .showcase-desktop .showcase-media .product-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  width: auto;
+  height: auto;
+  border-radius: 14px;
 }
 
 .showcase-extension .showcase-media .product-image {
@@ -1183,12 +1193,6 @@ code {
   opacity: 0.85;
   text-align: center;
   width: 100%;
-}
-
-.showcase-link {
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-align: center;
 }
 
 .showcase-controls {
@@ -1549,10 +1553,6 @@ code {
 
 .install-technical {
   margin-top: 1rem;
-}
-
-.local-section {
-  background: var(--tint);
 }
 
 .local-layout {
@@ -2011,7 +2011,6 @@ details p {
   }
 
   .feature-extension {
-    padding: 2rem;
     gap: 2rem;
   }
 
@@ -2303,10 +2302,6 @@ details p {
     padding: 1.4rem;
   }
 
-  .feature-overview {
-    padding: 0;
-  }
-
   .feature-heading {
     margin-bottom: 1.5rem;
   }
@@ -2417,5 +2412,332 @@ details p {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Hero benefits and screenshot framing. The carousel links stay plain and underlined. */
+.hero-copy > p.hero-intro {
+  margin-bottom: 0.9rem;
+}
+
+.hero-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.95rem;
+  max-width: 34rem;
+  margin: 0 0 1.6rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.hero-benefits li {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.hero-benefits li::before {
+  content: "✓";
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.showcase {
+  --showcase-inset: clamp(0.85rem, 2vw, 1.5rem);
+  --showcase-header-inset: 1rem;
+  position: relative;
+}
+
+.showcase .showcase-slide {
+  padding-inline: var(--showcase-inset);
+  padding-top: var(--showcase-header-inset);
+}
+
+.showcase-slide .manual-top {
+  align-items: center;
+  min-height: 44px;
+  padding-bottom: 0;
+}
+
+.showcase-controls.showcase-tabs {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--showcase-header-inset);
+  inset-inline-end: var(--showcase-inset);
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.showcase-tabs .showcase-pagination {
+  justify-content: flex-end;
+}
+
+.showcase-tabs .showcase-pagination button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #e2e9ff;
+  padding-inline: clamp(0.2rem, 0.75vw, 0.6rem);
+  font-size: clamp(0.625rem, 1.35vw, 0.8rem);
+  white-space: nowrap;
+}
+
+.showcase-tabs button[aria-current="true"],
+.showcase-tabs button:hover {
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+.showcase-controls.showcase-navigation {
+  justify-content: flex-end;
+}
+
+.showcase .showcase-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 0.9rem;
+}
+
+.showcase-footer h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.showcase .showcase-footer p {
+  text-align: right;
+}
+
+@media (max-width: 420px) {
+  .showcase .showcase-footer {
+    gap: 0.55rem;
+  }
+
+  .showcase-footer p {
+    font-size: 0.72rem;
+  }
+
+  .showcase-controls.showcase-tabs {
+    inset-inline-start: calc(var(--showcase-inset) + 3.2rem);
+  }
+
+  .showcase-tabs .showcase-pagination {
+    width: 100%;
+    gap: 0.15rem;
+  }
+
+  .showcase-tabs .showcase-pagination button {
+    min-width: 0;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+
+.showcase-media {
+  padding: 0.4rem;
+}
+
+.showcase-media .product-image {
+  box-shadow: 0 5px 14px #081e6540;
+}
+
+.showcase-media-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+.showcase-extension .showcase-media-pair .product-image {
+  width: auto;
+  height: auto;
+  max-height: 100%;
+}
+
+@media (max-width: 420px) {
+  .showcase-media-pair {
+    display: flex;
+  }
+
+  .showcase-extension .showcase-media-pair .product-image {
+    width: auto;
+    height: auto;
+  }
+
+  .showcase-media-pair .showcase-image-secondary {
+    display: none;
+  }
+}
+
+/* Three-step extension guide and illustrated demo browser. */
+.extension-steps {
+  counter-reset: extension-step;
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  margin: 1.65rem 0 0;
+  padding: 0;
+}
+
+.extension-steps li {
+  counter-increment: extension-step;
+  display: grid;
+  grid-template-columns: 1.65rem minmax(0, 1fr);
+  column-gap: 0.8rem;
+  align-items: baseline;
+}
+
+.extension-steps li::before {
+  content: counter(extension-step);
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  width: 1.65rem;
+  height: 1.65rem;
+  background: #edf3ff;
+  color: var(--accent);
+  border: 1px solid #c4d5ff;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.extension-steps p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.extension-copy .extension-note {
+  border: 0;
+  margin: 1rem 0 0 2.45rem;
+  padding: 0;
+}
+
+.extension-actions {
+  gap: 0.75rem;
+  margin-top: 1.65rem;
+}
+
+.extension-actions .button {
+  min-height: 48px;
+  padding: 0.65rem 0.9rem;
+  gap: 0.4rem;
+  border-radius: 8px;
+}
+
+.extension-visuals {
+  max-width: 38rem;
+}
+
+.extension-visuals .app-figure {
+  align-content: start;
+  grid-template-rows: auto auto;
+  grid-row: auto;
+  gap: 0.8rem;
+  padding: clamp(0.5rem, 1vw, 0.85rem);
+  background: #f5f7fa;
+  border: 1px solid #dde4ed;
+  border-radius: 14px;
+}
+
+.extension-visuals .product-image,
+.extension-browser-body .product-image {
+  box-shadow: none;
+}
+
+.extension-context {
+  padding: clamp(0.7rem, 2vw, 1.5rem);
+  border: 1px solid #dde4ed;
+  border-radius: 16px;
+  background: #f5f7fa;
+}
+
+.extension-browser {
+  overflow: hidden;
+  border: 1px solid #dde4ed;
+  border-radius: 12px;
+  background: var(--white);
+}
+
+.extension-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem clamp(0.65rem, 2vw, 1.25rem);
+  border-bottom: 1px solid #dde4ed;
+  background: #edf2f7;
+}
+
+.extension-browser-dots {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.extension-browser-dots i {
+  width: 0.52rem;
+  height: 0.52rem;
+  border-radius: 50%;
+  background: #abb9cc;
+}
+
+.extension-browser-bar code {
+  min-width: 0;
+  padding: 0.2rem 0.5rem;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  background: var(--white);
+  font-size: 0.78rem;
+  color: #344863;
+}
+
+.extension-browser-body {
+  position: relative;
+  background: var(--paper);
+}
+
+.extension-demo-page {
+  display: block;
+}
+
+.extension-browser-body .product-image {
+  border-radius: 0;
+}
+
+.extension-context .extension-mockup-popup {
+  position: absolute;
+  top: 53%;
+  left: 18%;
+  display: block;
+  width: 24%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px #24365622;
+}
+
+@media (max-width: 680px) {
+  .extension-context .extension-mockup-popup {
+    position: static;
+    width: min(85%, 18rem);
+    margin: 0 auto 1rem;
+  }
+
+  .extension-browser-body {
+    display: flow-root;
+    background: var(--paper);
+  }
+}
+
+@media (max-width: 420px) {
+  .extension-visuals {
+    width: min(100%, 20rem);
+    grid-template-columns: minmax(0, 1fr);
   }
 }

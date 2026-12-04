@@ -8,7 +8,8 @@ internal enum AuthenticationDialogLayout
     Verification,
     RecoveryAuthenticator,
     RecoveryExplanation,
-    SaveRecoveryKey
+    SaveRecoveryKey,
+    OnboardingRecoveryKey
 }
 
 internal sealed class AppContentDialog : ContentDialog
@@ -28,18 +29,27 @@ internal sealed class AppContentDialog : ContentDialog
         Style = (Style)styles["AuthenticationDialogStyle"];
         PrimaryButtonStyle = (Style)styles[layout == AuthenticationDialogLayout.RecoveryExplanation
             ? "AuthenticationRecoveryButtonStyle" : "AuthenticationAccentButtonStyle"];
-        CloseButtonStyle = (Style)styles[layout == AuthenticationDialogLayout.Verification
-            ? "AuthenticationBackButtonStyle" : "AuthenticationRecoveryBackButtonStyle"];
-        var width = styles[verification ? "VerificationDialogWidth"
-            : layout == AuthenticationDialogLayout.SaveRecoveryKey ? "SaveRecoveryKeyDialogWidth" : "RecoveryExplanationDialogWidth"];
+        CloseButtonStyle = (Style)styles[layout switch
+        {
+            AuthenticationDialogLayout.Verification => "AuthenticationBackButtonStyle",
+            AuthenticationDialogLayout.OnboardingRecoveryKey => "AuthenticationOnboardingBackButtonStyle",
+            _ => "AuthenticationRecoveryBackButtonStyle"
+        }];
+        var width = styles[layout switch
+        {
+            AuthenticationDialogLayout.OnboardingRecoveryKey => "AuthenticationSetupStepWidth",
+            AuthenticationDialogLayout.SaveRecoveryKey => "SaveRecoveryKeyDialogWidth",
+            _ => verification ? "VerificationDialogWidth" : "RecoveryExplanationDialogWidth"
+        }];
         Resources["ContentDialogMinWidth"] = width;
         Resources["ContentDialogMaxWidth"] = width;
-        Resources["ContentDialogPadding"] = styles[layout switch
+        Resources["ContentDialogPadding"] = layout switch
         {
-            AuthenticationDialogLayout.Verification => "VerificationDialogPadding",
-            AuthenticationDialogLayout.RecoveryAuthenticator => "RecoveryAuthenticatorDialogPadding",
-            _ => "RecoveryDialogPadding"
-        }];
+            AuthenticationDialogLayout.OnboardingRecoveryKey => new Thickness(0),
+            AuthenticationDialogLayout.Verification => styles["VerificationDialogPadding"],
+            AuthenticationDialogLayout.RecoveryAuthenticator => styles["RecoveryAuthenticatorDialogPadding"],
+            _ => styles["RecoveryDialogPadding"]
+        };
         Resources["ContentDialogTopOverlay"] = styles["AuthenticationTransparentBrush"];
 
         if (layout == AuthenticationDialogLayout.Verification)
@@ -112,6 +122,8 @@ internal sealed class AppContentDialog : ContentDialog
                 close.MinWidth = (double)styles["RecoveryAuthenticatorCancelMinWidth"];
                 primary.MinWidth = (double)styles["RecoveryAuthenticatorPrimaryMinWidth"];
             }
+            if (layout == AuthenticationDialogLayout.OnboardingRecoveryKey)
+                footer.Padding = new Thickness(28, 14, 28, 14);
             Grid.SetColumn(close, 0);
             Grid.SetColumn(primary, footer.ColumnDefinitions.Count - 1);
             primary.HorizontalAlignment = HorizontalAlignment.Right;

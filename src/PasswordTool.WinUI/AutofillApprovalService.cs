@@ -157,16 +157,18 @@ internal sealed class AutofillApprovalService(DialogLifetime dialogs) : IDisposa
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
-                        <Border Padding="12" CornerRadius="4" Background="{ThemeResource AutofillWarningBackgroundBrush}"
-                                BorderBrush="{ThemeResource AutofillWarningBorderBrush}" BorderThickness="1"
+                        <Border Padding="12" CornerRadius="4" Background="{ThemeResource WarningFillBrush}"
+                                BorderBrush="{ThemeResource WarningBorderBrush}" BorderThickness="1"
                                 AutomationProperties.AutomationId="AutofillApprovalWarning">
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE83D;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                <FontIcon Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0"
+                                          Foreground="{ThemeResource WarningTextBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Only approve if this matches your browser tab." FontSize="13" TextWrapping="Wrap" />
+                                    <TextBlock Text="Only approve if this matches your browser tab." FontSize="13"
+                                               Foreground="{ThemeResource WarningTextBrush}" TextWrapping="Wrap" />
                                     <TextBlock Text="YourSafe cannot independently verify the tab address." FontSize="12"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                               Foreground="{ThemeResource WarningTextBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Border>

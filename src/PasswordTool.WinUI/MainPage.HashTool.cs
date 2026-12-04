@@ -304,6 +304,10 @@ public sealed partial class MainPage
         HashVerifyResultBar.IsOpen = true;
         HashVerifyResultBar.Severity = ViewModel.HashTool.VerificationMatched == true ? InfoBarSeverity.Success
             : hasError ? InfoBarSeverity.Error : InfoBarSeverity.Warning;
+        if (HashVerifyResultBar.Severity == InfoBarSeverity.Warning)
+            HashVerifyResultBar.Style = (Style)Application.Current.Resources["WarningInfoBarStyle"];
+        else
+            HashVerifyResultBar.ClearValue(FrameworkElement.StyleProperty);
 
         var info = App.Services.GetRequiredService<PasswordHashInspector>().Inspect(request.StoredHash);
         HashVerifyFacts.ItemsSource = new[]

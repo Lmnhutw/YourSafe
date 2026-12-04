@@ -66,7 +66,13 @@
               <h1 id="product-title">Your<span>Safe</span><span
                   class="title-dot" aria-hidden="true">.</span></h1>
               <h2>Your passwords,<br>stored on your PC.</h2>
-              <p>Keep passwords, verification codes, and recovery codes in one vault on Windows. No online account needed.</p>
+              <p class="hero-intro">A private, offline-first vault that keeps your credentials under your full control on Windows.</p>
+              <ul class="hero-benefits" aria-label="Key features">
+                <li>Encrypted passwords</li>
+                <li>TOTP 2FA codes</li>
+                <li>Account recovery codes</li>
+                <li>No online account</li>
+              </ul>
               <div class="download-actions"><div class="download-control" data-download-control>
                 <a class="button button-primary" data-download-link aria-describedby="hero-download-note"
                   href="https://github.com/Lmnhutw/YourSafe/releases/latest/download/YourSafe-setup.exe"
@@ -90,79 +96,55 @@
             </div>
             <div class="showcase" role="region"
               aria-roledescription="carousel" aria-label="Explore YourSafe">
-              <div class="showcase-slides">
-
-                <article class="showcase-slide manual" id="showcase-vault"
-                  aria-labelledby="showcase-vault-title">
-                  <div class="manual-top">
-                    <h3 id="showcase-vault-title">Your vault</h3>
-                    <span class="slide-number">01 / 03</span>
-                  </div>
-
-                  <ul class="manual-index">
-                    <li>
-                      <span>Passwords</span>
-                      <small>Accounts &amp; notes</small>
-                    </li>
-                    <li>
-                      <span>Verification codes</span>
-                      <small>TOTP codes for your accounts</small>
-                    </li>
-                    <li>
-                      <span>Recovery codes</span>
-                      <small>Backup codes from each website</small>
-                    </li>
-                    <li>
-                      <span>Autofill</span>
-                      <small>Fill passwords with the browser extension</small>
-                    </li>
-                  </ul>
-
-                  <div class="manual-bottom">
-                    <span>Your data stays<br>on your PC.</span>
-                    <p class="manual-demo">An example of autofill on the demo login page. The popup uses sample data. <a
-                        href="./demo-login-en">Try the demo</a></p>
-                  </div>
-                </article>
-
-                <article class="showcase-slide showcase-desktop"
-                  id="showcase-desktop"
-                  aria-labelledby="showcase-desktop-title">
-                  <div class="manual-top"><h3
-                      id="showcase-desktop-title">YourSafe Desktop</h3><span
-                      class="slide-number">02 / 03</span></div>
-                  <div class="showcase-media"><img class="product-image"
-                      src="./assets/homepage/desktop-vault.png"
-                      alt="The YourSafe password vault on Windows, showing sample accounts."
-                      width="1384" height="960"></div>
-                  <div class="showcase-footer"><p>Manage your accounts on Windows. Screenshot uses sample data.</p><a
-                      class="showcase-link" href="#features">See the app</a></div>
-                </article>
-                <article class="showcase-slide showcase-extension"
-                  id="showcase-extension"
-                  aria-labelledby="showcase-extension-title">
-                  <div class="manual-top"><h3
-                      id="showcase-extension-title">YourSafe Extension</h3><span
-                      class="slide-number">03 / 03</span></div>
-                  <div class="showcase-media"><img class="product-image"
-                      src="./assets/homepage/extension-accounts.png"
-                      alt="The YourSafe extension showing accounts that match the website."
-                      width="720" height="1150"></div>
-                  <div class="showcase-footer"><p>Choose an account to fill the login form.</p><a class="showcase-link"
-                      href="#extension" data-analytics-event="extension_click"
-                      data-analytics-location="hero">Get the extension</a></div>
-                </article>
-              </div>
-              <div class="showcase-controls" hidden>
+              <div class="showcase-controls showcase-tabs" hidden>
                 <div class="showcase-pagination"
                   aria-label="Choose a slide">
-                  <button type="button" data-slide="0"
-                    aria-controls="showcase-vault">Your vault</button>
-                  <button type="button" data-slide="1"
-                    aria-controls="showcase-desktop">Desktop</button>
-                  <button type="button" data-slide="2"
-                    aria-controls="showcase-extension">Extension</button>
+                  <button type="button" data-slide="0" aria-controls="showcase-desktop">Desktop Vault</button>
+                  <button type="button" data-slide="1" aria-controls="showcase-extension">Browser Extension</button>
+                  <button type="button" data-slide="2" aria-controls="showcase-backup">Offline Backup</button>
                 </div>
+              </div>
+              <div class="showcase-slides">
+
+                <article class="showcase-slide showcase-desktop" id="showcase-desktop" aria-labelledby="showcase-desktop-title">
+                  <div class="manual-top">
+                    <span class="slide-number">01 / 03</span>
+                  </div>
+                  <div class="showcase-media">
+                    <img class="product-image" src="./assets/homepage/hero-desktop-vault.png" alt="The YourSafe vault on Windows with sample accounts." width="1304" height="842">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-desktop-title">YourSafe Desktop</h3>
+                    <p>Search and manage accounts in your Windows vault.</p>
+                  </div>
+                </article>
+                <article class="showcase-slide showcase-extension" id="showcase-extension" aria-labelledby="showcase-extension-title">
+                  <div class="manual-top">
+                    <span class="slide-number">02 / 03</span>
+                  </div>
+                  <div class="showcase-media showcase-media-pair">
+                    <img class="product-image" src="./assets/homepage/hero-extension-accounts.png" alt="The YourSafe popup showing accounts matching the website." width="720" height="762">
+                    <img class="product-image showcase-image-secondary" src="./assets/homepage/hero-extension-code.png" alt="The YourSafe popup showing a sample TOTP code." width="720" height="904">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-extension-title">YourSafe Extension</h3>
+                    <p>Find a matching account or view a verification code in the extension.</p>
+                  </div>
+                </article>
+                <article class="showcase-slide showcase-backup" id="showcase-backup" aria-labelledby="showcase-backup-title">
+                  <div class="manual-top">
+                    <span class="slide-number">03 / 03</span>
+                  </div>
+                  <div class="showcase-media">
+                    <img class="product-image" src="./assets/homepage/hero-offline-backup.png" alt="The YourSafe Backup &amp; Recovery screen with encrypted backups and local snapshots." width="1304" height="842">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-backup-title">Offline Backup</h3>
+                    <p>Keep an encrypted copy to restore your vault on another PC.</p>
+                  </div>
+                </article>
+              </div>
+              <div class="showcase-controls showcase-navigation" hidden>
                 <div class="showcase-arrows"><button type="button"
                     data-direction="-1"
                     aria-label="Previous slide"><svg viewBox="0 0 24 24"
@@ -182,8 +164,9 @@
         </div>
       </section>
 
-      <section class="section features" id="features"
+      <section class="features" id="features"
         aria-labelledby="features-title">
+        <div class="section">
         <div class="section-heading"><h2 id="features-title">Your accounts,<br>in one place.</h2><p>Find saved passwords, check verification codes, and back up your vault in YourSafe.</p></div>
         <div class="feature-grid">
           <article class="feature-panel feature-overview" data-reveal>
@@ -194,12 +177,12 @@
                 <p class="des-text">Search your accounts, mark favorites, and organize them into groups.</p>
               </div>
             </div>
-            <figure class="app-figure"><img data-no-preview
+            <figure class="app-figure"><div class="feature-vault-frame"><img data-no-preview
                 class="product-image"
-                src="./assets/homepage/desktop-vault.png"
-                alt="Sample accounts in YourSafe, with search and Personal and Work groups."
-                width="1384" height="960" loading="lazy">
-              <figcaption>*Sample vault showing the lock countdown and the 2FA view and copy controls.</figcaption>
+                src="./assets/homepage/feature-vault-filter.png"
+                alt="Vault group filters and three sample rows with masked credentials."
+                width="1242" height="244" loading="lazy"></div>
+              <figcaption>*Group filters and three sample accounts with passwords hidden.</figcaption>
             </figure>
           </article>
           <article class="feature-panel feature-editor" data-reveal>
@@ -207,9 +190,9 @@
             <p>Save the password, website address, notes, and recovery codes with each account.</p>
             <figure class="app-figure"><img
                 class="product-image"
-                src="./assets/homepage/desktop-editor.png"
+                src="./assets/homepage/feature-account-editor.png"
                 alt="Editing a sample account in YourSafe, with a masked password and grouped fields."
-                width="1384" height="960" loading="lazy">
+                width="1304" height="842" loading="lazy">
               <figcaption>*Sample account editor showing whether the URL is eligible for autofill.</figcaption>
             </figure>
           </article>
@@ -218,50 +201,61 @@
             <dl class="tool-list"><div><dt>Generate a password</dt><dd>Create a random password or a readable passphrase when you sign up for an account.</dd></div><div><dt>Check your passwords</dt><dd>Find weak, reused, or old passwords. The check runs on your PC.</dd></div><div><dt>Back up your vault</dt><dd>Export an encrypted backup with its own passphrase. Verify it before moving to another PC.</dd></div></dl>
             <details><summary>Import from another app</summary><p>Import a CSV file from your browser or another password manager. Review it first; duplicate accounts are not overwritten.</p></details>
           </article>
-          <article class="feature-panel feature-extension" id="extension"
-            data-reveal>
-            <div class="extension-copy">
-              <p class="eyebrow">BROWSER EXTENSION</p>
-              <h3>Passwords on your PC.<br>Autofill in your browser.</h3>
-              <p class="des-text">Open the YourSafe extension on a login page, choose an account, and click <strong>Fill</strong> to fill the username and password. Approve the request in YourSafe on Windows. The extension fills the fields; you click <strong>Sign in</strong>.</p>
-              <p class="des-text">If an account has TOTP set up in YourSafe, you can view or copy its verification code in the extension. Each view or copy needs a separate approval in the Windows app.</p>
-              <p class="des-text">Select <strong>Open YourSafe</strong> in the extension to start the Windows app or bring it forward. Unlock the vault, then enable browser integration in Settings.</p>
-              <p class="extension-note">Works with Chrome, Edge, and Brave.</p>
-              <div class="extension-actions">
-                <a class="button button-primary" href="https://chromewebstore.google.com/detail/yoursafe/lnlgmfdopjjjnjlepnpoohdfgfboheoh"
-                  data-analytics-event="extension_click" data-analytics-location="features">Get the extension <svg
-                    viewBox="0 0 24 24" aria-hidden="true"><path
-                      d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
-                <a class="text-link" href="./demo-login-en">Try the demo login page
-                  <span aria-hidden="true">↗</span></a>
-              </div>
-            </div>
-            <div class="extension-visuals"><figure class="app-figure"><img
-                  class="product-image"
-                  src="./assets/homepage/extension-accounts.png"
-                  alt="Two sample accounts matching github.com, with Fill and View TOTP buttons."
-                  width="720" height="1150"
-                  loading="lazy"><figcaption>*Choose an account to fill its username and password.</figcaption></figure><figure
-                class="app-figure"><img
-                  class="product-image"
-                  src="./assets/homepage/extension-code.png"
-                  alt="The extension showing the sample code 123 456, a countdown, and a Copy button."
-                  width="720" height="1136" loading="lazy"><figcaption>*View and copy a verification code.</figcaption></figure>
-            </div>
-            <figure class="app-figure extension-context">
-              <div>
-
-                <img class="product-image" data-no-preview
-                  src="./assets/captures-inbox/08-extension-login-context.png"
-                  alt="The YourSafe demo login page with a masked password, alongside the extension popup showing matching sample accounts."
-                  width="1600" height="900" loading="lazy">
-              </div>
-              <figcaption>*An illustration of the extension on the demo login page, using fake account details.</figcaption>
-            </figure>
-          </article>
+        </div>
         </div>
       </section>
-      <section class="local-section" aria-labelledby="local-title">
+      <section id="extension" aria-labelledby="extension-title">
+        <div class="section feature-extension">
+          <div class="extension-copy">
+            <p class="eyebrow">BROWSER EXTENSION</p>
+            <h2 id="extension-title">Passwords on your PC.<br>Autofill in your browser.</h2>
+            <ol class="extension-steps">
+              <li><strong>Choose an account and click Fill</strong><p>Open the extension on a login page and choose the account that matches the website.</p></li>
+              <li><strong>Approve on Windows</strong><p>Unlock your vault and enable browser integration. Each autofill, code view, or code copy requires a separate approval in YourSafe.</p></li>
+              <li><strong>Finish signing in</strong><p>YourSafe fills the username and password after you approve. You click Sign in.</p></li>
+            </ol>
+            <p class="extension-note">Works with Chrome, Edge, and Brave.</p>
+            <div class="extension-actions">
+              <a class="button button-primary" href="https://chromewebstore.google.com/detail/yoursafe/lnlgmfdopjjjnjlepnpoohdfgfboheoh"
+                data-analytics-event="extension_click" data-analytics-location="features">Get the extension <svg
+                viewBox="0 0 24 24" aria-hidden="true"><path
+                d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
+              <a class="text-link extension-demo-action" href="./demo-login-en">Try the demo login page <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+          <div class="extension-visuals">
+            <figure class="app-figure">
+              <img class="product-image" src="./assets/homepage/extension-matching-login.png"
+                  alt="YourSafe popup showing a sample account matching the website and the Fill button." width="720" height="634" loading="lazy">
+              <figcaption>Choose an account to fill its username and password.</figcaption>
+            </figure>
+            <figure class="app-figure">
+              <img class="product-image" src="./assets/homepage/extension-verification-code.png"
+                  alt="YourSafe popup showing a sample verification code and the copy button." width="720" height="904" loading="lazy">
+              <figcaption>View and copy a TOTP verification code.</figcaption>
+            </figure>
+          </div>
+          <figure class="app-figure extension-context" id="extension-demo-preview">
+            <div class="extension-browser">
+              <div class="extension-browser-bar">
+                <span class="extension-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <code>https://lmnhutw.github.io/YourSafe/demo-login-en</code>
+              </div>
+              <div class="extension-browser-body">
+                <picture class="extension-demo-page">
+                  <source media="(max-width: 680px)" srcset="./assets/homepage/extension-demo-context-narrow-en.png" width="520" height="778">
+                  <img class="product-image" data-no-preview src="./assets/homepage/extension-demo-context-wide-en.png"
+                    alt="The YourSafe demo page with its navigation, introduction, and sign-in form filled with sample data." width="1280" height="647" loading="lazy">
+                </picture>
+                <img class="extension-mockup-popup" src="./assets/homepage/extension-matching-login.png"
+                  alt="The YourSafe popup showing the same sample account and its Fill button." width="720" height="634" loading="lazy">
+              </div>
+            </div>
+            <figcaption>Illustration: select an account in the YourSafe popup to fill the demo sign-in form. Sample data only.</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="section-tint" aria-labelledby="local-title">
         <div class="section local-layout">
           <p class="eyebrow">LOCAL STORAGE</p>
           <div class="local-copy">
@@ -337,8 +331,7 @@
         </ol>
         <details class="install-guide"><summary>Installation details</summary>
           <div class="install-guide-grid">
-            <div><h3>Using the installer (.exe)</h3><p>Download the file whose name ends in
-                <code>setup.exe</code>, open it, and follow the installation steps.</p><p>Once installed, find <strong>YourSafe</strong> in the Start Menu to open the app.</p></div>
+            <div><h3>Using the installer (.exe)</h3><p>Download the <code>.exe</code> installer, open it, and follow the installation steps.</p><p>Once installed, find <strong>YourSafe</strong> in the Start Menu to open the app.</p></div>
             <div><h3>Using the portable ZIP</h3><p>Right-click the ZIP file, choose <strong>Extract All</strong>, then open
                 <code>YourSafe.exe</code> in the extracted folder.</p><p>Keep all the files together. Do not run the app from inside the ZIP.</p></div>
           </div>
@@ -348,7 +341,8 @@
           href="https://github.com/Lmnhutw/YourSafe/blob/main/docs/release-operations.md"
           data-analytics-event="github_click" data-analytics-location="install">Release and verification details <span aria-hidden="true">↗</span></a>
       </section>
-      <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <section class="section-tint" id="faq" aria-labelledby="faq-title">
+        <div class="section faq">
         <h2 id="faq-title">Common questions</h2>
         <div class="faq-list">
           <details id="download-help">
@@ -368,6 +362,7 @@
           <details><summary>What if my PC has malware?</summary><p>Encryption protects the data saved in your vault. When the vault is unlocked, malware can still read data or capture the screen. Keep your PC secure, use a strong Master Password, and keep backups on another device.</p></details>
           <details><summary>Does uninstalling the app delete my passwords?</summary><p>Uninstalling leaves the vault on your PC. If you also want to delete the vault, make sure you have a working backup before removing the data yourself.</p></details>
           <p class="faq-privacy"><a class="text-link" href="./privacy-policy-en">Privacy policy <span aria-hidden="true">→</span></a></p>
+        </div>
         </div>
       </section>
       <section class="closing" aria-labelledby="closing-title"><div

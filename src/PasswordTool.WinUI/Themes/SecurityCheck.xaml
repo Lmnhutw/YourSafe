@@ -8,9 +8,6 @@
             <SolidColorBrush x:Key="AuditCriticalTextBrush" Color="#B0193C" />
             <SolidColorBrush x:Key="AuditCriticalFillBrush" Color="#FFF0F3" />
             <SolidColorBrush x:Key="AuditCriticalBorderBrush" Color="#F1A4B4" />
-            <SolidColorBrush x:Key="AuditWarningTextBrush" Color="#8A4A00" />
-            <SolidColorBrush x:Key="AuditWarningFillBrush" Color="#FFF6DE" />
-            <SolidColorBrush x:Key="AuditWarningBorderBrush" Color="#E9BA58" />
             <SolidColorBrush x:Key="AuditNoticeTextBrush" Color="#174D9E" />
             <SolidColorBrush x:Key="AuditNoticeFillBrush" Color="#EDF4FF" />
             <SolidColorBrush x:Key="AuditNoticeBorderBrush" Color="#ACC9F7" />
@@ -25,9 +22,6 @@
             <SolidColorBrush x:Key="AuditCriticalTextBrush" Color="#FFAEC0" />
             <SolidColorBrush x:Key="AuditCriticalFillBrush" Color="#45252E" />
             <SolidColorBrush x:Key="AuditCriticalBorderBrush" Color="#9F5163" />
-            <SolidColorBrush x:Key="AuditWarningTextBrush" Color="#FFD283" />
-            <SolidColorBrush x:Key="AuditWarningFillBrush" Color="#3D301B" />
-            <SolidColorBrush x:Key="AuditWarningBorderBrush" Color="#9F753A" />
             <SolidColorBrush x:Key="AuditNoticeTextBrush" Color="#ADCFFF" />
             <SolidColorBrush x:Key="AuditNoticeFillBrush" Color="#212E46" />
             <SolidColorBrush x:Key="AuditNoticeBorderBrush" Color="#517AAB" />
@@ -42,9 +36,6 @@
             <SolidColorBrush x:Key="AuditCriticalTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AuditCriticalFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AuditCriticalBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-            <SolidColorBrush x:Key="AuditWarningTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-            <SolidColorBrush x:Key="AuditWarningFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="AuditWarningBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AuditNoticeTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AuditNoticeFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AuditNoticeBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
@@ -88,8 +79,8 @@
         <Setter Property="BorderBrush" Value="{ThemeResource AuditCriticalBorderBrush}" />
     </Style>
     <Style x:Key="AuditWarningPillStyle" BasedOn="{StaticResource AuditPillStyle}" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource AuditWarningFillBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource AuditWarningBorderBrush}" />
+        <Setter Property="Background" Value="{ThemeResource WarningFillBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource WarningBorderBrush}" />
     </Style>
     <Style x:Key="AuditNoticePillStyle" BasedOn="{StaticResource AuditPillStyle}" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource AuditNoticeFillBrush}" />

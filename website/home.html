@@ -69,8 +69,13 @@
               <h1 id="product-title">Your<span>Safe</span><span
                   class="title-dot" aria-hidden="true">.</span></h1>
               <h2>Mật khẩu của bạn<br>lưu ngay trên máy.</h2>
-              <p>Mật khẩu, mã xác thực và mã khôi phục — cùng một kho trên
-                Windows. Không cần tài khoản trực tuyến.</p>
+              <p class="hero-intro">Kho lưu trữ riêng tư trên Windows, dùng được offline để bạn toàn quyền kiểm soát thông tin đăng nhập.</p>
+              <ul class="hero-benefits" aria-label="Tính năng chính">
+                <li>Mật khẩu được mã hóa</li>
+                <li>Mã xác thực TOTP (2FA)</li>
+                <li>Mã khôi phục tài khoản</li>
+                <li>Không cần tài khoản trực tuyến</li>
+              </ul>
               <div class="download-actions"><div class="download-control" data-download-control>
                 <a class="button button-primary" data-download-link aria-describedby="hero-download-note"
                   href="https://github.com/Lmnhutw/YourSafe/releases/latest/download/YourSafe-setup.exe"
@@ -98,83 +103,55 @@
             </div>
             <div class="showcase" role="region"
               aria-roledescription="trình chiếu" aria-label="Khám phá YourSafe">
-              <div class="showcase-slides">
-
-                <article class="showcase-slide manual" id="showcase-vault"
-                  aria-labelledby="showcase-vault-title">
-                  <div class="manual-top">
-                    <h3 id="showcase-vault-title">Kho của bạn</h3>
-                    <span class="slide-number">01 / 03</span>
-                  </div>
-
-                  <ul class="manual-index">
-                    <li>
-                      <span>Mật khẩu</span>
-                      <small>Tài khoản &amp; ghi chú</small>
-                    </li>
-                    <li>
-                      <span>Mã xác thực</span>
-                      <small>Mã TOTP cho tài khoản</small>
-                    </li>
-                    <li>
-                      <span>Mã khôi phục</span>
-                      <small>Mã dự phòng của website</small>
-                    </li>
-                    <li>
-                      <span>Tự động điền</span>
-                      <small>Điền mật khẩu qua tiện ích trình duyệt</small>
-                    </li>
-                  </ul>
-
-                  <div class="manual-bottom">
-                    <span>Dữ liệu được lưu<br>trên máy của bạn.</span>
-                    <p class="manual-demo">Minh họa điền tài khoản trên trang
-                      đăng nhập thử. Popup dùng dữ liệu mô phỏng. <a
-                        href="./demo-login">Thử ngay</a></p>
-                  </div>
-                </article>
-
-                <article class="showcase-slide showcase-desktop"
-                  id="showcase-desktop"
-                  aria-labelledby="showcase-desktop-title">
-                  <div class="manual-top"><h3
-                      id="showcase-desktop-title">YourSafe Desktop</h3><span
-                      class="slide-number">02 / 03</span></div>
-                  <div class="showcase-media"><img class="product-image"
-                      src="./assets/homepage/desktop-vault.png"
-                      alt="Giao diện kho mật khẩu YourSafe trên Windows với dữ liệu demo."
-                      width="1384" height="960"></div>
-                  <div class="showcase-footer"><p>Quản lý tài khoản ngay trên
-                      Windows. Ảnh dùng dữ liệu demo.</p><a
-                      class="showcase-link" href="#features">Xem bên trong ứng
-                      dụng</a></div>
-                </article>
-                <article class="showcase-slide showcase-extension"
-                  id="showcase-extension"
-                  aria-labelledby="showcase-extension-title">
-                  <div class="manual-top"><h3
-                      id="showcase-extension-title">YourSafe Extension</h3><span
-                      class="slide-number">03 / 03</span></div>
-                  <div class="showcase-media"><img class="product-image"
-                      src="./assets/homepage/extension-accounts.png"
-                      alt="Tiện ích YourSafe hiển thị các tài khoản phù hợp với website."
-                      width="720" height="1150"></div>
-                  <div class="showcase-footer"><p>Chọn tài khoản để điền vào
-                      trang đăng nhập.</p><a class="showcase-link"
-                      href="#extension" data-analytics-event="extension_click"
-                      data-analytics-location="hero">Khám phá tiện ích</a></div>
-                </article>
-              </div>
-              <div class="showcase-controls" hidden>
+              <div class="showcase-controls showcase-tabs" hidden>
                 <div class="showcase-pagination"
                   aria-label="Chọn nội dung giới thiệu">
-                  <button type="button" data-slide="0"
-                    aria-controls="showcase-vault">Kho của bạn</button>
-                  <button type="button" data-slide="1"
-                    aria-controls="showcase-desktop">Desktop</button>
-                  <button type="button" data-slide="2"
-                    aria-controls="showcase-extension">Extension</button>
+                  <button type="button" data-slide="0" aria-controls="showcase-desktop">Kho Desktop</button>
+                  <button type="button" data-slide="1" aria-controls="showcase-extension">Tiện ích</button>
+                  <button type="button" data-slide="2" aria-controls="showcase-backup">Sao lưu offline</button>
                 </div>
+              </div>
+              <div class="showcase-slides">
+
+                <article class="showcase-slide showcase-desktop" id="showcase-desktop" aria-labelledby="showcase-desktop-title">
+                  <div class="manual-top">
+                    <span class="slide-number">01 / 03</span>
+                  </div>
+                  <div class="showcase-media">
+                    <img class="product-image" src="./assets/homepage/hero-desktop-vault.png" alt="Kho YourSafe trên Windows với các tài khoản demo." width="1304" height="842">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-desktop-title">YourSafe Desktop</h3>
+                    <p>Tìm kiếm và quản lý tài khoản trong kho trên Windows.</p>
+                  </div>
+                </article>
+                <article class="showcase-slide showcase-extension" id="showcase-extension" aria-labelledby="showcase-extension-title">
+                  <div class="manual-top">
+                    <span class="slide-number">02 / 03</span>
+                  </div>
+                  <div class="showcase-media showcase-media-pair">
+                    <img class="product-image" src="./assets/homepage/hero-extension-accounts.png" alt="Popup YourSafe hiển thị tài khoản khớp với website." width="720" height="762">
+                    <img class="product-image showcase-image-secondary" src="./assets/homepage/hero-extension-code.png" alt="Popup YourSafe hiển thị mã TOTP demo." width="720" height="904">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-extension-title">YourSafe Extension</h3>
+                    <p>Chọn tài khoản phù hợp hoặc xem mã xác thực ngay trong tiện ích.</p>
+                  </div>
+                </article>
+                <article class="showcase-slide showcase-backup" id="showcase-backup" aria-labelledby="showcase-backup-title">
+                  <div class="manual-top">
+                    <span class="slide-number">03 / 03</span>
+                  </div>
+                  <div class="showcase-media">
+                    <img class="product-image" src="./assets/homepage/hero-offline-backup.png" alt="Màn Backup &amp; Recovery của YourSafe với bản sao lưu mã hóa và snapshot cục bộ." width="1304" height="842">
+                  </div>
+                  <div class="showcase-footer">
+                    <h3 id="showcase-backup-title">Sao lưu offline</h3>
+                    <p>Giữ bản sao mã hóa để khôi phục kho khi đổi máy.</p>
+                  </div>
+                </article>
+              </div>
+              <div class="showcase-controls showcase-navigation" hidden>
                 <div class="showcase-arrows"><button type="button"
                     data-direction="-1"
                     aria-label="Nội dung trước"><svg viewBox="0 0 24 24"
@@ -195,8 +172,9 @@
         </div>
       </section>
 
-      <section class="section features" id="features"
+      <section class="features" id="features"
         aria-labelledby="features-title">
+        <div class="section">
         <div class="section-heading"><h2 id="features-title">Mọi tài
             khoản.<br>Một nơi để tìm.</h2><p>Từ mật khẩu hằng ngày đến mã xác
             thực và bản sao lưu, quản lý ngay trong YourSafe.</p></div>
@@ -211,12 +189,12 @@
                   nhãn.</p>
               </div>
             </div>
-            <figure class="app-figure"><img data-no-preview
+            <figure class="app-figure"><div class="feature-vault-frame"><img data-no-preview
                 class="product-image"
-                src="./assets/homepage/desktop-vault.png"
-                alt="Danh sách tài khoản demo trong YourSafe, có ô tìm kiếm và nhóm Personal và Work."
-                width="1384" height="960" loading="lazy">
-              <figcaption>*Kho mẫu với thời gian còn lại trước khi khóa và các nút xem, sao chép mã 2FA.</figcaption>
+                src="./assets/homepage/feature-vault-filter.png"
+                alt="Bộ lọc nhóm và ba dòng tài khoản mẫu trong YourSafe, với mật khẩu được che."
+                width="1242" height="244" loading="lazy"></div>
+              <figcaption>*Bộ lọc nhóm và ba tài khoản mẫu, mật khẩu được che.</figcaption>
             </figure>
           </article>
           <article class="feature-panel feature-editor" data-reveal>
@@ -226,9 +204,9 @@
               trong cùng một tài khoản.</p>
             <figure class="app-figure"><img
                 class="product-image"
-                src="./assets/homepage/desktop-editor.png"
+                src="./assets/homepage/feature-account-editor.png"
                 alt="Màn hình sửa tài khoản demo của YourSafe, mật khẩu được che và các trường thông tin được chia nhóm."
-                width="1384" height="960" loading="lazy">
+                width="1304" height="842" loading="lazy">
               <figcaption>*Màn hình chỉnh sửa tài khoản mẫu cho biết URL có dùng được cho autofill hay không.</figcaption>
             </figure>
           </article>
@@ -246,67 +224,64 @@
                 tệp CSV xuất từ trình duyệt hoặc ứng dụng quản lý mật khẩu. Xem
                 trước khi nhập; tài khoản trùng không bị ghi đè.</p></details>
           </article>
-          <article class="feature-panel feature-extension" id="extension"
-            data-reveal>
-            <div class="extension-copy">
-              <p class="eyebrow">TIỆN ÍCH TRÌNH DUYỆT</p>
-              <h3>Mật khẩu lưu trên máy.<br>Đăng nhập trên trình
-                duyệt.</h3>
-              <p class="des-text">Mở tiện ích YourSafe trên trang đăng nhập,
-                chọn tài khoản phù hợp và bấm <strong>Fill</strong> để điền
-                tên đăng nhập và mật khẩu. Xác nhận yêu cầu trong ứng dụng
-                YourSafe trên Windows. Tiện ích chỉ điền thông tin; bạn tự
-                bấm <strong>Đăng nhập</strong>.</p>
-              <p class="des-text">Với tài khoản đã lưu mã xác thực hai bước
-                (TOTP) trong YourSafe, bạn có thể xem và sao chép mã ngay
-                trong tiện ích. Mỗi lần xem hoặc sao chép mã đều cần xác
-                nhận riêng trong ứng dụng Windows.</p>
-              <p class="des-text">Bấm <strong>Open YourSafe</strong> trong tiện ích để mở ứng dụng
-                Windows hoặc đưa cửa sổ lên trước. Mở khóa kho, rồi bật kết nối
-                trình duyệt trong Cài đặt.</p>
-              <p class="extension-note">Dùng trên Chrome, Edge và Brave.</p>
-              <div class="extension-actions">
-                <a class="button button-primary"
-                  href="https://chromewebstore.google.com/detail/yoursafe/lnlgmfdopjjjnjlepnpoohdfgfboheoh"
-                  data-analytics-event="extension_click"
-                  data-analytics-location="features">Xem cách
-                  dùng tiện ích <svg
-                    viewBox="0 0 24 24" aria-hidden="true"><path
-                      d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
-                <a class="text-link" href="./demo-login">Thử trên trang đăng
-                  nhập mẫu
-                  <span aria-hidden="true">↗</span></a>
-              </div>
-            </div>
-            <div class="extension-visuals"><figure class="app-figure"><img
-                  class="product-image"
-                  src="./assets/homepage/extension-accounts.png"
-                  alt="Hai tài khoản demo phù hợp với github.com, có nút Fill và View TOTP."
-                  width="720" height="1150"
-                  loading="lazy"><figcaption>*Chọn tài khoản để điền tên
-                  đăng nhập và mật khẩu.</figcaption></figure><figure
-                class="app-figure"><img
-                  class="product-image"
-                  src="./assets/homepage/extension-code.png"
-                  alt="Tiện ích hiển thị mã xác thực demo 123 456, bộ đếm thời gian và nút Copy."
-                  width="720" height="1136" loading="lazy"><figcaption>*Xem
-                  và sao chép mã xác thực.</figcaption></figure>
-            </div>
-            <figure class="app-figure extension-context">
-              <div>
-
-                <img class="product-image" data-no-preview
-                  src="./assets/captures-inbox/08-extension-login-context.png"
-                  alt="Trang đăng nhập thử YourSafe với mật khẩu được che, cạnh popup tiện ích có tài khoản demo phù hợp."
-                  width="1600" height="900" loading="lazy">
-              </div>
-              <figcaption>*Minh họa tiện ích YourSafe trên trang đăng nhập mẫu,
-                sử dụng dữ liệu giả.</figcaption>
-            </figure>
-          </article>
+        </div>
         </div>
       </section>
-      <section class="local-section" aria-labelledby="local-title">
+      <section id="extension" aria-labelledby="extension-title">
+        <div class="section feature-extension">
+          <div class="extension-copy">
+            <p class="eyebrow">TIỆN ÍCH TRÌNH DUYỆT</p>
+            <h2 id="extension-title">Mật khẩu lưu trên máy.<br>Đăng nhập trên trình
+            duyệt.</h2>
+            <ol class="extension-steps">
+              <li><strong>Chọn tài khoản và bấm Fill</strong><p>Mở tiện ích trên trang đăng nhập rồi chọn tài khoản khớp với website.</p></li>
+              <li><strong>Xác nhận trên Windows</strong><p>Mở khóa kho và bật kết nối trình duyệt. YourSafe yêu cầu xác nhận riêng khi điền mật khẩu, xem hoặc sao chép mã xác thực.</p></li>
+              <li><strong>Đăng nhập trên trình duyệt</strong><p>YourSafe điền tên đăng nhập và mật khẩu sau khi bạn xác nhận. Bạn tự bấm Đăng nhập.</p></li>
+            </ol>
+            <p class="extension-note">Dùng được trên Chrome, Edge và Brave.</p>
+            <div class="extension-actions">
+              <a class="button button-primary"
+                href="https://chromewebstore.google.com/detail/yoursafe/lnlgmfdopjjjnjlepnpoohdfgfboheoh"
+                data-analytics-event="extension_click"
+                data-analytics-location="features">Cài tiện ích <svg
+                viewBox="0 0 24 24" aria-hidden="true"><path
+                d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
+              <a class="text-link extension-demo-action" href="./demo-login">Thử trên trang đăng nhập mẫu <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+          <div class="extension-visuals">
+            <figure class="app-figure">
+              <img class="product-image" src="./assets/homepage/extension-matching-login.png"
+                  alt="Popup YourSafe hiển thị tài khoản demo khớp với website và nút Fill." width="720" height="634" loading="lazy">
+              <figcaption>Chọn tài khoản để điền tên đăng nhập và mật khẩu.</figcaption>
+            </figure>
+            <figure class="app-figure">
+              <img class="product-image" src="./assets/homepage/extension-verification-code.png"
+                  alt="Popup YourSafe hiển thị mã xác thực mẫu và nút sao chép." width="720" height="904" loading="lazy">
+              <figcaption>Xem và sao chép mã xác thực TOTP.</figcaption>
+            </figure>
+          </div>
+          <figure class="app-figure extension-context" id="extension-demo-preview">
+            <div class="extension-browser">
+              <div class="extension-browser-bar">
+                <span class="extension-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <code>https://lmnhutw.github.io/YourSafe/demo-login</code>
+              </div>
+              <div class="extension-browser-body">
+                <picture class="extension-demo-page">
+                  <source media="(max-width: 680px)" srcset="./assets/homepage/extension-demo-context-narrow-vi.png" width="520" height="778">
+                  <img class="product-image" data-no-preview src="./assets/homepage/extension-demo-context-wide-vi.png"
+                    alt="Trang đăng nhập thử YourSafe, gồm thanh điều hướng, phần giới thiệu và form điền sẵn dữ liệu mẫu." width="1280" height="647" loading="lazy">
+                </picture>
+                <img class="extension-mockup-popup" src="./assets/homepage/extension-matching-login.png"
+                  alt="Popup YourSafe hiển thị cùng tài khoản mẫu với nút Fill." width="720" height="634" loading="lazy">
+              </div>
+            </div>
+            <figcaption>Minh họa: chọn tài khoản trong popup YourSafe rồi điền vào form đăng nhập thử. Chỉ dùng dữ liệu mẫu.</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="section-tint" aria-labelledby="local-title">
         <div class="section local-layout">
           <p class="eyebrow">LƯU TRỮ CỤC BỘ</p>
           <div class="local-copy">
@@ -414,8 +389,7 @@
         <details class="install-guide"><summary>Cài đặt và mở ứng
             dụng</summary>
           <div class="install-guide-grid">
-            <div><h3>Dùng bộ cài (.exe)</h3><p>Tải tệp có tên kết thúc bằng
-                <code>setup.exe</code>, mở tệp và làm theo hướng dẫn cài
+            <div><h3>Dùng bộ cài (.exe)</h3><p>Tải bộ cài <code>.exe</code>, mở tệp và làm theo hướng dẫn cài
                 đặt.</p><p>Cài xong, tìm <strong>YourSafe</strong> trong Start
                 Menu để mở ứng dụng.</p></div>
             <div><h3>Dùng bản giải nén (.zip)</h3><p>Nhấp chuột phải vào tệp
@@ -437,7 +411,8 @@
           data-analytics-location="install">Thông
           tin kỹ thuật về bản tải <span aria-hidden="true">↗</span></a>
       </section>
-      <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <section class="section-tint" id="faq" aria-labelledby="faq-title">
+        <div class="section faq">
         <h2 id="faq-title">Bạn có thể đang thắc mắc</h2>
         <div class="faq-list">
           <details id="download-help">
@@ -532,6 +507,7 @@
           <p class="faq-privacy"><a class="text-link"
               href="./privacy-policy">Chính
               sách quyền riêng tư <span aria-hidden="true">→</span></a></p>
+        </div>
         </div>
       </section>
       <section class="closing" aria-labelledby="closing-title"><div

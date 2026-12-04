@@ -85,7 +85,7 @@
             </StackPanel>
         </Border>
         <Border Padding="14,11" CornerRadius="11" BorderThickness="1"
-                Background="{ThemeResource AuditWarningFillBrush}" BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+                Background="{ThemeResource WarningFillBrush}" BorderBrush="{ThemeResource WarningBorderBrush}">
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -94,12 +94,12 @@
                 <Canvas Width="20" Height="20" VerticalAlignment="Top" Margin="0,4,0,0"
                         AutomationProperties.AccessibilityView="Raw">
                     <Path Data="M10,2.25 L18.5,17.25 H1.5 Z M10,7.1 V11.1"
-                          Stroke="{ThemeResource AuditWarningTextBrush}" StrokeThickness="1.5"
+                          Stroke="{ThemeResource WarningTextBrush}" StrokeThickness="1.5"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                     <Ellipse Width="1.65" Height="1.65" Canvas.Left="9.175" Canvas.Top="13.25"
-                             Fill="{ThemeResource AuditWarningTextBrush}" />
+                             Fill="{ThemeResource WarningTextBrush}" />
                 </Canvas>
-                <TextBlock Grid.Column="1" Style="{StaticResource AuthenticationDescriptionStyle}" Foreground="{ThemeResource AuditWarningTextBrush}"
+                <TextBlock Grid.Column="1" Style="{StaticResource AuthenticationDescriptionStyle}" Foreground="{ThemeResource WarningTextBrush}"
                            LineStackingStrategy="BlockLineHeight" TextLineBounds="Tight" VerticalAlignment="Center">
                     <Bold><Run Text="No Recovery Key?" /></Bold><Run Text=" Without your current Recovery Key, your Master Password and Authenticator cannot be reset." />
                 </TextBlock>

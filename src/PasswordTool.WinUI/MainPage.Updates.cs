@@ -113,7 +113,7 @@ public sealed partial class MainPage
                 return;
             }
 
-            SettingsUpdateLink.NavigateUri = UpdateBannerLink.NavigateUri = ReleaseUpdateCheck.ReleasePage(newer);
+            SettingsUpdateLink.NavigateUri = UpdateBannerLink.NavigateUri = ReleaseUpdateCheck.DownloadPage;
             SettingsUpdateLink.Visibility = Visibility.Visible;
             var message = $"YourSafe {newer} is available.";
             ShowUpdateCheckStatus(message);

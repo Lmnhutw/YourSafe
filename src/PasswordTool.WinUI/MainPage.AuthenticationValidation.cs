@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PasswordTool.Core.Services;
+using PasswordTool.Presentation;
 
 namespace PasswordTool_WinUI;
 
@@ -24,14 +25,43 @@ public sealed partial class MainPage
             ViewModel.MasterPasswordError = string.Empty;
             InlineValidation.ClearError(MasterPasswordInput, masterPasswordError);
         };
-        NewMasterPasswordInput.PasswordChanged += (_, _) => InlineValidation.ClearError(NewMasterPasswordInput, newMasterPasswordError);
+        NewMasterPasswordInput.PasswordChanged += (_, _) =>
+        {
+            InlineValidation.ClearError(NewMasterPasswordInput, newMasterPasswordError);
+            UpdateFirstLaunchPasswordFeedback(NewMasterPasswordInput.Password);
+        };
         ConfirmMasterPasswordInput.PasswordChanged += (_, _) => InlineValidation.ClearError(ConfirmMasterPasswordInput, confirmMasterPasswordError);
         AuthenticatorConfirmationInput.CodeChanged += (_, _) => InlineValidation.ClearError(AuthenticatorConfirmationInput, authenticatorSetupError);
         RecoveryPassphraseInput.PasswordChanged += (_, _) =>
         {
+            if (ViewModel.FlowState == AppFlowState.Recover) ViewModel.InvalidateRecoveryPreview();
             ViewModel.RecoveryPasswordError = string.Empty;
             InlineValidation.ClearError(RecoveryPassphraseInput, recoveryPasswordError);
         };
+    }
+
+    private void UpdateFirstLaunchPasswordFeedback(string password)
+    {
+        var strength = passwordGenerator.EstimatePasswordStrength(password);
+        var level = strength.Rating switch
+        {
+            "Empty" => 0,
+            "Weak" => 1,
+            "Normal" => 2,
+            "Good" => 3,
+            _ => 4
+        };
+
+        MasterPasswordStrengthText.Text = level == 0 ? "Enter a password" : $"Estimated strength: {strength.Rating}";
+        MasterPasswordStrengthFirst.Visibility = BoolToVisibility(level >= 1);
+        MasterPasswordStrengthSecond.Visibility = BoolToVisibility(level >= 2);
+        MasterPasswordStrengthThird.Visibility = BoolToVisibility(level >= 3);
+        MasterPasswordStrengthFourth.Visibility = BoolToVisibility(level >= 4);
+
+        MasterPasswordLengthMark.Text = password.Length >= 12 ? "✓" : "•";
+        MasterPasswordCaseMark.Text = password.Any(char.IsUpper) && password.Any(char.IsLower) ? "✓" : "•";
+        MasterPasswordNumberMark.Text = password.Any(char.IsDigit) ? "✓" : "•";
+        MasterPasswordSymbolMark.Text = password.Any(character => char.IsPunctuation(character) || char.IsSymbol(character)) ? "✓" : "•";
     }
 
     private void RefreshAuthenticationValidation()

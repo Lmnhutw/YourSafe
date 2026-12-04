@@ -8,14 +8,16 @@
             <SolidColorBrush x:Key="AuthenticationActionBrush" Color="#2563EB" />
             <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="#1D4ED8" />
+            <SolidColorBrush x:Key="AuthenticationOnboardingSurfaceBrush" Color="#F5F7FA" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#EEF2F6" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="#E9F1FF" />
             <SolidColorBrush x:Key="TrashRestoreBorderBrush" Color="#BFD4FC" />
             <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="#F6F7F8" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="#CBD5E1" />
-            <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="#FFF3F2" />
-            <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="#F0D3D0" />
+            <SolidColorBrush x:Key="WarningFillBrush" Color="#FFF6DE" />
+            <SolidColorBrush x:Key="WarningBorderBrush" Color="#E9BA58" />
+            <SolidColorBrush x:Key="WarningTextBrush" Color="#8A4A00" />
             <SolidColorBrush x:Key="IntegrationReminderBackgroundBrush" Color="#24204BDB" />
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="#40204BDB" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="#FFFFFF" />
@@ -25,14 +27,16 @@
             <SolidColorBrush x:Key="AuthenticationActionBrush" Color="#2563EB" />
             <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="#ADCFFF" />
+            <SolidColorBrush x:Key="AuthenticationOnboardingSurfaceBrush" Color="#303030" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="#202020" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="#2B2B2B" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="#273956" />
             <SolidColorBrush x:Key="TrashRestoreBorderBrush" Color="#465E88" />
             <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="#303030" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="#414141" />
-            <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="#382B2C" />
-            <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="#684749" />
+            <SolidColorBrush x:Key="WarningFillBrush" Color="#3D301B" />
+            <SolidColorBrush x:Key="WarningBorderBrush" Color="#9F753A" />
+            <SolidColorBrush x:Key="WarningTextBrush" Color="#FFD283" />
             <SolidColorBrush x:Key="IntegrationReminderBackgroundBrush" Color="#44204BDB" />
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="#66204BDB" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="#2D2D2D" />
@@ -42,14 +46,16 @@
             <SolidColorBrush x:Key="AuthenticationActionBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="AuthenticationActionTextBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="AuthenticationLinkBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="AuthenticationOnboardingSurfaceBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="WorkspaceBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="PasswordToolCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="TrashRestoreBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TrashRestoreBorderBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
             <SolidColorBrush x:Key="HashToolSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="PasswordToolDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-            <SolidColorBrush x:Key="AutofillWarningBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="AutofillWarningBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="WarningFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="WarningBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="WarningTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="IntegrationReminderBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="IntegrationReminderBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="VaultTableBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -99,6 +105,25 @@
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
         <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <Style x:Key="WarningIconStyle" TargetType="FontIcon">
+        <Setter Property="Glyph" Value="&#xE7BA;" />
+        <Setter Property="Foreground" Value="{ThemeResource WarningTextBrush}" />
+        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    </Style>
+
+    <Style x:Key="WarningInfoBarStyle" TargetType="InfoBar">
+        <Setter Property="Background" Value="{ThemeResource WarningFillBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource WarningBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{ThemeResource WarningTextBrush}" />
+        <Setter Property="IconSource">
+            <Setter.Value>
+                <FontIconSource Glyph="&#xE7BA;" Foreground="{ThemeResource WarningTextBrush}" />
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <DataTemplate x:Key="FieldHelpButtonTemplate">
@@ -186,6 +211,10 @@
         <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <Style x:Key="AuthenticationOnboardingBackButtonStyle" BasedOn="{StaticResource AuthenticationBackButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />
     </Style>
 
     <Style x:Key="AuthenticationRecoveryFooterStyle" TargetType="Grid">
@@ -285,11 +314,26 @@
     </Style>
 
     <Style x:Key="AuthenticationSetupCardStyle" TargetType="Border" BasedOn="{StaticResource PasswordToolCardStyle}">
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="MaxWidth" Value="600" />
         <Setter Property="Padding" Value="32" />
     </Style>
 
+    <Style x:Key="AuthenticationOnboardingCardStyle" TargetType="Border" BasedOn="{StaticResource PasswordToolCardStyle}">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="MaxWidth" Value="480" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <x:Double x:Key="AuthenticationSetupStepWidth">480</x:Double>
+    <CubicEase x:Key="AuthenticationSetupTransitionEasing" EasingMode="EaseOut" />
+    <Style x:Key="AuthenticationSetupStepCardStyle" TargetType="Border" BasedOn="{StaticResource AuthenticationOnboardingCardStyle}">
+        <Setter Property="MaxWidth" Value="{StaticResource AuthenticationSetupStepWidth}" />
+    </Style>
+
     <Style x:Key="AuthenticationSignInCardStyle" TargetType="Border" BasedOn="{StaticResource PasswordToolCardStyle}">
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="MaxWidth" Value="{StaticResource VerificationDialogWidth}" />
         <Setter Property="Padding" Value="28" />
     </Style>

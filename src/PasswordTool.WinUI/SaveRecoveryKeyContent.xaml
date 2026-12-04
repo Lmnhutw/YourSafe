@@ -1,7 +1,8 @@
 <UserControl
     x:Class="PasswordTool_WinUI.SaveRecoveryKeyContent"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PasswordTool_WinUI">
     <UserControl.Resources>
         <Style x:Key="RecoveryKeyPanelStyle" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource HashToolSurfaceBrush}" />
@@ -11,7 +12,8 @@
             <Setter Property="Padding" Value="14,12" />
         </Style>
     </UserControl.Resources>
-    <StackPanel Spacing="13">
+    <StackPanel>
+        <StackPanel x:Name="RecoveryKeyBody" Spacing="13">
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -65,30 +67,29 @@
             </StackPanel>
         </Border>
         <Border Style="{StaticResource RecoveryKeyPanelStyle}"
-                Background="{ThemeResource AuditWarningFillBrush}" BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+                Background="{ThemeResource WarningFillBrush}" BorderBrush="{ThemeResource WarningBorderBrush}">
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top" Margin="0,1,0,0"
-                          Foreground="{ThemeResource AuditWarningTextBrush}" AutomationProperties.AccessibilityView="Raw" />
+                <FontIcon Style="{StaticResource WarningIconStyle}" FontSize="16" VerticalAlignment="Top" Margin="0,1,0,0" />
                 <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{ThemeResource AuditWarningTextBrush}">
+                    <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{ThemeResource WarningTextBrush}">
                         <Bold><Run Text="Any previous Recovery Key " /></Bold><Underline><Run Text="stops working once you confirm" /></Underline><Run Text=" and finish saving your credentials. Existing backups still use their original backup passwords." />
                     </TextBlock>
                     <RichTextBlock TextWrapping="Wrap" FontSize="12" LineHeight="20"
-                                   Foreground="{ThemeResource AuditWarningTextBrush}">
+                                   Foreground="{ThemeResource WarningTextBrush}">
                         <Paragraph>
                             <Run Text="Paste with " /><InlineUIContainer>
                                 <Border Padding="4,0" CornerRadius="4" BorderThickness="1"
                                         Background="{ThemeResource PasswordToolCardBackgroundBrush}"
-                                        BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+                                        BorderBrush="{ThemeResource WarningBorderBrush}">
                                     <Border.RenderTransform>
                                         <TranslateTransform Y="3" />
                                     </Border.RenderTransform>
                                     <TextBlock Text="Ctrl+V" FontFamily="Consolas" FontSize="11"
-                                               Foreground="{ThemeResource AuditWarningTextBrush}" />
+                                               Foreground="{ThemeResource WarningTextBrush}" />
                                 </Border>
                             </InlineUIContainer><Run Text=". YourSafe tries to clear the clipboard on close unless another app has overwritten it." />
                         </Paragraph>
@@ -103,5 +104,6 @@
                 <TextBlock Text="I saved this key in a safe place outside this device." FontSize="12" TextWrapping="Wrap" />
             </CheckBox>
         </Border>
+        </StackPanel>
     </StackPanel>
 </UserControl>

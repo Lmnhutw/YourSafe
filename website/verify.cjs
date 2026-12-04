@@ -42,14 +42,183 @@ async function offlineContext(browser, options) {
   const context = await browser.newContext(options);
   // Inspect the gtag queue locally without sending test traffic to the real GA4 property.
   await context.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await context.route('https://api.github.com/repos/Lmnhutw/YourSafe/releases/latest', route => route.fulfill({ json: { assets: [] } }));
   return context;
+}
+
+
+async function verifyFeaturesRefresh(browser, base) {
+  const context = await offlineContext(browser, { reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  for (const route of ['home', 'home-en']) {
+    for (const width of [1920, 1440, 768, 390, 320]) {
+      await page.setViewportSize({width, height: 1000});
+      await page.goto(base + route);
+      await page.evaluate(() => document.fonts.ready);
+      const features = page.locator('#features');
+      assert.equal(await features.evaluate(node => {
+        const token = document.createElement('div');
+        token.style.backgroundColor = 'var(--tint)';
+        node.append(token);
+        const same = getComputedStyle(node).backgroundColor === getComputedStyle(token).backgroundColor;
+        token.remove();
+        return same && node.clientWidth === innerWidth;
+      }), true, 'Features uses the full-width tint');
+
+      assert.equal(await page.locator('#features #extension').count(), 0, 'Extension is no longer inside Features');
+      assert.equal(await page.locator('#features + section#extension[aria-labelledby="extension-title"]').count(), 1);
+      assert.equal(await page.locator('#extension > .feature-extension h2#extension-title').count(), 1);
+      const background = await page.evaluate(() => {
+        const get = selector => getComputedStyle(document.querySelector(selector)).backgroundColor;
+        const paper = get('html');
+        const tint = get('#features');
+        return {
+          alternating: get('#extension') === 'rgba(0, 0, 0, 0)' &&
+            get('section[aria-labelledby="local-title"]') === tint &&
+            get('#install') === 'rgba(0, 0, 0, 0)' &&
+            get('#faq') === tint && tint !== paper,
+          accent: get('.closing') !== tint && get('.closing') !== paper
+        };
+      });
+      assert.deepEqual(background, {alternating: true, accent: true});
+      const cardStyles = await features.locator('.feature-overview, .feature-editor, .feature-tools').evaluateAll(cards =>
+        cards.map(card => {
+          const {backgroundColor, borderRadius, padding} = getComputedStyle(card);
+          return {backgroundColor, borderRadius, padding};
+        }));
+      assert.equal(cardStyles.length, 3);
+      assert.deepEqual(cardStyles[0], cardStyles[1], 'Vault card matches Account Details');
+      assert.deepEqual(cardStyles[0], cardStyles[2], 'Vault card matches Passwords and Backups');
+      assert.equal(await page.locator('#extension .extension-steps li').count(), 3);
+      assert.equal(await page.locator('#extension .extension-visuals img').count(), 2);
+      const demoRoute = route === 'home-en' ? 'demo-login-en' : 'demo-login';
+      const demoLink = page.locator('#extension .extension-demo-action');
+      assert.equal(await demoLink.getAttribute('href'), './' + demoRoute);
+      assert.equal(await demoLink.textContent(), route === 'home-en' ? 'Try the demo login page ↗' : 'Thử trên trang đăng nhập mẫu ↗');
+      const linkStyle = await demoLink.evaluate(node => {
+        const style = getComputedStyle(node);
+        return [style.textDecorationLine, style.borderTopWidth, style.backgroundColor];
+      });
+      assert.deepEqual(linkStyle, ['underline', '0px', 'rgba(0, 0, 0, 0)']);
+      assert.ok((await page.locator('#extension .extension-browser-bar code').textContent()).endsWith('/' + demoRoute));
+      assert.equal(await page.locator('#extension .extension-browser-body form').count(), 0, 'landing preview never accepts credentials');
+      const demoImage = page.locator('#extension .extension-demo-page img');
+      await demoImage.evaluate(node => { node.loading = 'eager'; return node.decode(); });
+      const expectedContext = 'extension-demo-context-' + (width > 680 ? 'wide' : 'narrow') + '-' + (route === 'home-en' ? 'en' : 'vi') + '.png';
+      assert.ok((await demoImage.evaluate(node => node.currentSrc)).endsWith(expectedContext));
+      assert.deepEqual(await demoImage.evaluate(node => [node.naturalWidth, node.naturalHeight]), width > 680 ? [1280, 647] : [520, 778]);
+      assert.equal(await demoImage.evaluate(node => getComputedStyle(node.closest(".extension-browser")).overflow), "hidden", "the browser frame clips the full-width page screenshot");
+      const popup = page.locator('#extension .extension-browser-body .extension-mockup-popup');
+      assert.match(await popup.getAttribute('src'), /extension-matching-login\.png$/);
+      await popup.evaluate(node => { node.loading = 'eager'; return node.decode(); });
+      const demoBounds = await demoImage.boundingBox();
+      const popupBounds = await popup.boundingBox();
+      assert.ok(popupBounds.x >= demoBounds.x && popupBounds.x + popupBounds.width <= demoBounds.x + demoBounds.width + 1);
+      if (width > 680) {
+        assert.ok(popupBounds.y >= demoBounds.y + demoBounds.height * 0.51, 'popup leaves the introduction visible');
+        assert.ok(popupBounds.y + popupBounds.height <= demoBounds.y + demoBounds.height, 'popup stays inside the demo page');
+        assert.ok(popupBounds.x + popupBounds.width < demoBounds.x + demoBounds.width * 0.63, 'popup leaves the login form visible');
+      } else {
+        assert.ok(popupBounds.y >= demoBounds.y + demoBounds.height - 1, 'mobile popup follows the demo page');
+      }
+      const originals = await page.locator('#features img, #extension img').all();
+      assert.equal(originals.length, 6);
+      for (const img of originals) {
+        await img.evaluate(node => { node.loading = 'eager'; return node.decode(); });
+        assert.ok(await img.evaluate(node => node.naturalWidth > 0 && node.getBoundingClientRect().right <= innerWidth));
+      }
+      assert.equal(await features.locator('.feature-vault-frame').evaluate(node => getComputedStyle(node).padding), '0px', 'spacing is in the native screenshot, not the frame');
+      const vault = features.locator('.feature-overview img');
+      assert.equal(await vault.getAttribute('width'), '1242');
+      assert.equal(await vault.getAttribute('height'), '244');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      if (route === 'home' && [1440, 390].includes(width)) {
+        const dir = path.join(root, '../.tmp/hero-refresh-review');
+        fs.mkdirSync(dir, {recursive:true});
+        await features.locator('.feature-overview').screenshot({ style: '.site-header, .skip-link {visibility:hidden !important}', path: path.join(dir, 'features-' + width + '.png') });
+        await page.locator('#extension').screenshot({style: '.site-header, .skip-link {visibility:hidden !important}', path:path.join(dir, 'extension-redesign-' + width + '.png')});
+      }
+    }
+  }
+  await context.close();
+  console.log('PASS standalone Extension, alternating section backgrounds and all six screenshot instances: VI/EN, 1920/1440/768/390/320.');
+}
+
+async function verifyHeroRefresh(browser, base) {
+  for (const route of ['home', 'home-en']) {
+    const context = await offlineContext(browser, { reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 1100 });
+      await page.goto(`${base}${route}`);
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator('.hero-benefits li').count(), 4);
+      assert.equal(await page.locator('.hero-copy h2').count(), 1);
+      assert.equal(await page.locator('.hero-copy [data-download-link]').count(), 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      const gallery = page.locator('.showcase');
+      const initial = await gallery.boundingBox();
+      const stage = await gallery.locator('.showcase-slides').boundingBox();
+      const tabs = gallery.locator('.showcase-tabs button');
+      assert.equal(await tabs.count(), 3);
+      for (const tab of await tabs.all()) {
+        const bounds = await tab.boundingBox();
+        assert.ok(bounds.y >= stage.y && bounds.y + bounds.height < stage.y + 80, 'all three tabs sit inside the blue header');
+        assert.equal(await tab.evaluate(node => getComputedStyle(node).borderRadius), '0px');
+        assert.equal(await tab.evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+      }
+      const rightTab = await tabs.last().boundingBox();
+      assert.ok(stage.x + stage.width - (rightTab.x + rightTab.width) < 30, 'tabs align with the inner right edge');
+      for (const [i, slideId] of ['desktop', 'extension', 'backup'].entries()) {
+        await page.locator(`[data-slide="${i}"]`).click();
+        await assertSlide(page, i);
+        const slide = page.locator(`#showcase-${slideId}`);
+        const header = slide.locator('.manual-top');
+        const label = await header.boundingBox();
+        assert.match(await tabs.nth(i).evaluate(node => getComputedStyle(node).textDecorationLine), /underline/, 'the active tab is underlined');
+        assert.equal(await slide.locator('.showcase-footer a').count(), 0, 'no feature link remains beside the title');
+        const notes = await slide.locator('.showcase-footer').boundingBox();
+        const title = await slide.locator('.showcase-footer h3').boundingBox();
+        const caption = await slide.locator('.showcase-footer p').boundingBox();
+        const count = await header.locator('.slide-number').boundingBox();
+        const firstTab = await tabs.first().boundingBox();
+        assert.ok(Math.abs(count.x - label.x) <= 1 && count.x + count.width < firstTab.x, JSON.stringify({ route, width, slideId, count, label, firstTab }));
+        assert.ok(Math.abs(title.x - notes.x) <= 1 && title.x + title.width <= caption.x, 'title stays left of the caption');
+        assert.ok(Math.abs(caption.x + caption.width - (notes.x + notes.width)) <= 1, 'caption aligns right');
+        assert.equal(await slide.locator('.showcase-footer p').evaluate(node => getComputedStyle(node).textAlign), 'right');
+        const images = await slide.locator('img:visible').all();
+        assert.equal(images.length, slideId === 'extension' && width > 420 ? 2 : 1);
+        for (const image of images) {
+          assert.match(await image.getAttribute('src'), /assets\/homepage\/hero-/);
+          await image.evaluate(img => img.decode());
+          const rect = await image.boundingBox();
+          if (slideId === 'desktop') {
+            assert.equal(await image.evaluate(node => getComputedStyle(node).borderRadius), '14px');
+            const ratio = await image.evaluate(node => node.naturalWidth / node.naturalHeight);
+            assert.ok(Math.abs(rect.width / rect.height - ratio) < 0.015, 'the visible bitmap reaches its rounded edges');
+          }
+          assert.ok(rect.height > 90 && rect.width > 90, `usable product photo at ${width}`);
+          assert.ok(rect.y > label.y + label.height && rect.y + rect.height < notes.y, JSON.stringify({ route, width, slideId, rect, notes }));
+        }
+        const actual = await gallery.boundingBox();
+        assert.ok(Math.abs(actual.height - initial.height) < 1, 'changing tabs does not shift page layout');
+        if (width === 1440 || (width === 390 && i === 1)) {
+          const dir = path.join(root, '../.tmp/hero-refresh-review');
+          fs.mkdirSync(dir, {recursive:true});
+          await page.locator('.hero').screenshot({style: '.site-header, .skip-link, .image-preview { visibility: hidden !important; }', path:path.join(dir, `${route}-${width}-${slideId}.png`)});
+        }
+      }
+    }
+    await context.close();
+  }
+  console.log('PASS refreshed hero: VI/EN, three real screenshot panels, three flat underlined tabs at the upper right and 1440/768/390/320 widths.');
 }
 
 async function verifyDownloadPicker(browser, base) {
   const api = 'https://api.github.com/repos/Lmnhutw/YourSafe/releases/latest';
   const installer = 'https://github.com/Lmnhutw/YourSafe/releases/latest/download/YourSafe-setup.exe';
   const zip = 'https://github.com/Lmnhutw/YourSafe/releases/download/v1.2.3/YourSafe-1.2.3-win-x64.zip';
-  const release = { assets: [
+  const release = { tag_name: 'v1.2.3', assets: [
     { name: 'YourSafe-extension-1.2.3.zip', browser_download_url: 'https://example.test/extension.zip' },
     { name: 'YourSafe-1.2.3-win-x64.zip', browser_download_url: zip },
   ] };
@@ -64,6 +233,7 @@ async function verifyDownloadPicker(browser, base) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${base}${route}`);
       await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => latestRelease);
       const initialLookups = lookups;
       const controls = page.locator('[data-download-control]');
       const links = page.locator('[data-download-link]');
@@ -105,7 +275,7 @@ async function verifyDownloadPicker(browser, base) {
       assert.deepEqual(await notes.evaluateAll(items => items.map(item => item.textContent)), await notes.evaluateAll(items => items.map(item => item.dataset.installerDescription)), 'installer instructions are restored');
       await closing.locator('.download-toggle').click();
       await closing.locator('[data-download-package="portable"]').click();
-      assert.equal(lookups, initialLookups + 1, 'both pickers share one release lookup');
+      assert.equal(lookups, initialLookups, 'both pickers reuse the initial release lookup');
       await page.evaluate(() => document.addEventListener('click', event => { if (event.target.closest('[data-download-link]')) event.preventDefault(); }));
       const before = await page.evaluate(() => window.dataLayer.length);
       await links.last().click();
@@ -124,6 +294,40 @@ async function verifyDownloadPicker(browser, base) {
   }
   console.log('PASS verifyDownloadPicker: default installer, icon/caret, EN/VI hero/footer synchronization, dynamic instructions, ZIP asset selection/cache, keyboard/Escape/Tab/outside click, analytics and 1440/1024/768/390/320 layouts.');
 
+  const versionedName = 'YourSafe-v1-2-3.exe';
+  const versionedUrl = `https://github.com/Lmnhutw/YourSafe/releases/download/v1.2.3/${versionedName}`;
+  for (const route of ['home', 'home-en']) {
+    const context = await offlineContext(browser, { reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await context.route(api, request => request.fulfill({
+      json: { ...release, assets: [...release.assets, { name: versionedName, browser_download_url: versionedUrl }] },
+    }));
+    await context.route(versionedUrl, request => request.fulfill({
+      contentType: 'application/octet-stream',
+      headers: { 'Content-Disposition': `attachment; filename="${versionedName}"` },
+      body: 'synthetic download fixture',
+    }));
+    await page.goto(`${base}${route}`);
+    await page.waitForFunction(expected => [...document.querySelectorAll('[data-download-link]')].every(link => link.href === expected), versionedUrl);
+    assert.equal(await page.locator('.header-download').getAttribute('href'), versionedUrl);
+    assert.equal(await page.locator('[data-download-description]').evaluateAll(items => items.every(item => item.textContent.startsWith('YourSafe-v1-2-3.exe'))), true);
+    const download = await Promise.all([page.waitForEvent('download'), page.locator('[data-download-link]').first().click()]).then(([file]) => file);
+    assert.equal(download.suggestedFilename(), versionedName);
+    await context.close();
+  }
+  {
+    const context = await offlineContext(browser);
+    const page = await context.newPage();
+    await context.route(api, request => request.fulfill({ json: {
+      ...release, assets: [{ name: versionedName, browser_download_url: `https://example.test/${versionedName}` }],
+    } }));
+    await page.goto(`${base}home`);
+    await page.evaluate(() => latestRelease);
+    assert.equal(await page.locator('[data-download-link]').first().getAttribute('href'), installer, 'untrusted versioned installer falls back to the official installer');
+    await context.close();
+  }
+  console.log('PASS versioned installer: expected download filename, both languages, and trusted fallback.');
+
   for (const failure of ['http-error', 'missing-zip', 'untrusted-url', 'network-error']) {
     const context = await offlineContext(browser, { reducedMotion: 'reduce' });
     const page = await context.newPage();
@@ -131,7 +335,7 @@ async function verifyDownloadPicker(browser, base) {
       if (failure === 'network-error') return request.abort();
       if (failure === 'http-error') return request.fulfill({ status: 503, body: '' });
       if (failure === 'missing-zip') return request.fulfill({ json: { assets: [] } });
-      return request.fulfill({ json: { assets: [{ name: 'YourSafe-1.2.3-win-x64.zip', browser_download_url: 'https://example.test/YourSafe-1.2.3-win-x64.zip' }] } });
+      return request.fulfill({ json: { tag_name: 'v1.2.3', assets: [{ name: 'YourSafe-1.2.3-win-x64.zip', browser_download_url: 'https://example.test/YourSafe-1.2.3-win-x64.zip' }] } });
     });
     await page.goto(`${base}home-en`);
     await page.locator('.hero-copy .download-toggle').click();
@@ -335,10 +539,10 @@ async function verifyAnalytics(browser, base) {
     });
     if (!privacy) {
       assert.equal(await page.locator('.faq-privacy a').getAttribute('href'), english ? './privacy-policy-en' : './privacy-policy');
-      await page.locator('[data-slide="2"]').click();
+      await page.locator('[aria-controls="showcase-extension"]').press('Enter');
       assert.equal(await page.locator('a[data-analytics-event="download_click"]').count(), 4);
       assert.equal(await page.locator('a[data-analytics-event="github_click"]').count(), 5);
-      assert.equal(await page.locator('a[data-analytics-event="extension_click"]').count(), 6);
+      assert.equal(await page.locator('a[data-analytics-event="extension_click"]').count(), 5);
       assert.equal(await page.locator(`a[href="${extensionStoreUrl}"]`).count(), 2, 'installation links open the published extension');
       for (const selector of ['a[href$="/YourSafe-setup.exe"]', 'a[href="#extension"]', `a[href="${extensionStoreUrl}"]`]) {
         assert.equal(await page.locator(`${selector}:not([data-analytics-event])`).count(), 0, `all relevant ${selector} links are tracked`);
@@ -460,14 +664,14 @@ async function verifyPrivacyAndClosing(browser, base) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `home fits at ${width}`);
     assert.equal(await page.locator('.site-nav a[href="./demo-login"]').textContent(), 'Demo');
     assert.equal(await page.locator('.site-nav a[href="#extension"]').textContent(), 'Tiện ích');
-    assert.equal(await page.locator('.extension-actions .button').getAttribute('href'), extensionStoreUrl);
+    assert.equal(await page.locator('.extension-actions .button-primary').getAttribute('href'), extensionStoreUrl);
     assert.equal(await page.locator('.extension-actions .text-link').getAttribute('href'), './demo-login');
     assert.equal(await page.locator('.closing-extension-actions a[href="#extension"]').count(), 1);
     const extensionLayout = await page.locator('.feature-extension').evaluate(panel => {
-      const title = panel.querySelector('h3').getBoundingClientRect();
+      const title = panel.querySelector('h2').getBoundingClientRect();
       const bounds = panel.getBoundingClientRect();
       const images = [...panel.querySelectorAll('.extension-visuals .product-image')].map(image => image.getBoundingClientRect());
-      const download = panel.querySelector('.extension-actions .button').getBoundingClientRect();
+      const download = panel.querySelector('.extension-actions .button-primary').getBoundingClientRect();
       const demo = panel.querySelector('.extension-actions .text-link').getBoundingClientRect();
       return {
         imagesFit: images.length === 2 && images.every(image => image.top >= title.top && image.bottom <= bounds.bottom && image.left >= bounds.left && image.right <= bounds.right),
@@ -745,6 +949,14 @@ async function verifyDemo(browser, base) {
       headless: true,
       channel: process.platform === "win32" ? "msedge" : undefined,
     });
+    if (process.argv.includes('--features-only')) {
+      await verifyFeaturesRefresh(browser, base);
+      return;
+    }
+    if (process.argv.includes('--hero-only')) {
+      await verifyHeroRefresh(browser, base);
+      return;
+    }
     if (process.argv.includes('--downloads-only')) {
       await verifyDownloadPicker(browser, base);
       return;
@@ -757,7 +969,9 @@ async function verifyDemo(browser, base) {
     }
     await verifyAnalytics(browser, base);
     if (process.argv.includes('--analytics-only')) return;
+    await verifyHeroRefresh(browser, base);
     await verifyDownloadPicker(browser, base);
+    await verifyFeaturesRefresh(browser, base);
     const errors = [];
     const layoutScores = [];
     const context = await offlineContext(browser, { reducedMotion: "reduce" });
@@ -804,23 +1018,13 @@ async function verifyDemo(browser, base) {
       assert.equal(await showcase.getAttribute("role"), "region");
       assert.equal(await showcase.getAttribute("tabindex"), "0");
       await assertSlide(page, 0);
-      assert.equal(await page.locator('.manual-bottom svg').count(), 0, 'large footer arrow removed');
-      assert.equal(await page.locator('.manual-demo').count(), 1, 'demo caption moved once');
-      assert.equal(await page.locator('.manual-demo a').getAttribute('href'), './demo-login');
       assert.equal(await page.locator('.extension-context figcaption').count(), 1, 'preview caption belongs to its full-width figure');
-      const footerFits = await page.locator('.manual-bottom').evaluate((footer) => {
-        const article = footer.closest('.showcase-slide').getBoundingClientRect();
-        const caption = footer.querySelector('.manual-demo').getBoundingClientRect();
-        const rows = footer.previousElementSibling.getBoundingClientRect();
-        return caption.bottom <= article.bottom && caption.left >= article.left && caption.right <= article.right && rows.bottom <= caption.top;
-      });
-      assert.equal(footerFits, true, `first slide caption fits at ${width}`);
       for (const index of [1, 2, 0]) {
         await page.locator(`[data-slide="${index}"]`).click();
         await assertSlide(page, index);
         const active = page.locator(".showcase-slide").nth(index);
-        const image = active.locator(".product-image");
-        if (await image.count()) {
+        const images = await active.locator(".product-image:visible").all();
+        for (const image of images) {
           await image.evaluate((img) => img.decode());
           await assertImage(image);
           const imageBounds = await image.boundingBox();
@@ -846,20 +1050,20 @@ async function verifyDemo(browser, base) {
       await assertSlide(page, 0);
       await swipe(page, [200, 100], [100, 110]);
       await assertSlide(page, 1);
-      assert.equal(await page.locator("#showcase-desktop .showcase-link").evaluate((link) => {
+      assert.equal(await page.locator("#showcase-extension .product-image:not(.showcase-image-secondary)").evaluate((link) => {
         let prevented;
         link.addEventListener("click", (event) => { prevented = event.defaultPrevented; event.preventDefault(); }, { once: true });
         link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }));
         return prevented;
-      }), false, "keyboard activation after swipe permits image navigation");
-      assert.equal(await page.locator("#showcase-desktop .showcase-link").evaluate((link) => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))), false, "accepted swipe suppresses image navigation");
+      }), false, "keyboard click is not consumed after a swipe");
+      assert.equal(await page.locator("#showcase-extension .product-image:not(.showcase-image-secondary)").evaluate((link) => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))), false, "accepted swipe suppresses ghost click");
       await swipe(page, [100, 100], [100, 100]);
-      assert.equal(await page.locator("#showcase-desktop .showcase-link").evaluate((link) => {
+      assert.equal(await page.locator("#showcase-extension .product-image:not(.showcase-image-secondary)").evaluate((link) => {
         let prevented;
         link.addEventListener("click", (event) => { prevented = event.defaultPrevented; event.preventDefault(); }, { once: true });
         link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         return prevented;
-      }), false, "normal tap permits image navigation");
+      }), false, "normal tap is not suppressed");
       await swipe(page, [100, 100], [200, 110]);
       await assertSlide(page, 0);
       for (const [start, end, cancel] of [[[200, 100], [160, 100], false], [[200, 100], [100, 200], false], [[200, 100], [100, 100], true]]) {
@@ -867,13 +1071,13 @@ async function verifyDemo(browser, base) {
         await assertSlide(page, 0);
       }
       await page.locator('[data-slide="1"]').click();
-      await page.locator("#showcase-desktop .showcase-link").focus();
+      await page.locator("#showcase-extension .product-image:not(.showcase-image-secondary)").focus();
       await page.keyboard.press("ArrowRight");
       await assertSlide(page, 2);
       assert.equal(await showcase.evaluate((element) => element === document.activeElement), true, "focus remains outside hidden slide");
       assert.match(await page.locator(".showcase-status").textContent(), /^3 \/ 3:/);
       await page.locator('[data-slide="0"]').click();
-      for (const image of await page.locator(".app-figure .product-image").all()) {
+      for (const image of await page.locator(".app-figure .product-image:not(.extension-demo-page img)").all()) {
         await image.scrollIntoViewIfNeeded();
         await image.evaluate((img) => img.decode());
         await assertImage(image);
@@ -906,7 +1110,7 @@ async function verifyDemo(browser, base) {
       assert.equal(await page.locator('.product-image[data-no-preview]').count(), 2);
       assert.equal(await page.locator('.hero-foot a').count(), 0);
       assert.equal(await page.locator(`.download-actions .download-extension[href="${extensionStoreUrl}"]`).count(), 1);
-      for (const caption of await page.locator('figcaption, .visual-note, .showcase-footer p, .manual-demo').all()) {
+      for (const caption of await page.locator('figcaption, .visual-note, .manual-demo').all()) {
         const style = await caption.evaluate(element => {
           const css = getComputedStyle(element);
           return { size: css.fontSize, opacity: css.opacity, align: css.textAlign };
@@ -925,7 +1129,7 @@ async function verifyDemo(browser, base) {
       });
       assert.equal(storageFits, true, `storage scene fits at ${width}`);
       if ([1440, 390].includes(width)) await page.locator('.storage-figure').screenshot({ path: path.join(root, `../.impeccable/review/storage-${width}.png`) });
-      assert.equal(await page.locator(".product-image").count(), 7);
+      assert.equal(await page.locator(".product-image").count(), 9);
       await page.evaluate(() => scrollTo(0, 0));
       for (const href of await page
         .locator('a[href^="#"]:not([href="#"])')
@@ -1066,11 +1270,11 @@ async function verifyDemo(browser, base) {
       assert.equal(await plain.locator(".menu-toggle").isVisible(), false);
       assert.equal(await plain.locator(".hero-copy .button-primary").isVisible(), true);
       assert.equal(await plain.locator('.footer-feedback a[href^="https:"]').getAttribute('href'), 'https://github.com/Lmnhutw/PasswordTool.Core/issues/new');
-      assert.equal(await plain.locator(".showcase-controls").isVisible(), false);
+      assert.equal(await plain.locator('.showcase-controls:visible').count(), 0);
       assert.equal(await plain.locator('.storage-contents li').count(), 3, 'static storage labels without JavaScript');
       assert.equal(await plain.locator('.storage-replay').isDisabled(), true);
       for (const slide of await plain.locator(".showcase-slide").all()) assert.equal(await slide.isVisible(), true);
-      for (const image of await plain.locator(".product-image").all()) {
+      for (const image of await plain.locator(".product-image:not(.extension-demo-page img)").all()) {
         await image.scrollIntoViewIfNeeded();
         await assertImage(image);
       }
@@ -1115,7 +1319,7 @@ async function verifyDemo(browser, base) {
     await animated.mouse.move(0, 0);
     await animated.clock.runFor(5000);
     await assertSlide(animated, 1);
-    await animated.locator('#showcase-desktop .showcase-link').focus();
+    await animated.locator('#showcase-extension .product-image:not(.showcase-image-secondary)').focus();
     await animated.clock.runFor(10000);
     await assertSlide(animated, 1);
     await animated.evaluate(() => document.activeElement.blur());

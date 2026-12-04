@@ -25,7 +25,7 @@ function Ui {
     try { $json = ($output -join [Environment]::NewLine) | ConvertFrom-Json -AsHashtable }
     catch { throw "WinApp $($args[0]) returned invalid JSON." }
     if ($json -isnot [System.Collections.IDictionary] -or $json.Contains('error') -or $code -ne 0) {
-        throw "WinApp $($args[0]) failed. Input values are omitted."
+        throw "WinApp $($args[0]) failed for selector $($args[1]). Input values are omitted."
     }
     if ($args[0] -eq 'wait-for' -and (-not $json.Contains('timedOut') -or $json.timedOut -isnot [bool] -or $json.timedOut)) {
         throw "WinApp wait-for failed for $($args[1])."
@@ -65,21 +65,41 @@ try {
         Ui wait-for TxtConfirmMasterPasswordError -t 5000 | Out-Null
         Ui set-value TxtSetupConfirmMasterPassword 'synthetic setup master password' | Out-Null
         Ui invoke BtnContinueMasterPassword | Out-Null
-        Ui wait-for TxtAuthenticatorSetupSecret -t 10000 | Out-Null
+        Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
+        $firstSecret = (Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name
+        Ui set-value 'Digit 1 of 6' '7' | Out-Null
+        Ui invoke BtnRefreshAuthenticatorSetup | Out-Null
+        Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
+        $refreshedSecret = (Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name
+        if ($firstSecret -ceq $refreshedSecret -or (Ui get-property 'Digit 1 of 6' -p Value).properties.Value) {
+            throw 'Refresh must rotate the synthetic key and clear the input.'
+        }
+
+        Ui invoke BtnBackAuthenticatorSetup | Out-Null
+        Ui wait-for TxtSetupMasterPassword -t 10000 | Out-Null
+        Ui wait-for TxtSetupConfirmMasterPassword -t 10000 | Out-Null
+        Ui invoke BtnContinueMasterPassword | Out-Null
+        Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
         $secret = (Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name
+        if ($secret -cnotmatch '^[A-Z2-7]{32}$' -or $secret -ceq $refreshedSecret) {
+            throw 'Returning to Authenticator must prepare a fresh setup key.'
+        }
         Ui invoke BtnCompleteAuthenticator | Out-Null
         Ui wait-for TxtAuthenticatorSetupError -t 10000 | Out-Null
         if ((Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name -cne $secret) { throw 'A rejected code changed the prepared Authenticator.' }
         Capture code-error
         Add-Type -Path (Join-Path (Split-Path -Parent $testProcess.Path) 'Otp.NET.dll')
         $totp = [OtpNet.Totp]::new([OtpNet.Base32Encoding]::ToBytes($secret), 30, [OtpNet.OtpHashMode]::Sha1, 6, $null)
+        Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
+        $secondsLeft = $totp.RemainingSeconds()
+        if ($secondsLeft -lt 10) { Start-Sleep -Seconds ($secondsLeft + 1) }
         $code = $totp.ComputeTotp([DateTime]::UtcNow)
         for ($index = 0; $index -lt 6; $index++) { Ui set-value "Digit $($index + 1) of 6" $code[$index].ToString() | Out-Null }
         Ui invoke BtnCompleteAuthenticator | Out-Null
-        Ui wait-for PrimaryButton -p Name --value "I've saved it" -t 10000 | Out-Null
-        Ui invoke CloseButton | Out-Null
-        Ui wait-for BtnCompleteAuthenticator -t 10000 | Out-Null
-        if ((Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name -cne $secret) { throw 'Cancel discarded the prepared Authenticator.' }
+        Ui wait-for BtnFinishOnboardingRecovery -t 10000 | Out-Null
+        Ui invoke BtnBackOnboardingRecovery | Out-Null
+        Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
+        if ((Ui get-property TxtAuthenticatorSetupSecret -p Name).properties.Name -cne $secret) { throw 'Back discarded the prepared Authenticator.' }
         if ((Test-Path -LiteralPath (Join-Path $testRoot '.config')) -or (Test-Path -LiteralPath (Join-Path $testRoot '.storage'))) {
             throw 'Incomplete setup wrote vault files.'
         }

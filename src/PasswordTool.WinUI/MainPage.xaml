@@ -14,6 +14,12 @@
     mc:Ignorable="d">
 
 	<Page.Resources>
+		<DataTemplate x:Key="BackupBrowseLinkTemplate">
+			<StackPanel Spacing="2">
+				<TextBlock x:Name="BrowseLinkLabel" Text="{Binding}" TextDecorations="None" />
+				<Border Height="1" Background="{Binding Foreground, ElementName=BrowseLinkLabel}" />
+			</StackPanel>
+		</DataTemplate>
 		<Style TargetType="local:AppComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
 			<Setter Property="HorizontalAlignment" Value="Stretch" />
 			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -144,14 +150,14 @@
 
 	<Grid x:Name="RootLayout">
 		<Grid x:Name="AuthenticationPanel">
-			<ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+			<ScrollViewer x:Name="AuthenticationScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" SizeChanged="AuthenticationScroll_SizeChanged">
+				<Grid x:Name="AuthenticationViewport">
 				<Border
                     x:Name="AuthenticationCard"
                     Margin="24"
                     HorizontalAlignment="Stretch"
-                    VerticalAlignment="Center"
                     Style="{StaticResource AuthenticationSetupCardStyle}">
-					<StackPanel Spacing="16">
+					<StackPanel x:Name="AuthenticationContent" Spacing="16">
 						<StackPanel x:Name="LoadingPanel" Spacing="12">
 							<ProgressRing IsActive="True" />
 							<TextBlock HorizontalAlignment="Center" Text="Opening YourSafe…" />
@@ -164,61 +170,322 @@
 							<Button HorizontalAlignment="Left" Click="ExitButton_Click" Content="Exit YourSafe" />
 						</StackPanel>
 
-						<StackPanel x:Name="FirstLaunchPanel" Spacing="16" Visibility="Collapsed">
-							<FontIcon HorizontalAlignment="Left" FontSize="36" Glyph="&#xE72E;" />
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Welcome to YourSafe" />
-							<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Create a vault to store your passwords, or restore one from a backup." TextWrapping="Wrap" />
-							<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnCreateVault" HorizontalAlignment="Stretch" Click="CreateVaultButton_Click" Content="Create a vault" />
-							<Button AutomationProperties.AutomationId="BtnRecoverVault" HorizontalAlignment="Stretch" Click="RecoverVaultButton_Click" Content="Restore from backup" />
-							<Button HorizontalAlignment="Stretch" Click="ExitButton_Click" Content="Cancel" />
-						</StackPanel>
-
-						<StackPanel x:Name="RecoveryPanel" Spacing="16" Visibility="Collapsed">
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Restore from backup" />
-							<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Choose a YourSafe backup and enter its backup password. We'll check it before continuing. You'll then create a new Master Password and set up an Authenticator for YourSafe on this device." TextWrapping="Wrap" />
-							<Button AutomationProperties.AutomationId="BtnChooseRecovery" HorizontalAlignment="Left" Click="ChooseRecoveryButton_Click" Content="Choose backup file" />
-							<TextBlock AutomationProperties.AutomationId="TxtRecoveryPath" Text="{x:Bind ViewModel.RecoveryPath, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-							<PasswordBox x:Name="RecoveryPassphraseInput" AutomationProperties.Name="Backup password" Header="Backup password" />
-							<TextBlock x:Name="TxtRecoveryPasswordError" AutomationProperties.AutomationId="TxtRecoveryPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-							<Button AutomationProperties.AutomationId="BtnInspectRecovery" HorizontalAlignment="Stretch" Click="InspectRecoveryButton_Click" Content="Verify backup" />
-							<InfoBar
-                                x:Name="RecoverySummaryInfoBar"
-                                Message="{x:Bind ViewModel.RecoverySummary, Mode=OneWay}"
-                                Severity="Success"
-                                Title="Verified backup" />
-							<StackPanel Orientation="Horizontal" Spacing="8">
-								<Button Click="BackToWelcomeButton_Click" Content="Back" />
-								<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnContinueRecovery" Click="ContinueRecoveryButton_Click" Content="Continue" />
+						<StackPanel x:Name="FirstLaunchPanel" Visibility="Collapsed">
+							<StackPanel Padding="30,28,30,22" Spacing="20">
+								<StackPanel Spacing="8">
+									<Border Style="{StaticResource AuthenticationBadgeStyle}" Width="52" Height="52" CornerRadius="16"
+									        HorizontalAlignment="Center" Margin="0,0,0,4">
+										<Image Source="ms-appx:///Assets/StoreLogo.png" Width="44" Height="44"
+										       AutomationProperties.AccessibilityView="Raw" />
+									</Border>
+									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" FontSize="22" TextAlignment="Center"
+									           Text="Welcome to YourSafe" AutomationProperties.HeadingLevel="Level1" />
+									<TextBlock Style="{StaticResource AuthenticationDescriptionStyle}" MaxWidth="360" TextAlignment="Center"
+									           Text="Create an encrypted vault on this PC to store your passwords, or restore one from an existing backup." />
+								</StackPanel>
+								<StackPanel Spacing="10">
+									<Button Style="{StaticResource AuthenticationAccentButtonStyle}" CornerRadius="12" Padding="14,13" MinHeight="88"
+									        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="CreateVaultButton_Click"
+									        AutomationProperties.AutomationId="BtnCreateVault" AutomationProperties.Name="Create a vault"
+									        AutomationProperties.HelpText="Set up a Master Password, Authenticator, and Recovery Key.">
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+												<ColumnDefinition Width="Auto" />
+											</Grid.ColumnDefinitions>
+											<Grid Width="34" Height="34" VerticalAlignment="Center">
+												<Border Background="{ThemeResource AuthenticationActionTextBrush}" Opacity="0.16" CornerRadius="8" />
+												<FontIcon Glyph="&#xE710;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+											</Grid>
+											<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+												<TextBlock Text="Create a vault" FontWeight="SemiBold" TextWrapping="Wrap" />
+												<TextBlock Text="Set up a Master Password, Authenticator, and Recovery Key." FontSize="12" FontWeight="Normal" TextWrapping="Wrap" />
+											</StackPanel>
+											<FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+										</Grid>
+									</Button>
+									<Button CornerRadius="12" Padding="14,13" MinHeight="78"
+									        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+									        BorderThickness="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="RecoverVaultButton_Click"
+									        AutomationProperties.AutomationId="BtnRecoverVault" AutomationProperties.Name="Restore from backup"
+									        AutomationProperties.HelpText="Import an encrypted YourSafe backup.">
+										<Grid ColumnSpacing="12">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+												<ColumnDefinition Width="Auto" />
+											</Grid.ColumnDefinitions>
+											<Border Width="34" Height="34" VerticalAlignment="Center" CornerRadius="8" BorderThickness="1"
+											        Background="{ThemeResource PasswordToolCardBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+												<Path Width="22" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+												      Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"
+												      Data="M7.92,2.4 L10.32,2.4 L10.32,2.56 L11.28,2.72 L11.28,2.88 L11.84,3.04 L12,3.28 L12.32,3.28 L13.68,4.8 L13.68,5.12 L14.08,5.68 L14.24,7.2 L15.28,7.36 L15.28,7.52 L16.48,7.92 L17.84,9.44 L18.16,10.64 L18.32,10.64 L18.16,13.04 L18,13.04 L17.68,13.92 L16.32,15.28 L16.08,15.28 L15.44,15.76 L14.88,15.76 L14.88,15.92 L3.92,15.92 L3.92,15.76 L3.44,15.76 L3.44,15.6 L3.04,15.6 L2.88,15.28 L2.56,15.28 L1.2,13.84 L1.04,13.04 L0.88,13.04 L0.88,10.96 L1.04,10.96 L1.36,9.92 L2.72,8.56 L4.08,8.08 L4.08,6.48 L4.24,6.48 L4.24,6 L4.32,6 L4.32,5.52 L4.48,5.52 L4.8,4.64 L5.44,4.24 L5.44,3.92 L5.68,3.6 L6,3.6 L6.32,3.12 L6.64,3.12 L6.72,2.88 L7.92,2.56 Z
+												            M8.72,3.92 L7.04,4.48 L6,5.52 L5.68,6.72 L5.52,6.72 L5.52,9.04 L5.44,9.04 L5.44,9.28 L4.8,9.44 L4.8,9.6 L3.92,9.6 L2.72,10.48 L2.72,10.8 L2.4,11.12 L2.4,12.88 L2.56,12.88 L2.72,13.52 L4.08,14.4 L14.72,14.4 L14.72,14.24 L15.76,13.92 L16.32,13.36 L16.64,12.32 L16.8,12.32 L16.8,10.8 L16.64,10.8 L16.64,10.32 L16.24,9.92 L16.24,9.6 L15.92,9.28 L15.6,9.28 L15.44,9.04 L15.04,9.04 L14.56,8.72 L13.2,8.72 L12.88,8.4 L12.72,6.48 L12.64,6.48 L12.16,5.28 L11.52,4.64 L11.28,4.64 L11.12,4.32 L10.32,4.24 L10.32,4.08 Z
+												            M9.12,8.08 L10.08,8.08 L10.24,8.56 L12,10.32 L11.52,11.12 L10.8,11.12 L10.32,10.64 L10.32,12.32 L9.92,12.72 L9.28,12.72 L8.88,12.32 L8.88,10.64 L8.24,11.12 L7.68,11.12 L7.2,10.48 L7.36,9.92 Z" />
+											</Border>
+											<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+												<TextBlock Text="Restore from backup" FontWeight="SemiBold" TextWrapping="Wrap" />
+												<TextBlock Text="Import an encrypted YourSafe backup." Style="{StaticResource PasswordToolHintStyle}" />
+											</StackPanel>
+											<FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center"
+											          Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+										</Grid>
+									</Button>
+								</StackPanel>
+								<HyperlinkButton HorizontalAlignment="Center" Foreground="{ThemeResource AuthenticationLinkBrush}"
+								                 AutomationProperties.AutomationId="LnkLocalEncryption" AutomationProperties.Name="How local encryption works"
+								                 NavigateUri="https://github.com/Lmnhutw/YourSafe#security-model-and-limits">
+									<StackPanel Orientation="Horizontal" Spacing="6">
+										<FontIcon Glyph="&#xE946;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
+										<TextBlock Text="How local encryption works" FontSize="13" FontWeight="SemiBold" />
+									</StackPanel>
+								</HyperlinkButton>
 							</StackPanel>
+							<Border Padding="30,12" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+								<TextBlock Text="Works offline · Encrypted locally" FontFamily="Consolas" FontSize="12" TextAlignment="Right"
+								           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+							</Border>
 						</StackPanel>
 
-						<StackPanel x:Name="CreateMasterPasswordPanel" Spacing="16" Visibility="Collapsed">
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Create your Master Password" />
-							<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Use at least 12 characters. You'll need this password to unlock your vault." TextWrapping="Wrap" />
-							<PasswordBox x:Name="NewMasterPasswordInput" AutomationProperties.AutomationId="TxtSetupMasterPassword" AutomationProperties.Name="New Master Password" Header="Master Password" PlaceholderText="Enter your password" />
-							<TextBlock x:Name="TxtNewMasterPasswordError" AutomationProperties.AutomationId="TxtNewMasterPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-							<PasswordBox x:Name="ConfirmMasterPasswordInput" AutomationProperties.AutomationId="TxtSetupConfirmMasterPassword" AutomationProperties.Name="Confirm Master Password" Header="Confirm Master Password" PlaceholderText="Enter your password again" />
-							<TextBlock x:Name="TxtConfirmMasterPasswordError" AutomationProperties.AutomationId="TxtConfirmMasterPasswordError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-							<StackPanel Orientation="Horizontal" Spacing="8">
-								<Button Click="BackToWelcomeButton_Click" Content="Back" />
-								<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnContinueMasterPassword" Click="ContinueMasterPasswordButton_Click" Content="Continue" />
+						<StackPanel x:Name="RecoveryPanel" Visibility="Collapsed">
+							<StackPanel Padding="28,24,28,24" Spacing="16">
+								<StackPanel Spacing="4">
+									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" Text="Restore from backup" AutomationProperties.HeadingLevel="Level1" />
+									<TextBlock Style="{StaticResource AuthenticationDescriptionStyle}"
+									           Text="Verify your encrypted backup before setting a new Master Password and Authenticator on this device." />
+								</StackPanel>
+								<StackPanel Spacing="7">
+									<TextBlock Text="1. Backup file" FontSize="13" FontWeight="SemiBold" />
+									<Grid Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="8" AllowDrop="True"
+									      DragOver="RecoveryFile_DragOver" Drop="RecoveryFile_Drop">
+										<Rectangle Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="2" StrokeDashArray="4,3"
+										           RadiusX="8" RadiusY="8" Opacity="0.55" IsHitTestVisible="False" />
+										<StackPanel Margin="12,20" Spacing="3">
+											<Path Data="M7.92,2.4 L10.32,2.4 L10.32,2.56 L11.28,2.72 L11.28,2.88 L11.84,3.04 L12,3.28 L12.32,3.28 L13.68,4.8 L13.68,5.12 L14.08,5.68 L14.24,7.2 L15.28,7.36 L15.28,7.52 L16.48,7.92 L17.84,9.44 L18.16,10.64 L18.32,10.64 L18.16,13.04 L18,13.04 L17.68,13.92 L16.32,15.28 L16.08,15.28 L15.44,15.76 L14.88,15.76 L14.88,15.92 L3.92,15.92 L3.92,15.76 L3.44,15.76 L3.44,15.6 L3.04,15.6 L2.88,15.28 L2.56,15.28 L1.2,13.84 L1.04,13.04 L0.88,13.04 L0.88,10.96 L1.04,10.96 L1.36,9.92 L2.72,8.56 L4.08,8.08 L4.08,6.48 L4.24,6.48 L4.24,6 L4.32,6 L4.32,5.52 L4.48,5.52 L4.8,4.64 L5.44,4.24 L5.44,3.92 L5.68,3.6 L6,3.6 L6.32,3.12 L6.64,3.12 L6.72,2.88 L7.92,2.56 Z M8.72,3.92 L7.04,4.48 L6,5.52 L5.68,6.72 L5.52,6.72 L5.52,9.04 L5.44,9.04 L5.44,9.28 L4.8,9.44 L4.8,9.6 L3.92,9.6 L2.72,10.48 L2.72,10.8 L2.4,11.12 L2.4,12.88 L2.56,12.88 L2.72,13.52 L4.08,14.4 L14.72,14.4 L14.72,14.24 L15.76,13.92 L16.32,13.36 L16.64,12.32 L16.8,12.32 L16.8,10.8 L16.64,10.8 L16.64,10.32 L16.24,9.92 L16.24,9.6 L15.92,9.28 L15.6,9.28 L15.44,9.04 L15.04,9.04 L14.56,8.72 L13.2,8.72 L12.88,8.4 L12.72,6.48 L12.64,6.48 L12.16,5.28 L11.52,4.64 L11.28,4.64 L11.12,4.32 L10.32,4.24 L10.32,4.08 Z M9.12,8.08 L10.08,8.08 L10.24,8.56 L12,10.32 L11.52,11.12 L10.8,11.12 L10.32,10.64 L10.32,12.32 L9.92,12.72 L9.28,12.72 L8.88,12.32 L8.88,10.64 L8.24,11.12 L7.68,11.12 L7.2,10.48 L7.36,9.92 Z" Fill="{ThemeResource AccentTextFillColorPrimaryBrush}"
+											      Width="26" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
+											      AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock AutomationProperties.AutomationId="TxtRecoveryPath"
+											           Text="{x:Bind local:MainPage.RecoveryFileLabel(ViewModel.RecoveryPath), Mode=OneWay}"
+											           FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+											<StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="2">
+												<TextBlock Text="or" Style="{StaticResource PasswordToolHintStyle}" VerticalAlignment="Center" />
+												<HyperlinkButton AutomationProperties.AutomationId="BtnChooseRecovery" AutomationProperties.Name="Browse for backup file"
+												                 Click="ChooseRecoveryButton_Click" Padding="4,2" Content="Browse files"
+												                 ContentTemplate="{StaticResource BackupBrowseLinkTemplate}" />
+											</StackPanel>
+										</StackPanel>
+									</Grid>
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="YourSafe encrypted backup (.json)" />
+								</StackPanel>
+								<StackPanel Spacing="7">
+									<PasswordBox x:Name="RecoveryPassphraseInput" MinHeight="40" CornerRadius="8"
+									             AutomationProperties.AutomationId="TxtRecoveryBackupPassword" AutomationProperties.Name="Backup Master Password"
+									             Header="2. Backup Master Password" PlaceholderText="Enter the password used for this backup" />
+									<TextBlock x:Name="TxtRecoveryPasswordError" AutomationProperties.AutomationId="TxtRecoveryPasswordError"
+									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Your backup is decrypted on this device." />
+								</StackPanel>
 							</StackPanel>
+							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+								<Grid ColumnSpacing="8">
+									<Button Style="{StaticResource AuthenticationOnboardingBackButtonStyle}" HorizontalAlignment="Left"
+									        AutomationProperties.AutomationId="BtnBackRecoverySetup" Click="BackToWelcomeButton_Click" Content="Back" />
+									<Button x:Name="VerifyAndContinueRecoveryButton" Style="{StaticResource AuthenticationRecoveryButtonStyle}" HorizontalAlignment="Right"
+									        AutomationProperties.AutomationId="BtnContinueRecovery" Click="VerifyAndContinueRecoveryButton_Click"
+									        Content="Verify &amp; continue" />
+								</Grid>
+							</Border>
 						</StackPanel>
 
-						<StackPanel x:Name="SetupAuthenticatorPanel" Spacing="16" Visibility="Collapsed">
-							<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Set up Authenticator" />
-							<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Scan this QR code with your Authenticator app, then enter the 6-digit code to finish setup." TextWrapping="Wrap" />
-							<Image x:Name="AuthenticatorQrImage" Width="240" Height="240" AutomationProperties.Name="Authenticator QR code" />
-							<TextBlock x:Name="AuthenticatorSecretText" AutomationProperties.AutomationId="TxtAuthenticatorSetupSecret" FontFamily="Consolas" TextWrapping="Wrap" />
-							<Button HorizontalAlignment="Left" Click="CopyAuthenticatorSecretButton_Click" Content="Copy setup key" />
-							<local:SixDigitCodeInput x:Name="AuthenticatorConfirmationInput" />
-							<TextBlock x:Name="TxtAuthenticatorSetupError" AutomationProperties.AutomationId="TxtAuthenticatorSetupError" AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-							<StackPanel Orientation="Horizontal" Spacing="8">
-								<Button Click="ExitButton_Click" Content="Cancel" />
-								<Button Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BtnCompleteAuthenticator" Click="CompleteAuthenticatorButton_Click" Content="Finish setup" />
+						<local:OnboardingStepHeader x:Name="SetupStepHeader" Visibility="Collapsed" />
+						<Grid x:Name="SetupStepBody" Visibility="Collapsed">
+						<StackPanel x:Name="CreateMasterPasswordPanel" Visibility="Collapsed">
+							<StackPanel Padding="28,24,28,24" Spacing="16">
+								<StackPanel Spacing="4">
+									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" Text="Create your Master Password"
+									           AutomationProperties.HeadingLevel="Level1" />
+									<TextBlock Style="{StaticResource AuthenticationDescriptionStyle}"
+									           Text="This password protects your encrypted vault. Choose one you can remember. YourSafe cannot retrieve it for you." />
+								</StackPanel>
+								<StackPanel Spacing="7">
+									<Grid ColumnSpacing="8">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="Auto" />
+										</Grid.ColumnDefinitions>
+										<TextBlock x:Name="NewMasterPasswordLabel" Text="Master Password" FontSize="13" FontWeight="SemiBold" />
+										<TextBlock x:Name="MasterPasswordStrengthText" Grid.Column="1" Text="Enter a password" TextAlignment="Right"
+										           Style="{StaticResource PasswordToolHintStyle}" AutomationProperties.AutomationId="TxtMasterPasswordStrength"
+										           AutomationProperties.LiveSetting="Polite" />
+									</Grid>
+									<PasswordBox x:Name="NewMasterPasswordInput" MinHeight="40" Padding="10,9,6,9" CornerRadius="8" PasswordRevealMode="Peek"
+									             PlaceholderText="At least 12 characters" AutomationProperties.AutomationId="TxtSetupMasterPassword"
+									             AutomationProperties.Name="New Master Password" AutomationProperties.LabeledBy="{Binding ElementName=NewMasterPasswordLabel}" />
+									<TextBlock x:Name="TxtNewMasterPasswordError" AutomationProperties.AutomationId="TxtNewMasterPasswordError"
+									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+									<Grid Height="4" ColumnSpacing="5" AutomationProperties.AccessibilityView="Raw">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition />
+											<ColumnDefinition />
+											<ColumnDefinition />
+											<ColumnDefinition />
+										</Grid.ColumnDefinitions>
+										<Border CornerRadius="2" Background="{ThemeResource PasswordToolDividerBrush}">
+											<Border x:Name="MasterPasswordStrengthFirst" CornerRadius="2" Background="{ThemeResource AuthenticationActionBrush}" Visibility="Collapsed" />
+										</Border>
+										<Border Grid.Column="1" CornerRadius="2" Background="{ThemeResource PasswordToolDividerBrush}">
+											<Border x:Name="MasterPasswordStrengthSecond" CornerRadius="2" Background="{ThemeResource AuthenticationActionBrush}" Visibility="Collapsed" />
+										</Border>
+										<Border Grid.Column="2" CornerRadius="2" Background="{ThemeResource PasswordToolDividerBrush}">
+											<Border x:Name="MasterPasswordStrengthThird" CornerRadius="2" Background="{ThemeResource AuthenticationActionBrush}" Visibility="Collapsed" />
+										</Border>
+										<Border Grid.Column="3" CornerRadius="2" Background="{ThemeResource PasswordToolDividerBrush}">
+											<Border x:Name="MasterPasswordStrengthFourth" CornerRadius="2" Background="{ThemeResource AuthenticationActionBrush}" Visibility="Collapsed" />
+										</Border>
+									</Grid>
+									<Grid ColumnSpacing="12" RowSpacing="4" Margin="0,2,0,0">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition />
+											<ColumnDefinition />
+										</Grid.ColumnDefinitions>
+										<Grid.RowDefinitions>
+											<RowDefinition Height="Auto" />
+											<RowDefinition Height="Auto" />
+										</Grid.RowDefinitions>
+										<TextBlock Style="{StaticResource PasswordToolHintStyle}">
+											<Run x:Name="MasterPasswordLengthMark" Text="•" /><Run Text=" 12+ characters required" />
+										</TextBlock>
+										<TextBlock Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}">
+											<Run x:Name="MasterPasswordCaseMark" Text="•" /><Run Text=" Mix upper and lowercase" />
+										</TextBlock>
+										<TextBlock Grid.Row="1" Style="{StaticResource PasswordToolHintStyle}">
+											<Run x:Name="MasterPasswordNumberMark" Text="•" /><Run Text=" Consider a number" />
+										</TextBlock>
+										<TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}">
+											<Run x:Name="MasterPasswordSymbolMark" Text="•" /><Run Text=" Consider a symbol" />
+										</TextBlock>
+									</Grid>
+								</StackPanel>
+								<StackPanel Spacing="7">
+									<TextBlock x:Name="ConfirmMasterPasswordLabel" Text="Confirm Master Password" FontSize="13" FontWeight="SemiBold" />
+									<PasswordBox x:Name="ConfirmMasterPasswordInput" MinHeight="40" Padding="10,9,6,9" CornerRadius="8" PasswordRevealMode="Peek"
+									             PlaceholderText="Re-enter Master Password" AutomationProperties.AutomationId="TxtSetupConfirmMasterPassword"
+									             AutomationProperties.Name="Confirm Master Password" AutomationProperties.LabeledBy="{Binding ElementName=ConfirmMasterPasswordLabel}" />
+									<TextBlock x:Name="TxtConfirmMasterPasswordError" AutomationProperties.AutomationId="TxtConfirmMasterPasswordError"
+									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+								</StackPanel>
+								<InfoBar Style="{StaticResource WarningInfoBarStyle}" Foreground="{ThemeResource WarningTextBrush}"
+								         IsOpen="True" IsClosable="False" Severity="Warning"
+								         Message="Use a password you haven't used elsewhere. You'll get a Recovery Key in step 3 if you ever forget it." />
 							</StackPanel>
+							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+								<Grid ColumnSpacing="8">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<Button Style="{StaticResource AuthenticationOnboardingBackButtonStyle}"
+									        AutomationProperties.AutomationId="BtnBackMasterPasswordSetup" Click="BackToWelcomeButton_Click" Content="Back" />
+									<Button Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource AuthenticationRecoveryButtonStyle}"
+									        AutomationProperties.AutomationId="BtnContinueMasterPassword" AutomationProperties.Name="Continue to Authenticator"
+									        Click="ContinueMasterPasswordButton_Click" Content="Continue to Authenticator" />
+								</Grid>
+							</Border>
 						</StackPanel>
 
+						<StackPanel x:Name="SetupAuthenticatorPanel" Visibility="Collapsed">
+							<StackPanel Padding="28,24" Spacing="16">
+								<StackPanel Spacing="4">
+									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" Text="Set up your Authenticator" AutomationProperties.HeadingLevel="Level1" />
+									<TextBlock Style="{StaticResource AuthenticationDescriptionStyle}"
+									           Text="Scan the QR code with your Authenticator app to protect your vault with two-factor authentication." />
+								</StackPanel>
+								<Border Padding="12" CornerRadius="11" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+								        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}">
+									<StackPanel Spacing="12">
+										<Grid>
+											<Border HorizontalAlignment="Center" Padding="5" CornerRadius="8" BorderThickness="1"
+											        Background="{ThemeResource PasswordToolCardBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+												<Image x:Name="AuthenticatorQrImage" Width="170" Height="170" AutomationProperties.Name="Authenticator QR code" />
+											</Border>
+											<Button x:Name="RefreshAuthenticatorSetupButton" HorizontalAlignment="Right" VerticalAlignment="Top"
+											        Style="{StaticResource AuthenticationRecoveryBackButtonStyle}" Padding="8,4"
+											        AutomationProperties.AutomationId="BtnRefreshAuthenticatorSetup" AutomationProperties.Name="Refresh QR code"
+											        ToolTipService.ToolTip="Generate a new QR code and setup key" Click="RefreshAuthenticatorSetupButton_Click">
+												<FontIcon Glyph="&#xE72C;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
+											</Button>
+										</Grid>
+										<StackPanel Spacing="7">
+											<TextBlock Text="CAN'T SCAN THE CODE?" Style="{StaticResource PasswordToolHintStyle}" FontSize="11" FontWeight="SemiBold" />
+											<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<Border Padding="9,6" CornerRadius="6" BorderThickness="1" Background="{ThemeResource PasswordToolCardBackgroundBrush}"
+												        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+													<TextBlock x:Name="AuthenticatorSecretText" AutomationProperties.AutomationId="TxtAuthenticatorSetupSecret"
+													           FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+												</Border>
+												<Button x:Name="CopyAuthenticatorSetupKeyButton" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+												        Style="{StaticResource AuthenticationRecoveryBackButtonStyle}" Width="32" Height="32" Padding="0"
+												        AutomationProperties.AutomationId="BtnCopyAuthenticatorSetupKey" AutomationProperties.Name="Copy setup key"
+												        ToolTipService.ToolTip="Copy setup key" Click="CopyAuthenticatorSecretButton_Click">
+													<FontIcon Glyph="&#xE8C8;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
+												</Button>
+											</Grid>
+										</StackPanel>
+									</StackPanel>
+								</Border>
+								<StackPanel Spacing="7">
+									<Grid ColumnSpacing="8">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="Auto" />
+										</Grid.ColumnDefinitions>
+										<TextBlock x:Name="AuthenticatorSetupCodeLabel" Text="Enter 6-digit code to verify" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+										<TextBlock Grid.Column="1" Text="TOTP · 30s" Style="{StaticResource PasswordToolHintStyle}" FontFamily="Consolas" FontSize="11" />
+									</Grid>
+									<local:SixDigitCodeInput x:Name="AuthenticatorConfirmationInput" Width="Auto" HorizontalAlignment="Stretch"
+									                        AutomationProperties.LabeledBy="{Binding ElementName=AuthenticatorSetupCodeLabel}" />
+									<TextBlock x:Name="TxtAuthenticatorSetupError" AutomationProperties.AutomationId="TxtAuthenticatorSetupError"
+									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
+								</StackPanel>
+							</StackPanel>
+							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+								<Grid ColumnSpacing="8">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<Button x:Name="BackAuthenticatorSetupButton" Style="{StaticResource AuthenticationOnboardingBackButtonStyle}"
+									        AutomationProperties.AutomationId="BtnBackAuthenticatorSetup" Click="BackToMasterPasswordSetupButton_Click" Content="Back" />
+									<Button x:Name="CompleteAuthenticatorSetupButton" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource AuthenticationRecoveryButtonStyle}"
+									        AutomationProperties.AutomationId="BtnCompleteAuthenticator" AutomationProperties.Name="Continue to Recovery Key"
+									        Click="CompleteAuthenticatorButton_Click" Content="Continue to Recovery Key" />
+								</Grid>
+							</Border>
+						</StackPanel>
+
+						<StackPanel x:Name="OnboardingRecoveryStep" Visibility="Collapsed">
+							<ContentControl x:Name="OnboardingRecoveryBody" HorizontalContentAlignment="Stretch" />
+							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+								<Grid>
+									<Button Style="{StaticResource AuthenticationOnboardingBackButtonStyle}" HorizontalAlignment="Left"
+									        AutomationProperties.AutomationId="BtnBackOnboardingRecovery" Click="BackOnboardingRecovery_Click" Content="Back" />
+									<Button x:Name="FinishOnboardingRecoveryButton" HorizontalAlignment="Right" Style="{StaticResource AuthenticationAccentButtonStyle}"
+									        AutomationProperties.AutomationId="BtnFinishOnboardingRecovery" Click="FinishOnboardingRecovery_Click" Content="Finish &amp; Open Vault" />
+								</Grid>
+							</Border>
+						</StackPanel>
+
+						</Grid>
 						<StackPanel x:Name="UnlockPanel" Spacing="14" Visibility="Collapsed">
 							<StackPanel Spacing="6" Margin="0,0,0,8">
 								<Border Width="46" Height="46" Margin="0,0,0,4" HorizontalAlignment="Center"
@@ -251,14 +518,17 @@
 						</StackPanel>
 
 						<InfoBar
+                            x:Name="AuthenticationStatusInfoBar"
                             AutomationProperties.AutomationId="StatusUnlock"
                             IsClosable="True"
                             IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
+                            Visibility="{x:Bind local:MainPage.BoolToVisibility(AuthenticationStatusInfoBar.IsOpen), Mode=OneWay}"
                             Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                             Severity="Error"
                             Title="YourSafe could not continue" />
 					</StackPanel>
 				</Border>
+				</Grid>
 			</ScrollViewer>
 		</Grid>
 
@@ -325,12 +595,12 @@
 						</InfoBar.ActionButton>
 					</InfoBar>
 					<InfoBar x:Name="AutofillPendingInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(AutofillPendingInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusAutofillPending" AutomationProperties.LiveSetting="Polite" IsClosable="False" IsOpen="False" Title="Browser approval pending" Message="A browser request is waiting for review. Finish any open dialog to continue, or cancel it from the extension." Severity="Informational" />
-					<InfoBar x:Name="EditorLockWarning" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(EditorLockWarning.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusEditorLockWarning" AutomationProperties.LiveSetting="Polite"
+					<InfoBar x:Name="EditorLockWarning" Style="{StaticResource WarningInfoBarStyle}" Foreground="{ThemeResource WarningTextBrush}" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(EditorLockWarning.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusEditorLockWarning" AutomationProperties.LiveSetting="Polite"
                         IsClosable="False" IsOpen="False" Severity="Warning" Title="Vault locks soon" Message="Save your changes before it locks." />
 					<InfoBar x:Name="UpdateAvailableInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(UpdateAvailableInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusUpdateAvailable" AutomationProperties.LiveSetting="Polite"
-                        IsClosable="True" IsOpen="False" Severity="Informational" Message="Review the release and download it when you’re ready.">
+                        IsClosable="True" IsOpen="False" Severity="Informational" Message="Visit the YourSafe website to download the update when you are ready.">
 						<InfoBar.ActionButton>
-							<HyperlinkButton x:Name="UpdateBannerLink" AutomationProperties.AutomationId="LnkUpdateBanner" Content="View release" />
+							<HyperlinkButton x:Name="UpdateBannerLink" AutomationProperties.AutomationId="LnkUpdateBanner" Content="Open download page" />
 						</InfoBar.ActionButton>
 					</InfoBar>
 				</StackPanel>
@@ -715,7 +985,8 @@
 							<RowDefinition Height="*" />
 							<RowDefinition Height="Auto" />
 						</Grid.RowDefinitions>
-						<InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Message="{x:Bind local:MainPage.TrashRetentionNotice()}" />
+						<InfoBar Style="{StaticResource WarningInfoBarStyle}" Foreground="{ThemeResource WarningTextBrush}" Severity="Warning"
+						         IsOpen="True" IsClosable="False" Message="{x:Bind local:MainPage.TrashRetentionNotice()}" />
 						<Border Grid.Row="1" Style="{StaticResource PasswordToolCardStyle}" Padding="0" VerticalAlignment="Top">
 							<Grid>
 								<Grid.RowDefinitions>
@@ -822,7 +1093,7 @@
 													<TextBlock Grid.Column="2" Text="{x:Bind local:MainPage.TrashDeletedOn(DeletedAt)}" TextWrapping="Wrap" VerticalAlignment="Center"
 													           FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 													<TextBlock Grid.Column="3" Text="{x:Bind local:MainPage.TrashPurgeLabel(DeletedAt)}" TextWrapping="Wrap" VerticalAlignment="Center"
-													           FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+																			           FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource WarningTextBrush}" />
 													<StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
 														<Button AutomationProperties.Name="{x:Bind local:MainPage.TrashRowActionName('Restore', Title)}" Tag="{x:Bind}" Click="RestoreTrashRow_Click"
 														        Style="{StaticResource TrashRowActionStyle}" ToolTipService.ToolTip="Restore" Background="{ThemeResource TrashRestoreBackgroundBrush}"
@@ -1472,6 +1743,7 @@
 										<InfoBar x:Name="HashVerifyResultBar" IsClosable="False" IsOpen="False">
 											<InfoBar.Content>
 												<TextBlock AutomationProperties.AutomationId="TxtHashVerificationResult" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" TextWrapping="Wrap"
+												           Foreground="{x:Bind HashVerifyResultBar.Foreground, Mode=OneWay}"
 												           Text="{x:Bind ViewModel.HashTool.VerificationResult, Mode=OneWay}" />
 											</InfoBar.Content>
 										</InfoBar>
@@ -1522,12 +1794,6 @@
 							  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"
 							  IsEnabled="{x:Bind local:MainPage.Not(ViewModel.Backup.IsBusy), Mode=OneWay}">
 					<ScrollViewer.Resources>
-						<DataTemplate x:Key="BackupBrowseLinkTemplate">
-							<StackPanel Spacing="2">
-								<TextBlock x:Name="BrowseLinkLabel" Text="{Binding}" TextDecorations="None" />
-								<Border Height="1" Background="{Binding Foreground, ElementName=BrowseLinkLabel}" />
-							</StackPanel>
-						</DataTemplate>
 						<Style x:Key="BackupCardStyle" BasedOn="{StaticResource PasswordToolCardStyle}" TargetType="Border">
 							<Setter Property="Padding" Value="20" />
 						</Style>
@@ -1679,8 +1945,8 @@
 											<ColumnDefinition Width="Auto" />
 											<ColumnDefinition Width="*" />
 										</Grid.ColumnDefinitions>
-										<Border Style="{StaticResource BackupSectionIconStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" AutomationProperties.AccessibilityView="Raw">
-											<Path Data="{Binding Data, Source={StaticResource BackupCsvIcon}}" Fill="{ThemeResource SystemFillColorCautionBrush}"
+										<Border Style="{StaticResource BackupSectionIconStyle}" Background="{ThemeResource WarningFillBrush}" AutomationProperties.AccessibilityView="Raw">
+											<Path Data="{Binding Data, Source={StaticResource BackupCsvIcon}}" Fill="{ThemeResource WarningTextBrush}"
 											      Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
 										</Border>
 										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
@@ -1689,16 +1955,16 @@
 										</StackPanel>
 									</Grid>
 									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-									<Border Style="{StaticResource BackupNoticeStyle}" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}">
+									<Border Style="{StaticResource BackupNoticeStyle}" Background="{ThemeResource WarningFillBrush}" BorderBrush="{ThemeResource WarningBorderBrush}">
 										<Grid ColumnSpacing="8">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="Auto" />
 												<ColumnDefinition Width="*" />
 											</Grid.ColumnDefinitions>
-											<FontIcon Glyph="&#xE7BA;" FontSize="17" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<FontIcon Style="{StaticResource WarningIconStyle}" FontSize="17" VerticalAlignment="Top" />
 											<StackPanel Grid.Column="1" Spacing="3">
-												<TextBlock Text="Plaintext CSV" FontWeight="SemiBold" />
-												<TextBlock Text="CSV files contain unencrypted data. Keep them safe and delete them when you’re done." FontSize="12" TextWrapping="Wrap" />
+												<TextBlock Text="Plaintext CSV" Foreground="{ThemeResource WarningTextBrush}" FontWeight="SemiBold" />
+												<TextBlock Text="CSV files contain unencrypted data. Keep them safe and delete them when you’re done." Foreground="{ThemeResource WarningTextBrush}" FontSize="12" TextWrapping="Wrap" />
 											</StackPanel>
 										</Grid>
 									</Border>
@@ -1839,7 +2105,7 @@
 													<ProgressRing Width="38" Height="38" IsActive="True" IsIndeterminate="False"
 																  Value="{x:Bind ViewModel.SecurityCheck.ScorePercent, Mode=OneWay}"
 																  Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.SecurityCheck.HasPasswordRisk), Mode=OneWay}"
-																  Foreground="{ThemeResource AuditWarningTextBrush}" />
+																						  Foreground="{ThemeResource WarningTextBrush}" />
 													<ProgressRing Width="38" Height="38" IsActive="True" IsIndeterminate="False" Value="100"
 																  Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.SecurityCheck.HasPassingScore), Mode=OneWay}"
 																  Foreground="{ThemeResource AuditSuccessTextBrush}" />
@@ -1860,12 +2126,12 @@
 									<TextBlock Text="{x:Bind ViewModel.SecurityCheck.ReuseSummary, Mode=OneWay}" Style="{StaticResource PasswordToolHintStyle}" />
 								</StackPanel>
 							</Border>
-							<Border Grid.Column="2" Style="{StaticResource AuditMetricCardStyle}" BorderBrush="{ThemeResource AuditWarningBorderBrush}">
+							<Border Grid.Column="2" Style="{StaticResource AuditMetricCardStyle}" Background="{ThemeResource WarningFillBrush}" BorderBrush="{ThemeResource WarningBorderBrush}">
 								<StackPanel Spacing="5">
-									<TextBlock Text="Weak passwords" Style="{StaticResource AuditMetricLabelStyle}" Foreground="{ThemeResource AuditWarningTextBrush}" />
+									<TextBlock Text="Weak passwords" Style="{StaticResource AuditMetricLabelStyle}" Foreground="{ThemeResource WarningTextBrush}" />
 									<TextBlock Text="{x:Bind ViewModel.SecurityCheck.WeakCount, Mode=OneWay}" Style="{StaticResource AuditMetricValueStyle}" />
 									<Border Style="{StaticResource AuditWarningPillStyle}">
-										<TextBlock Text="Warning" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AuditWarningTextBrush}" />
+										<TextBlock Text="Warning" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource WarningTextBrush}" />
 									</Border>
 									<TextBlock Text="Short or easy to guess" Style="{StaticResource PasswordToolHintStyle}" />
 								</StackPanel>
@@ -2172,7 +2438,7 @@
 											</Grid>
 											<TextBlock x:Name="UpdateCheckStatus" AutomationProperties.AutomationId="TxtUpdateCheckStatus" AutomationProperties.LiveSetting="Polite"
 											           Style="{StaticResource PasswordToolDescriptionStyle}" Visibility="Collapsed" />
-											<HyperlinkButton x:Name="SettingsUpdateLink" AutomationProperties.AutomationId="LnkSettingsUpdate" Content="View release" Visibility="Collapsed" />
+											<HyperlinkButton x:Name="SettingsUpdateLink" AutomationProperties.AutomationId="LnkSettingsUpdate" Content="Open download page" Visibility="Collapsed" />
 										</StackPanel>
 									</Border>
 								</StackPanel>

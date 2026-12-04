@@ -70,7 +70,10 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty] public partial bool IsRecovering { get; set; }
     [ObservableProperty] public partial bool IsBackupReminderOpen { get; set; }
     [ObservableProperty] public partial string RecoveryPath { get; set; } = string.Empty;
-    [ObservableProperty] public partial string RecoverySummary { get; set; } = string.Empty;
+    [ObservableProperty]
+    public partial string RecoverySummary { get; set; } = string.Empty;
+    public bool CanContinueRecovery => !string.IsNullOrWhiteSpace(RecoverySummary);
+    private long recoveryPreviewVersion;
     [ObservableProperty] public partial string MasterPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial string RecoveryPasswordError { get; set; } = string.Empty;
     [ObservableProperty] public partial AuthenticatorSetup? PendingAuthenticatorSetup { get; set; }
@@ -107,7 +110,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public Task PrepareRecoveryKeyResetAsync(string masterPassword, string confirmation, CancellationToken cancellationToken = default) =>
         flow.PrepareRecoveryKeyResetAsync(masterPassword, confirmation, cancellationToken);
     public void RefreshFlowState() => FlowState = flow.FlowState;
-    public AuthenticatorSetup CreateRecoveryAuthenticatorSetup() => flow.CreateAuthenticatorSetup();
+    public AuthenticatorSetup CreateAuthenticatorSetup() => flow.CreateAuthenticatorSetup();
     public void ConfirmRecoveryKeySaved(bool saved)
     {
         flow.ConfirmRecoveryKeySaved(saved);
@@ -251,13 +254,39 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         var version = LifecycleVersion;
         var path = await filePicker.PickOpenPathAsync();
-        if (version == LifecycleVersion && FlowState == AppFlowState.Recover && !string.IsNullOrWhiteSpace(path)) RecoveryPath = path;
+        if (version == LifecycleVersion) SelectRecoveryFile(path);
+    }
+
+    public void SelectRecoveryFile(string? path)
+    {
+        if (FlowState != AppFlowState.Recover || string.IsNullOrWhiteSpace(path)) return;
+        RecoveryPath = path;
+        InvalidateRecoveryPreview();
+        RecoveryPasswordError = string.Empty;
+        ClearAuthenticationStatus();
+    }
+
+    public void InvalidateRecoveryPreview()
+    {
+        recoveryPreviewVersion++;
+        RecoverySummary = string.Empty;
     }
 
     public async Task InspectRecoveryAsync(string passphrase)
     {
         var version = LifecycleVersion;
-        RecoverySummary = RecoveryPasswordError = string.Empty;
+        InvalidateRecoveryPreview();
+        var preview = recoveryPreviewVersion;
+        var path = RecoveryPath;
+        RecoveryPasswordError = string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            StatusMessage = "Choose a backup file to verify.";
+            IsStatusOpen = true;
+            return;
+        }
+        IsStatusOpen = false;
+        bool IsCurrent() => version == LifecycleVersion && preview == recoveryPreviewVersion && FlowState == AppFlowState.Recover;
         try { PasswordTool.Core.Services.VaultBackupService.ValidatePassphrase(passphrase); }
         catch (ArgumentException)
         {
@@ -266,14 +295,14 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         try
         {
-            var inspection = await flow.InspectRecoveryBackupAsync(RecoveryPath, passphrase);
-            if (version != LifecycleVersion || FlowState != AppFlowState.Recover) return;
+            var inspection = await flow.InspectRecoveryBackupAsync(path, passphrase);
+            if (!IsCurrent()) return;
             RecoverySummary = FormatInspection(inspection);
             ClearAuthenticationStatus();
         }
         catch (Exception exception)
         {
-            if (version != LifecycleVersion) return;
+            if (!IsCurrent()) return;
             if (exception is System.Security.Cryptography.CryptographicException)
                 RecoveryPasswordError = "The backup password is incorrect, or the backup file was modified.";
             else if (exception is BackupOperationException backup) RecoveryPasswordError = backup.Message;
@@ -338,6 +367,15 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             ShowMappedError(exception);
         }
+    }
+
+    public void BackToMasterPasswordSetup()
+    {
+        if (FlowState != AppFlowState.SetupAuthenticator) return;
+        PendingAuthenticatorSetup = null;
+        flow.BeginNewVault();
+        FlowState = flow.FlowState;
+        ClearAuthenticationStatus();
     }
 
     public void CancelFirstLaunchStep()

@@ -1,7 +1,9 @@
 "use strict";
 
 const downloadControls = [...document.querySelectorAll('[data-download-control]')];
-const installerUrl = document.querySelector('[data-download-link]').href;
+const fallbackInstallerUrl = document.querySelector('[data-download-link]').href;
+let installerUrl = fallbackInstallerUrl;
+let installerFileName = 'YourSafe-setup.exe';
 const releasesUrl = 'https://github.com/Lmnhutw/YourSafe/releases/latest';
 const englishDownloads = document.documentElement.lang === 'en';
 let selectedPackage = 'installer';
@@ -22,7 +24,7 @@ function updateDownloads() {
   for (const description of document.querySelectorAll('[data-download-description]')) {
     description.textContent = portable
       ? description.dataset.portableDescription.replace('{filename}', portableFileName || 'ZIP')
-      : description.dataset.installerDescription;
+      : description.dataset.installerDescription.replace('YourSafe-setup.exe', installerFileName);
     if (portable && portableState === 'loading') description.textContent += englishDownloads ? ' Finding the latest ZIP…' : ' Đang tìm bản ZIP mới nhất…';
     if (portable && portableState === 'unavailable') description.textContent += englishDownloads ? ' Open the release page to choose the ZIP file.' : ' Mở trang phát hành để chọn tệp ZIP.';
   }
@@ -31,35 +33,58 @@ function updateDownloads() {
   }
 }
 
-async function findPortableDownload() {
+function trustedReleaseAsset(release, assetName) {
+  const tag = release?.tag_name;
+  if (!/^v\d+\.\d+\.\d+$/.test(tag) || !Array.isArray(release.assets)) return undefined;
+  const asset = release.assets.find(item => item?.name === assetName
+    && typeof item.browser_download_url === 'string');
+  if (!asset) return undefined;
+  const expectedUrl = `https://github.com/Lmnhutw/YourSafe/releases/download/${tag}/${assetName}`;
+  return asset.browser_download_url === expectedUrl ? expectedUrl : undefined;
+}
+
+async function fetchLatestRelease() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch('https://api.github.com/repos/Lmnhutw/YourSafe/releases/latest', {
       signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
     });
-    if (!response.ok) throw new Error('Release unavailable');
-    const release = await response.json();
-    if (!Array.isArray(release?.assets)) throw new Error('Missing release assets');
-    const asset = release.assets.find(item => item && typeof item.name === 'string'
-      && /^YourSafe-\d[\w.+-]*-win-x64\.zip$/.test(item.name)
-      && typeof item.browser_download_url === 'string');
-    if (!asset) throw new Error('Missing Windows ZIP');
-    const url = new URL(asset.browser_download_url);
-    if (url.origin !== 'https://github.com' || url.username || url.password || url.search || url.hash
-      || !/^\/Lmnhutw\/YourSafe\/releases\/download\/[^/]+\/[^/]+$/.test(url.pathname)
-      || !url.pathname.endsWith(`/${asset.name}`)) throw new Error('Invalid download URL');
-    portableUrl = url.href;
-    portableFileName = asset.name;
-    portableState = 'ready';
+    return response.ok ? await response.json() : null;
   } catch {
-    portableState = 'unavailable';
+    return null;
   } finally {
     clearTimeout(timeout);
-    portableRequest = undefined;
-    updateDownloads();
   }
 }
+
+async function findInstallerDownload() {
+  const release = await latestRelease;
+  if (typeof release?.tag_name !== 'string') return;
+  const name = `YourSafe-${release.tag_name.replaceAll('.', '-')}.exe`;
+  const url = trustedReleaseAsset(release, name);
+  if (!url) return;
+  installerUrl = url;
+  installerFileName = name;
+  for (const link of document.querySelectorAll('a[href]')) {
+    if (!link.hasAttribute('data-download-link') && link.href === fallbackInstallerUrl) link.href = url;
+  }
+  updateDownloads();
+}
+
+async function findPortableDownload() {
+  const release = await latestRelease;
+  const tag = release?.tag_name;
+  const name = typeof tag === 'string' ? `YourSafe-${tag.slice(1)}-win-x64.zip` : '';
+  portableUrl = trustedReleaseAsset(release, name);
+  portableFileName = portableUrl ? name : undefined;
+  portableState = portableUrl ? 'ready' : 'unavailable';
+  portableRequest = undefined;
+  updateDownloads();
+}
+
+const latestRelease = fetchLatestRelease();
+void findInstallerDownload();
 
 function closeDownloadMenu(control, restoreFocus = false) {
   control.querySelector('.download-menu').hidden = true;
@@ -192,7 +217,7 @@ function showSlide(index, announce = true) {
 // Without JavaScript, all three articles remain visible and the controls stay hidden.
 showcase.classList.add("is-enhanced");
 showcase.tabIndex = 0;
-showcase.querySelector(".showcase-controls").hidden = false;
+showcase.querySelectorAll(".showcase-controls").forEach(controls => { controls.hidden = false; });
 showSlide(0, false);
 selectors.forEach((button, index) => button.addEventListener("click", () => showSlide(index)));
 showcase.querySelectorAll("[data-direction]").forEach((button) => {

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -7,9 +8,12 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Animation;
 using PasswordTool.Core.Models;
 using PasswordTool.Presentation;
 using QRCoder;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 using Windows.Storage.Streams;
 
 namespace PasswordTool_WinUI;
@@ -31,6 +35,11 @@ public sealed partial class MainPage : Page
     private TotpConfiguration? draftTotp;
     private bool recoveryWizardInProgress;
     private bool setupCompletionInProgress;
+    private int displayedSetupStep;
+    private Storyboard? setupBodyAnimation;
+    private TaskCompletionSource<bool>? onboardingRecoveryConfirmation;
+    private long onboardingRecoveryVersion;
+    private bool authenticatorSetupUpdating;
     private bool rotatingRecoveryKey;
     private bool savingSettings;
     private bool integrationReminderDismissed;
@@ -399,18 +408,54 @@ public sealed partial class MainPage : Page
     private async void ChooseRecoveryButton_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.SelectRecoveryFileAsync();
 
-    private async void InspectRecoveryButton_Click(object sender, RoutedEventArgs e)
+    private void AuthenticationScroll_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        AuthenticationViewport.MinHeight = e.NewSize.Height;
+
+    public static string RecoveryFileLabel(string path) =>
+        BackupFileLabel(Path.GetFileName(path), "Drop an encrypted backup file here");
+
+    private void RecoveryFile_DragOver(object sender, DragEventArgs e)
     {
-        await ViewModel.InspectRecoveryAsync(RecoveryPassphraseInput.Password);
-        RefreshAuthenticationValidation();
-        RecoverySummaryInfoBar.IsOpen = !string.IsNullOrWhiteSpace(ViewModel.RecoverySummary);
+        e.AcceptedOperation = ViewModel.FlowState == AppFlowState.Recover && VerifyAndContinueRecoveryButton.IsEnabled
+            && e.DataView.Contains(StandardDataFormats.StorageItems) ? DataPackageOperation.Copy : DataPackageOperation.None;
+        e.Handled = true;
     }
 
-    private void ContinueRecoveryButton_Click(object sender, RoutedEventArgs e)
+    private async void RecoveryFile_Drop(object sender, DragEventArgs e)
     {
-        ViewModel.ContinueRecovery();
-        ApplyShellState();
-        FocusCurrentAuthenticationStep();
+        if (ViewModel.FlowState != AppFlowState.Recover || !VerifyAndContinueRecoveryButton.IsEnabled
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var version = ViewModel.LifecycleVersion;
+        e.Handled = true;
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            if (version == ViewModel.LifecycleVersion && items.Count == 1 && items[0] is StorageFile file)
+                ViewModel.SelectRecoveryFile(file.Path);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or COMException or InvalidOperationException) { }
+        finally { deferral.Complete(); }
+    }
+
+    private async void VerifyAndContinueRecoveryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!VerifyAndContinueRecoveryButton.IsEnabled || ViewModel.FlowState != AppFlowState.Recover) return;
+        VerifyAndContinueRecoveryButton.IsEnabled = false;
+        try
+        {
+            await ViewModel.InspectRecoveryAsync(RecoveryPassphraseInput.Password);
+            if (ViewModel.FlowState != AppFlowState.Recover) return;
+            if (!ViewModel.CanContinueRecovery)
+            {
+                RefreshAuthenticationValidation();
+                return;
+            }
+
+            ViewModel.ContinueRecovery();
+            FocusCurrentAuthenticationStep();
+        }
+        finally { VerifyAndContinueRecoveryButton.IsEnabled = true; }
     }
 
     private async void ContinueMasterPasswordButton_Click(object sender, RoutedEventArgs e)
@@ -418,40 +463,93 @@ public sealed partial class MainPage : Page
         if (!ValidateFirstLaunchPassword()) return;
         ViewModel.PrepareAuthenticator(NewMasterPasswordInput.Password, ConfirmMasterPasswordInput.Password);
         ApplyShellState();
-        if (ViewModel.FlowState == AppFlowState.SetupAuthenticator && ViewModel.PendingAuthenticatorSetup is { } setup)
+        await ShowFirstLaunchAuthenticatorAsync(refresh: false);
+    }
+
+    private async void RefreshAuthenticatorSetupButton_Click(object sender, RoutedEventArgs e) =>
+        await ShowFirstLaunchAuthenticatorAsync(refresh: true);
+
+    private async Task ShowFirstLaunchAuthenticatorAsync(bool refresh)
+    {
+        if (authenticatorSetupUpdating || setupCompletionInProgress || ViewModel.FlowState != AppFlowState.SetupAuthenticator
+            || ViewModel.PendingAuthenticatorSetup is not { } current) return;
+
+        var version = ViewModel.LifecycleVersion;
+        bool IsCurrent() => version == ViewModel.LifecycleVersion && ViewModel.FlowState == AppFlowState.SetupAuthenticator;
+        authenticatorSetupUpdating = true;
+        SetAuthenticatorSetupBusy(true);
+        try
         {
-            var version = ViewModel.LifecycleVersion;
+            var setup = refresh ? ViewModel.CreateAuthenticatorSetup() : current;
             var qr = await CreateQrBitmapAsync(setup.OtpAuthUri);
-            if (version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator
-                || ViewModel.PendingAuthenticatorSetup != setup) return;
-            AuthenticatorSecretText.Text = setup.SecretBase32;
+            if (!IsCurrent() || !ReferenceEquals(ViewModel.PendingAuthenticatorSetup, current)) return;
+
+            ViewModel.PendingAuthenticatorSetup = setup;
+            AuthenticatorSecretText.Text = string.Join(" ", setup.SecretBase32.Chunk(4).Select(chunk => new string(chunk)));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AuthenticatorSecretText, setup.SecretBase32);
             AuthenticatorQrImage.Source = qr;
-            AuthenticatorConfirmationInput.FocusFirst();
+            AuthenticatorConfirmationInput.Clear();
+            InlineValidation.ClearError(AuthenticatorConfirmationInput, authenticatorSetupError);
+            ViewModel.IsStatusOpen = false;
+            if (refresh) await sensitiveClipboard.ClearOwnedValueAsync();
         }
+        catch (Exception)
+        {
+            if (!IsCurrent() || !ReferenceEquals(ViewModel.PendingAuthenticatorSetup, current)) return;
+            ViewModel.StatusMessage = "Could not generate the QR code. Try refreshing it again.";
+            ViewModel.IsStatusOpen = true;
+        }
+        finally
+        {
+            authenticatorSetupUpdating = false;
+            SetAuthenticatorSetupBusy(false);
+            if (IsCurrent() && AuthenticatorConfirmationInput.IsEnabled) AuthenticatorConfirmationInput.FocusFirst();
+        }
+    }
+
+    private void SetAuthenticatorSetupBusy(bool busy)
+    {
+        var ready = !busy && AuthenticatorQrImage.Source is not null;
+        BackAuthenticatorSetupButton.IsEnabled = !busy;
+        RefreshAuthenticatorSetupButton.IsEnabled = !busy;
+        CopyAuthenticatorSetupKeyButton.IsEnabled = ready;
+        CompleteAuthenticatorSetupButton.IsEnabled = ready;
+        AuthenticatorConfirmationInput.IsEnabled = ready;
+    }
+
+    private async void BackToMasterPasswordSetupButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (authenticatorSetupUpdating || setupCompletionInProgress || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
+        ClearAuthenticatorSetupInputs();
+        ViewModel.BackToMasterPasswordSetup();
+        FocusCurrentAuthenticationStep();
+        await sensitiveClipboard.ClearOwnedValueAsync();
     }
 
     private async void CompleteAuthenticatorButton_Click(object sender, RoutedEventArgs e)
     {
-        if (setupCompletionInProgress) return;
+        if (setupCompletionInProgress || authenticatorSetupUpdating || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
         setupCompletionInProgress = true;
+        SetAuthenticatorSetupBusy(true);
         var version = ViewModel.LifecycleVersion;
+        var confirmationCode = AuthenticatorConfirmationInput.Code;
         string? recoveryKey = null;
         try
         {
             if (ViewModel.PendingAuthenticatorSetup is not { } setup
-                || !await ViewModel.ValidateAuthenticatorSetupAsync(setup, AuthenticatorConfirmationInput.Code))
+                || !await ViewModel.ValidateAuthenticatorSetupAsync(setup, confirmationCode))
             {
                 InlineValidation.SetError(AuthenticatorConfirmationInput, authenticatorSetupError,
                     "The code could not be verified. Enter the current code from your Authenticator app.");
                 return;
             }
             if (version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
-            recoveryKey = await ConfirmRecoveryKeyAsync();
+            recoveryKey = await ConfirmRecoveryKeyAsync(isOnboarding: true);
             if (recoveryKey is null || version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             await ViewModel.CompleteAuthenticatorSetupAsync(
                 NewMasterPasswordInput.Password,
                 RecoveryPassphraseInput.Password,
-                AuthenticatorConfirmationInput.Code,
+                confirmationCode,
                 recoveryKey,
                 true);
         }
@@ -468,6 +566,13 @@ public sealed partial class MainPage : Page
                 }
             }
             setupCompletionInProgress = false;
+            if (onboardingRecoveryConfirmation is not null)
+            {
+                onboardingRecoveryConfirmation = null;
+                OnboardingRecoveryBody.Content = null;
+                ApplyShellState();
+            }
+            SetAuthenticatorSetupBusy(false);
         }
     }
 
@@ -488,13 +593,14 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async Task<string?> ConfirmRecoveryKeyAsync()
+    private async Task<string?> ConfirmRecoveryKeyAsync(bool isOnboarding = false)
     {
         var version = ViewModel.LifecycleVersion;
         var lifetime = App.Services.GetRequiredService<DialogLifetime>();
         var generation = lifetime.Generation;
         var key = PasswordTool.Core.Services.RecoveryKeyService.Generate();
         var content = new SaveRecoveryKeyContent();
+        if (isOnboarding) content.ShowOnboardingLayout();
         content.KeyText.Text = key;
         content.CopyStatus.Text = "Auto-clears in 30s";
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -516,7 +622,8 @@ public sealed partial class MainPage : Page
             {
                 var startedAt = Stopwatch.GetTimestamp();
                 await sensitiveClipboard.CopyAsync(key,
-                    () => !closed && version == ViewModel.LifecycleVersion && lifetime.IsCurrent(generation));
+                    () => !closed && version == ViewModel.LifecycleVersion
+                        && (isOnboarding ? onboardingRecoveryConfirmation is not null : lifetime.IsCurrent(generation)));
                 if (closed) return;
                 copiedAt = startedAt;
                 timer.Stop();
@@ -533,22 +640,38 @@ public sealed partial class MainPage : Page
             }
             finally { if (!closed) content.CopyButton.IsEnabled = true; }
         };
-        var dialog = new AppContentDialog(AuthenticationDialogLayout.SaveRecoveryKey)
-        {
-            Content = content,
-            PrimaryButtonText = "I've saved it",
-            CloseButtonText = "Cancel",
-            IsPrimaryButtonEnabled = false
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dialog, "Save your Recovery Key");
-        content.CloseButton.Click += (_, _) => dialog.Hide();
-        dialog.Closed += (_, _) => closed = true;
-        content.Saved.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
-        content.Saved.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
         var confirmed = false;
         try
         {
-            confirmed = await lifetime.ShowAsync(dialog, CancellationToken.None) == ContentDialogResult.Primary;
+            if (isOnboarding)
+            {
+                var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                onboardingRecoveryVersion = version;
+                onboardingRecoveryConfirmation = completion;
+                OnboardingRecoveryBody.Content = content;
+                FinishOnboardingRecoveryButton.IsEnabled = false;
+                content.Saved.Checked += (_, _) => FinishOnboardingRecoveryButton.IsEnabled = true;
+                content.Saved.Unchecked += (_, _) => FinishOnboardingRecoveryButton.IsEnabled = false;
+                ApplyShellState();
+                content.CopyButton.Focus(FocusState.Programmatic);
+                confirmed = await completion.Task;
+            }
+            else
+            {
+                var dialog = new AppContentDialog(AuthenticationDialogLayout.SaveRecoveryKey)
+                {
+                    Content = content,
+                    PrimaryButtonText = "I've saved it",
+                    CloseButtonText = "Cancel",
+                    IsPrimaryButtonEnabled = false
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dialog, "Save your Recovery Key");
+                content.CloseButton.Click += (_, _) => dialog.Hide();
+                dialog.Closed += (_, _) => closed = true;
+                content.Saved.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
+                content.Saved.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
+                confirmed = await lifetime.ShowAsync(dialog, CancellationToken.None) == ContentDialogResult.Primary;
+            }
             return confirmed ? key : null;
         }
         finally
@@ -559,7 +682,27 @@ public sealed partial class MainPage : Page
             timer.Tick -= UpdateCountdown;
             content.KeyText.Text = string.Empty;
             key = string.Empty;
+            if (isOnboarding && !confirmed)
+            {
+                onboardingRecoveryConfirmation = null;
+                OnboardingRecoveryBody.Content = null;
+                ApplyShellState();
+                if (version == ViewModel.LifecycleVersion && ViewModel.FlowState == AppFlowState.SetupAuthenticator)
+                    BackAuthenticatorSetupButton.Focus(FocusState.Programmatic);
+            }
             await sensitiveClipboard.ClearOwnedValueAsync();
+        }
+    }
+
+    private void BackOnboardingRecovery_Click(object sender, RoutedEventArgs e) =>
+        onboardingRecoveryConfirmation?.TrySetResult(false);
+
+    private void FinishOnboardingRecovery_Click(object sender, RoutedEventArgs e)
+    {
+        if (OnboardingRecoveryBody.Content is SaveRecoveryKeyContent { Saved.IsChecked: true })
+        {
+            FinishOnboardingRecoveryButton.IsEnabled = false;
+            onboardingRecoveryConfirmation?.TrySetResult(true);
         }
     }
 
@@ -679,7 +822,7 @@ public sealed partial class MainPage : Page
             newKey = await ConfirmRecoveryKeyAsync();
             if (newKey is null || version != ViewModel.LifecycleVersion) return;
             ViewModel.ConfirmRecoveryKeySaved(true);
-            AuthenticatorSetup? setup = ViewModel.CreateRecoveryAuthenticatorSetup();
+            AuthenticatorSetup? setup = ViewModel.CreateAuthenticatorSetup();
             var verification = new SignInVerificationContent();
             verification.ShowRecoverySetup(await CreateQrBitmapAsync(setup.OtpAuthUri));
             var code = verification.Input;
@@ -716,7 +859,7 @@ public sealed partial class MainPage : Page
                 code.IsEnabled = false;
                 try
                 {
-                    var replacement = ViewModel.CreateRecoveryAuthenticatorSetup();
+                    var replacement = ViewModel.CreateAuthenticatorSetup();
                     var qr = await CreateQrBitmapAsync(replacement.OtpAuthUri);
                     if (authDialogClosed || version != ViewModel.LifecycleVersion) return;
                     setup = replacement;
@@ -894,6 +1037,24 @@ public sealed partial class MainPage : Page
         RecoveryPanel.Visibility = Visibility.Collapsed;
         CreateMasterPasswordPanel.Visibility = Visibility.Collapsed;
         SetupAuthenticatorPanel.Visibility = Visibility.Collapsed;
+        OnboardingRecoveryStep.Visibility = Visibility.Collapsed;
+        var setupStep = ViewModel.FlowState switch
+        {
+            AppFlowState.CreateMasterPassword => 1,
+            AppFlowState.SetupAuthenticator when onboardingRecoveryConfirmation is not null
+                && onboardingRecoveryVersion == ViewModel.LifecycleVersion => 3,
+            AppFlowState.SetupAuthenticator => 2,
+            _ => 0
+        };
+        if (setupStep != 3) onboardingRecoveryConfirmation?.TrySetResult(false);
+        var previousSetupStep = displayedSetupStep;
+        var previousBodyHeight = SetupStepBody.ActualHeight;
+        var animateSetup = previousSetupStep > 0 && setupStep > 0 && uiSettings.AnimationsEnabled;
+        displayedSetupStep = setupStep;
+        SetupStepBody.Visibility = BoolToVisibility(setupStep > 0);
+        SetupStepHeader.Visibility = BoolToVisibility(setupStep > 0);
+        if (setupStep > 0) SetupStepHeader.SetStep(setupStep, animateSetup);
+        AuthenticationContent.Spacing = setupStep > 0 ? 0 : 16;
         UnlockPanel.Visibility = Visibility.Collapsed;
         UnlockHeading.Text = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
         UnlockDescription.Text = ViewModel.IsSignedIn
@@ -929,7 +1090,8 @@ public sealed partial class MainPage : Page
                     CreateMasterPasswordPanel.Visibility = Visibility.Visible;
                     break;
                 case AppFlowState.SetupAuthenticator:
-                    SetupAuthenticatorPanel.Visibility = Visibility.Visible;
+                    SetupAuthenticatorPanel.Visibility = BoolToVisibility(setupStep == 2);
+                    OnboardingRecoveryStep.Visibility = BoolToVisibility(setupStep == 3);
                     break;
                 default:
                     UnlockPanel.Visibility = Visibility.Visible;
@@ -937,10 +1099,58 @@ public sealed partial class MainPage : Page
             }
         }
 
-        var showingSignIn = UnlockPanel.Visibility == Visibility.Visible;
-        AuthenticationCard.Style = (Style)Application.Current.Resources[showingSignIn
-            ? "AuthenticationSignInCardStyle" : "AuthenticationSetupCardStyle"];
+        var authenticationCardStyle = ViewModel.FlowState switch
+        {
+            AppFlowState.FirstLaunch or AppFlowState.Recover when !ViewModel.HasPartialStorage => "AuthenticationOnboardingCardStyle",
+            AppFlowState.CreateMasterPassword or AppFlowState.SetupAuthenticator => "AuthenticationSetupStepCardStyle",
+            _ when UnlockPanel.Visibility == Visibility.Visible => "AuthenticationSignInCardStyle",
+            _ => "AuthenticationSetupCardStyle"
+        };
+        AuthenticationCard.Style = (Style)Application.Current.Resources[authenticationCardStyle];
+        if (previousSetupStep != setupStep)
+            UpdateSetupBodyHeight(setupStep, previousBodyHeight, animateSetup);
         ApplyRoute(ViewModel.CurrentRoute);
+    }
+
+    private void UpdateSetupBodyHeight(int step, double previousHeight, bool animate)
+    {
+        setupBodyAnimation?.Stop();
+        setupBodyAnimation = null;
+        SetupStepBody.ClearValue(FrameworkElement.HeightProperty);
+        if (!animate || previousHeight <= 0 || SetupStepBody.ActualWidth <= 0) return;
+
+        FrameworkElement panel = step switch
+        {
+            1 => CreateMasterPasswordPanel,
+            2 => SetupAuthenticatorPanel,
+            _ => OnboardingRecoveryStep
+        };
+        panel.Measure(new Windows.Foundation.Size(SetupStepBody.ActualWidth, double.PositiveInfinity));
+        var nextHeight = panel.DesiredSize.Height;
+        if (Math.Abs(nextHeight - previousHeight) < 1) return;
+
+        var animation = new DoubleAnimation
+        {
+            From = previousHeight,
+            To = nextHeight,
+            Duration = new Duration(OnboardingStepHeader.TransitionDuration),
+            EasingFunction = (EasingFunctionBase)Application.Current.Resources["AuthenticationSetupTransitionEasing"],
+            EnableDependentAnimation = true
+        };
+        Storyboard.SetTarget(animation, SetupStepBody);
+        Storyboard.SetTargetProperty(animation, nameof(FrameworkElement.Height));
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(setupBodyAnimation, storyboard)) return;
+            setupBodyAnimation = null;
+            storyboard.Stop();
+            SetupStepBody.ClearValue(FrameworkElement.HeightProperty);
+        };
+        setupBodyAnimation = storyboard;
+        SetupStepBody.Height = previousHeight;
+        storyboard.Begin();
     }
 
     private void FocusCurrentAuthenticationStep()
@@ -962,14 +1172,19 @@ public sealed partial class MainPage : Page
         NewMasterPasswordInput.Password = string.Empty;
         ConfirmMasterPasswordInput.Password = string.Empty;
         RecoveryPassphraseInput.Password = string.Empty;
-        AuthenticatorConfirmationInput.Clear();
-        AuthenticatorSecretText.Text = string.Empty;
-        AuthenticatorQrImage.Source = null;
-        RecoverySummaryInfoBar.IsOpen = false;
+        ClearAuthenticatorSetupInputs();
         InlineValidation.ClearError(NewMasterPasswordInput, newMasterPasswordError);
         InlineValidation.ClearError(ConfirmMasterPasswordInput, confirmMasterPasswordError);
-        InlineValidation.ClearError(AuthenticatorConfirmationInput, authenticatorSetupError);
         InlineValidation.ClearError(RecoveryPassphraseInput, recoveryPasswordError);
+    }
+
+    private void ClearAuthenticatorSetupInputs()
+    {
+        AuthenticatorConfirmationInput.Clear();
+        AuthenticatorSecretText.Text = string.Empty;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AuthenticatorSecretText, string.Empty);
+        AuthenticatorQrImage.Source = null;
+        InlineValidation.ClearError(AuthenticatorConfirmationInput, authenticatorSetupError);
     }
 
     private static async Task<BitmapImage> CreateQrBitmapAsync(string value)

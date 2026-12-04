@@ -85,14 +85,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $releaseDirectory = Join-Path 'artifacts/releases' $env:RELEASE_VERSION
+          $installer = Join-Path $releaseDirectory 'installer/YourSafe-setup.exe'
+          $downloadName = "YourSafe-v$($env:RELEASE_VERSION.Replace('.', '-')).exe"
+          $versionedInstaller = Join-Path $releaseDirectory "installer/$downloadName"
+          Copy-Item -LiteralPath $installer -Destination $versionedInstaller
+          if ((Get-FileHash -LiteralPath $installer).Hash -ne (Get-FileHash -LiteralPath $versionedInstaller).Hash) {
+            throw 'The versioned download does not match the qualified installer.'
+          }
           $assets = @(
-            (Join-Path $releaseDirectory 'installer/YourSafe-setup.exe'),
+            $versionedInstaller,
+            $installer,
             (Join-Path $releaseDirectory "YourSafe-$env:RELEASE_VERSION-win-x64.zip"),
             (Join-Path $releaseDirectory 'checksums.sha256'),
             (Join-Path $releaseDirectory 'release-manifest.json'),
             (Join-Path $releaseDirectory 'release-status.txt')
           )
-          gh release create $env:RELEASE_TAG @assets --verify-tag --title "YourSafe $env:RELEASE_TAG" --generate-notes --notes 'Windows x64: download the setup.exe installer, or extract the portable ZIP. This build is unsigned. Install/upgrade/uninstall smoke testing is not performed by this workflow.'
+          gh release create $env:RELEASE_TAG @assets --verify-tag --title "YourSafe $env:RELEASE_TAG" --generate-notes --notes 'Windows x64: download the .exe installer, or extract the portable ZIP. This build is unsigned. Install/upgrade/uninstall smoke testing is not performed by this workflow.'
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release publication failed.' }
 
       - name: Build and publish test prerelease
