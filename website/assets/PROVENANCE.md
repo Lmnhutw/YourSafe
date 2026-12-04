@@ -19,3 +19,5 @@ Product images retain their full native aspect ratio. CSS rounds each image's ow
 
 - `BeVietnamPro-Regular.ttf`, `BeVietnamPro-Bold.ttf`: Google Fonts, https://github.com/google/fonts/tree/main/ofl/bevietnampro. Licensed under SIL Open Font License 1.1; license is included in `OFL.txt`. These local fonts make no external requests.
 - `app-logo.png`: pixel-identical copy of `src/PasswordTool.WinUI/Assets/Square44x44Logo.scale-200.png`, the app's actual packaged 88x88 logo, with origin recorded in PNG metadata. Used in header, footer and favicon at the user's request.
+
+- `homepage/extension-demo-real-vi.png` and `homepage/extension-demo-real-en.png`: original user-provided 1280x680 PNGs copied unchanged from `YourSafe-Website-Demo-VI-1280x680.png` and `YourSafe-Website-Demo-EN-1280x680.png` in the supplied source folder. Each homepage uses its matching language. Images include browser chrome, the demo login page, and the extension popup; no resizing or re-encoding.

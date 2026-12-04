@@ -100,29 +100,15 @@ async function verifyFeaturesRefresh(browser, base) {
         return [style.textDecorationLine, style.borderTopWidth, style.backgroundColor];
       });
       assert.deepEqual(linkStyle, ['underline', '0px', 'rgba(0, 0, 0, 0)']);
-      assert.ok((await page.locator('#extension .extension-browser-bar code').textContent()).endsWith('/' + demoRoute));
-      assert.equal(await page.locator('#extension .extension-browser-body form').count(), 0, 'landing preview never accepts credentials');
-      const demoImage = page.locator('#extension .extension-demo-page img');
+      assert.equal(await page.locator('#extension .extension-browser-bar, #extension .extension-mockup-popup').count(), 0);
+      const demoImage = page.locator('#extension .extension-demo-image');
       await demoImage.evaluate(node => { node.loading = 'eager'; return node.decode(); });
-      const expectedContext = 'extension-demo-context-' + (width > 680 ? 'wide' : 'narrow') + '-' + (route === 'home-en' ? 'en' : 'vi') + '.png';
-      assert.ok((await demoImage.evaluate(node => node.currentSrc)).endsWith(expectedContext));
-      assert.deepEqual(await demoImage.evaluate(node => [node.naturalWidth, node.naturalHeight]), width > 680 ? [1280, 647] : [520, 778]);
-      assert.equal(await demoImage.evaluate(node => getComputedStyle(node.closest(".extension-browser")).overflow), "hidden", "the browser frame clips the full-width page screenshot");
-      const popup = page.locator('#extension .extension-browser-body .extension-mockup-popup');
-      assert.match(await popup.getAttribute('src'), /extension-matching-login\.png$/);
-      await popup.evaluate(node => { node.loading = 'eager'; return node.decode(); });
+      assert.ok((await demoImage.evaluate(node => node.currentSrc)).endsWith('extension-demo-real-' + (route === 'home-en' ? 'en' : 'vi') + '.png'));
+      assert.deepEqual(await demoImage.evaluate(node => [node.naturalWidth, node.naturalHeight]), [1280, 680]);
       const demoBounds = await demoImage.boundingBox();
-      const popupBounds = await popup.boundingBox();
-      assert.ok(popupBounds.x >= demoBounds.x && popupBounds.x + popupBounds.width <= demoBounds.x + demoBounds.width + 1);
-      if (width > 680) {
-        assert.ok(popupBounds.y >= demoBounds.y + demoBounds.height * 0.51, 'popup leaves the introduction visible');
-        assert.ok(popupBounds.y + popupBounds.height <= demoBounds.y + demoBounds.height, 'popup stays inside the demo page');
-        assert.ok(popupBounds.x + popupBounds.width < demoBounds.x + demoBounds.width * 0.63, 'popup leaves the login form visible');
-      } else {
-        assert.ok(popupBounds.y >= demoBounds.y + demoBounds.height - 1, 'mobile popup follows the demo page');
-      }
+      assert.ok(Math.abs(demoBounds.width / demoBounds.height - 1280 / 680) < 0.01, 'the supplied screenshot remains uncropped');
       const originals = await page.locator('#features img, #extension img').all();
-      assert.equal(originals.length, 6);
+      assert.equal(originals.length, 5);
       for (const img of originals) {
         await img.evaluate(node => { node.loading = 'eager'; return node.decode(); });
         assert.ok(await img.evaluate(node => node.naturalWidth > 0 && node.getBoundingClientRect().right <= innerWidth));
