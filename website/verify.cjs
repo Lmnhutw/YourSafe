@@ -282,23 +282,24 @@ async function verifyDownloadPicker(browser, base) {
 
   const versionedName = 'YourSafe-v1-2-3.exe';
   const versionedUrl = `https://github.com/Lmnhutw/YourSafe/releases/download/v1.2.3/${versionedName}`;
-  for (const route of ['home', 'home-en']) {
+  for (const route of ['', 'home', 'home-en']) {
     const context = await offlineContext(browser, { reducedMotion: 'reduce' });
     const page = await context.newPage();
     await context.route(api, request => request.fulfill({
       json: { ...release, assets: [...release.assets, { name: versionedName, browser_download_url: versionedUrl }] },
     }));
-    await context.route(versionedUrl, request => request.fulfill({
+    await context.route(installer, request => request.fulfill({
       contentType: 'application/octet-stream',
-      headers: { 'Content-Disposition': `attachment; filename="${versionedName}"` },
+      headers: { 'Content-Disposition': 'attachment; filename="YourSafe-setup.exe"' },
       body: 'synthetic download fixture',
     }));
     await page.goto(`${base}${route}`);
-    await page.waitForFunction(expected => [...document.querySelectorAll('[data-download-link]')].every(link => link.href === expected), versionedUrl);
-    assert.equal(await page.locator('.header-download').getAttribute('href'), versionedUrl);
-    assert.equal(await page.locator('[data-download-description]').evaluateAll(items => items.every(item => item.textContent.startsWith('YourSafe-v1-2-3.exe'))), true);
+    await page.evaluate(() => latestRelease);
+    assert.equal(await page.locator('[data-download-link]').evaluateAll((items, expected) => items.every(item => item.href === expected), installer), true);
+    assert.equal(await page.locator('.header-download').getAttribute('href'), installer);
+    assert.equal(await page.locator('[data-download-description]').evaluateAll(items => items.every(item => item.textContent.startsWith('YourSafe-setup.exe'))), true);
     const download = await Promise.all([page.waitForEvent('download'), page.locator('[data-download-link]').first().click()]).then(([file]) => file);
-    assert.equal(download.suggestedFilename(), versionedName);
+    assert.equal(download.suggestedFilename(), 'YourSafe-setup.exe');
     await context.close();
   }
   {
@@ -312,7 +313,7 @@ async function verifyDownloadPicker(browser, base) {
     assert.equal(await page.locator('[data-download-link]').first().getAttribute('href'), installer, 'untrusted versioned installer falls back to the official installer');
     await context.close();
   }
-  console.log('PASS versioned installer: expected download filename, both languages, and trusted fallback.');
+  console.log('PASS stable latest installer: versioned metadata does not change links or filenames.');
 
   for (const failure of ['http-error', 'missing-zip', 'untrusted-url', 'network-error']) {
     const context = await offlineContext(browser, { reducedMotion: 'reduce' });

@@ -23,7 +23,7 @@ internal static class ReleaseUpdateCheck
     };
 
     internal static readonly Version InstalledVersion = new(typeof(ReleaseUpdateCheck).Assembly.GetName().Version!.ToString(3));
-    internal static readonly Uri DownloadPage = new("https://lmnhutw.github.io/YourSafe/home");
+    internal static readonly Uri DownloadPage = new("https://yoursafe.vincverse.id.vn/home");
 
     internal static Task<(bool Succeeded, Version? Newer)> CheckAsync(CancellationToken cancellationToken) =>
         CheckAsync(Client, InstalledVersion, cancellationToken);

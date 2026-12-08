@@ -1,9 +1,8 @@
 "use strict";
 
 const downloadControls = [...document.querySelectorAll('[data-download-control]')];
-const fallbackInstallerUrl = document.querySelector('[data-download-link]').href;
-let installerUrl = fallbackInstallerUrl;
-let installerFileName = 'YourSafe-setup.exe';
+const installerUrl = document.querySelector('[data-download-link]').href;
+const installerFileName = 'YourSafe-setup.exe';
 const releasesUrl = 'https://github.com/Lmnhutw/YourSafe/releases/latest';
 const englishDownloads = document.documentElement.lang === 'en';
 let selectedPackage = 'installer';
@@ -58,20 +57,6 @@ async function fetchLatestRelease() {
   }
 }
 
-async function findInstallerDownload() {
-  const release = await latestRelease;
-  if (typeof release?.tag_name !== 'string') return;
-  const name = `YourSafe-${release.tag_name.replaceAll('.', '-')}.exe`;
-  const url = trustedReleaseAsset(release, name);
-  if (!url) return;
-  installerUrl = url;
-  installerFileName = name;
-  for (const link of document.querySelectorAll('a[href]')) {
-    if (!link.hasAttribute('data-download-link') && link.href === fallbackInstallerUrl) link.href = url;
-  }
-  updateDownloads();
-}
-
 async function findPortableDownload() {
   const release = await latestRelease;
   const tag = release?.tag_name;
@@ -84,7 +69,6 @@ async function findPortableDownload() {
 }
 
 const latestRelease = fetchLatestRelease();
-void findInstallerDownload();
 
 function closeDownloadMenu(control, restoreFocus = false) {
   control.querySelector('.download-menu').hidden = true;

@@ -77,7 +77,7 @@ website can read the values. The extension does not submit the form itself.
 ## Privacy policy URL
 
 ```text
-https://lmnhutw.github.io/YourSafe/privacy-policy
+https://yoursafe.vincverse.id.vn/privacy-policy
 ```
 
 The previous `/privacy` page was reachable during the review. Publish the updated
