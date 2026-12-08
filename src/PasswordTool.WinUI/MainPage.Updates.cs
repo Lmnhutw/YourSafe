@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using PasswordTool.Core.Services;
 
 namespace PasswordTool_WinUI;
@@ -12,27 +14,34 @@ public sealed partial class MainPage
     private CancellationTokenSource? updateCheckLifetime;
     private bool syncingDailyUpdateToggle;
     private bool updateCheckInProgress;
+    private bool startupUpdateCheckStarted;
     private Version? offeredUpdate;
 
     private void InitializeUpdateChecks()
     {
         var installed = ReleaseUpdateCheck.InstalledVersion;
         InstalledVersionText.Text = $"Current version {installed}";
+        AuthenticationVersionText.Text = $"YourSafe - v{installed}";
         if (installed == new Version(0, 0, 0))
         {
             InstalledVersionText.Text += " (development)";
+            AuthenticationVersionText.Text += " (dev)";
             CheckUpdatesButton.IsEnabled = DailyUpdateToggle.IsEnabled = false;
             return;
         }
 
         updatePreferencesPath = Path.Combine(App.Services.GetRequiredService<VaultService>().StorageDirectory, "update-preferences.json");
-        updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
+        updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesAsync(UpdateCheckTrigger.Daily);
         Loaded += async (_, _) =>
         {
             updateCheckLifetime = new();
             updatePreferences = UpdateCheckPreferences.Load(updatePreferencesPath);
             SyncDailyUpdateToggle();
-            await CheckForUpdatesAsync(manual: false);
+            if (!startupUpdateCheckStarted)
+            {
+                startupUpdateCheckStarted = true;
+                await CheckForUpdatesAsync(UpdateCheckTrigger.Startup);
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -69,17 +78,18 @@ public sealed partial class MainPage
         }
 
         SyncDailyUpdateToggle();
-        await CheckForUpdatesAsync(manual: false);
+        await CheckForUpdatesAsync(UpdateCheckTrigger.Daily);
     }
 
-    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(manual: true);
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(UpdateCheckTrigger.Manual);
 
-    private async Task CheckForUpdatesAsync(bool manual)
+    private async Task CheckForUpdatesAsync(UpdateCheckTrigger trigger)
     {
         if (updateCheckLifetime is null || updateCheckInProgress) return;
         var now = DateTimeOffset.UtcNow;
-        if (!manual && !updatePreferences.IsDailyCheckDue(now)) return;
+        if (!updatePreferences.ShouldCheck(trigger, now)) return;
 
+        var manual = trigger == UpdateCheckTrigger.Manual;
         var cancellationToken = updateCheckLifetime.Token;
         updateCheckInProgress = true;
         CheckUpdatesButton.IsEnabled = false;
@@ -92,12 +102,12 @@ public sealed partial class MainPage
                 try { updatePreferences.Save(updatePreferencesPath); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
-                    if (!manual) return; // Keep daily checks throttled across restarts.
+                    if (trigger == UpdateCheckTrigger.Daily) return; // Keep daily checks throttled across restarts.
                 }
             }
 
             var (succeeded, newer) = await ReleaseUpdateCheck.CheckAsync(cancellationToken);
-            if (cancellationToken.IsCancellationRequested || (!manual && !updatePreferences.DailyCheckEnabled)) return;
+            if (cancellationToken.IsCancellationRequested) return;
             if (!succeeded)
             {
                 if (manual) ShowUpdateCheckStatus("Couldn’t check for updates. Check your connection and try again.");
@@ -117,8 +127,12 @@ public sealed partial class MainPage
             SettingsUpdateLink.Visibility = Visibility.Visible;
             var message = $"YourSafe {newer} is available.";
             ShowUpdateCheckStatus(message);
-            UpdateAvailableInfoBar.Title = message;
-            if (manual || offeredUpdate != newer) UpdateAvailableInfoBar.IsOpen = true;
+            UpdateNoticeMessage.Text = $"Get YourSafe {newer} for new features and fixes. Update when you’re ready.";
+            if (!UpdateAvailableInfoBar.IsOpen || offeredUpdate != newer)
+            {
+                UpdateAvailableInfoBar.IsOpen = true;
+                AnimateUpdateNotice();
+            }
             offeredUpdate = newer;
         }
         finally
@@ -126,6 +140,24 @@ public sealed partial class MainPage
             updateCheckInProgress = false;
             CheckUpdatesButton.IsEnabled = true;
         }
+    }
+
+    private void AnimateUpdateNotice()
+    {
+        if (!uiSettings.AnimationsEnabled) return;
+        var slide = new DoubleAnimation
+        {
+            From = 44,
+            To = 0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(240)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        Storyboard.SetTarget(slide, UpdateBannerTransform);
+        Storyboard.SetTargetProperty(slide, nameof(TranslateTransform.X));
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(slide);
+        storyboard.Begin();
     }
 
     private void ShowUpdateCheckStatus(string message)

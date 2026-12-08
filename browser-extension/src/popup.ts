@@ -1,4 +1,4 @@
-import { canonicalOrigin, isCredential, isStatus, isTotp, record, type Credential, type Totp } from './protocol';
+import { canonicalOrigin, isCredential, isSiteIcon, isStatus, isTotp, record, type Credential, type Totp } from './protocol';
 
 function diagnosticsEnabled(): boolean {
   try {
@@ -100,9 +100,11 @@ type Screen =
   | { kind: 'pending' | 'timeout' | 'filled' | 'copied' | 'code'; selection: Selection };
 type Request =
   | { action: 'resume' | 'discover' | 'showApp' | 'connectionStatus' }
-  | { action: 'cancel'; token: string }
+  | { action: 'cancel' | 'getSiteIcon'; token: string }
   | { action: SecretAction | 'closeTotp'; token: string; id: string };
 type Connection = 'checking' | 'connected' | 'disconnected';
+type IconSlot = { element: HTMLElement; fallback: SVGSVGElement; image: HTMLImageElement };
+let iconUrl: string | undefined;
 
 const port = chrome.runtime.connect({ name: 'popup-session' });
 const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout> }>();
@@ -132,13 +134,13 @@ function errorCode(error: unknown): string {
 function request(message: Request): Promise<unknown> {
   if (!portOpen) return Promise.reject(errorFor('desktopUnavailable'));
   const requestId = crypto.randomUUID();
-  const probe = message.action === 'connectionStatus';
+  const optional = message.action === 'connectionStatus' || message.action === 'getSiteIcon';
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       pending.delete(requestId);
       reject(errorFor('desktopUnavailable'));
-      if (!probe && message.action !== 'showApp') { portOpen = false; port.disconnect(); }
-    }, probe ? 4000 : 72000);
+      if (!optional && message.action !== 'showApp') { portOpen = false; port.disconnect(); }
+    }, optional ? 4000 : 72000);
     pending.set(requestId, { resolve, reject, timeout });
     try { port.postMessage({ requestId, message }); }
     catch { pending.delete(requestId); clearTimeout(timeout); reject(errorFor('desktopUnavailable')); }
@@ -161,7 +163,53 @@ function accountIdentity(account: Credential): HTMLElement {
   return label;
 }
 
-function accountRow(account: Credential, token: string): HTMLElement {
+function accountIcon(): IconSlot {
+  const element = document.createElement('span');
+  element.className = 'account-site-icon';
+  element.hidden = true;
+  element.setAttribute('aria-hidden', 'true');
+  const fallback = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  fallback.setAttribute('class', 'icon');
+  const use = document.createElementNS(fallback.namespaceURI, 'use');
+  use.setAttribute('href', '#i-globe');
+  fallback.append(use);
+  const image = document.createElement('img');
+  image.alt = '';
+  image.hidden = true;
+  element.append(fallback, image);
+  return { element, fallback, image };
+}
+
+function releaseSiteIcon(): void {
+  if (iconUrl) URL.revokeObjectURL(iconUrl);
+  iconUrl = undefined;
+}
+
+async function loadSiteIcon(token: string, slots: IconSlot[], currentEpoch: number): Promise<void> {
+  let result: unknown;
+  try { result = await request({ action: 'getSiteIcon', token }); }
+  catch { /* Older desktop versions can leave the setting unknown. */ }
+  if (epoch !== currentEpoch || screen.kind !== 'ready') return;
+  const icon = isSiteIcon(result) ? result : undefined;
+  if (icon?.hideIcon) return;
+  for (const { element } of slots) element.hidden = false;
+  if (!icon?.pngBase64) return;
+
+  try {
+    const png = Uint8Array.from(atob(icon.pngBase64), character => character.charCodeAt(0));
+    iconUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+    for (const { fallback, image } of slots) {
+      image.addEventListener('load', () => {
+        if (epoch !== currentEpoch) return;
+        image.hidden = false;
+        fallback.setAttribute('display', 'none');
+      }, { once: true });
+      image.src = iconUrl;
+    }
+  } catch { /* The placeholder is already visible. */ }
+}
+
+function accountRow(account: Credential, token: string, icon: HTMLElement): HTMLElement {
   const row = document.createElement('div');
   row.className = 'account';
   const controls = document.createElement('div');
@@ -192,7 +240,7 @@ function accountRow(account: Credential, token: string): HTMLElement {
     button.addEventListener('click', () => { void perform({ action: 'select', account, token }); });
     controls.append(button);
   }
-  row.append(accountIdentity(account), controls);
+  row.append(icon, accountIdentity(account), controls);
   return row;
 }
 
@@ -320,6 +368,7 @@ function present(next: Screen, focus = false): void {
 
 function failure(error: unknown, focus = false): void {
   epoch++;
+  releaseSiteIcon();
   const reason = errorCode(error);
   if (popupDiagnostics && (reason === 'desktopUnavailable' || reason === 'protocolMismatch' || reason === 'unavailable'))
     console.error('[YourSafe popup] Request failed', { reason });
@@ -339,8 +388,15 @@ function renderAccounts(value: unknown): { token: string; accounts: Credential[]
 }
 
 function showAccounts(data: ReturnType<typeof renderAccounts>, focusAccountId?: string): void {
-  accounts.replaceChildren(...data.accounts.map(account => accountRow(account, data.token)));
+  releaseSiteIcon();
+  const slots: IconSlot[] = [];
+  accounts.replaceChildren(...data.accounts.map(account => {
+    const slot = accountIcon();
+    slots.push(slot);
+    return accountRow(account, data.token, slot.element);
+  }));
   present(data.accounts.length ? { kind: 'ready', count: data.accounts.length, truncated: data.truncated } : { kind: 'empty' });
+  if (slots.length) void loadSiteIcon(data.token, slots, epoch);
   if (focusAccountId) {
     const first = Array.from(accounts.querySelectorAll('button'));
     (first.find(button => button.dataset.credentialId === focusAccountId) ?? first[0] ?? refresh).focus();
@@ -351,6 +407,7 @@ function outcome(selection: Selection, result: unknown, focus: boolean): void {
   if (record(result) && result.timedOut === true) {
     present({ kind: 'timeout', selection }, focus);
   } else if (selection.action === 'select' && record(result) && result.filled === true) {
+    releaseSiteIcon();
     accounts.replaceChildren();
     present({ kind: 'filled', selection }, focus);
   } else if (selection.action === 'copyTotp' && record(result) && result.copied === true) {
@@ -403,6 +460,7 @@ async function perform(selection: Selection): Promise<void> {
 
 async function discover(focusAccountId?: string): Promise<void> {
   const currentEpoch = ++epoch;
+  releaseSiteIcon();
   origin.textContent = '';
   accounts.replaceChildren();
   present({ kind: 'loading' });
@@ -522,6 +580,7 @@ emptyOpen.addEventListener('click', () => { void openYourSafe(); });
 
 window.addEventListener('pagehide', () => {
   epoch++;
+  releaseSiteIcon();
   clearCode();
   clearTimeout(connectionTimer);
   accounts.replaceChildren();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Buffers.Binary;
 
 namespace PasswordTool.Autofill;
 
@@ -45,6 +46,11 @@ public sealed record AutofillPayload(string? Origin = null, Guid? CredentialId =
 public sealed record AutofillRequest(int Version, string RequestId, string Action, AutofillPayload Payload);
 public sealed record CredentialMetadata(Guid Id, string Title, string Username, bool HasPassword, bool HasTotp);
 public sealed record DiscoveryResult(IReadOnlyList<CredentialMetadata> Credentials, bool Truncated);
+public sealed record SiteIconResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PngBase64)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideIcon { get; init; }
+}
 public sealed record CredentialSecret(string Username, string Password)
 {
     public override string ToString() => "CredentialSecret { redacted }";
@@ -68,6 +74,7 @@ public static class WireProtocol
 {
     public const int Version = 3;
     public const int MaxFrameBytes = 64 * 1024;
+    public const int MaxSiteIconBytes = 16 * 1024;
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
@@ -97,8 +104,8 @@ public static class WireProtocol
             || request.Payload is null) throw new JsonException("Invalid envelope.");
         if (request.Version != Version) throw new ProtocolMismatchException(request.RequestId);
         var credentialAction = request.Action is "getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp";
-        var hasOrigin = request.Action == "findCredentials" || credentialAction;
-        if (request.Action is not ("ping" or "getStatus" or "findCredentials" or "getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp" or "showApp")
+        var hasOrigin = request.Action is "findCredentials" or "getSiteIcon" || credentialAction;
+        if (request.Action is not ("ping" or "getStatus" or "findCredentials" or "getSiteIcon" or "getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp" or "showApp")
             || (hasOrigin ? !CanonicalOrigin.IsCanonical(request.Payload.Origin) : request.Payload.Origin is not null)
             || (credentialAction
                 ? request.Payload.CredentialId is null || request.Payload.CredentialId == Guid.Empty
@@ -153,6 +160,8 @@ public static class WireProtocol
             "findCredentials" => result.Deserialize<DiscoveryResult>(Json) is { Credentials: not null } discovery
                 && discovery.Credentials.All(item => item is not null && item.Id != Guid.Empty && item.Title is not null && item.Username is not null
                     && (item.HasPassword || item.HasTotp)),
+            "getSiteIcon" => result.Deserialize<SiteIconResult>(Json) is { } icon
+                && (icon.PngBase64 is null || !icon.HideIcon && IsSiteIconBase64(icon.PngBase64)),
             "getCredentialSecret" => result.Deserialize<CredentialSecret>(Json) is { Username: not null, Password: not null },
             "getCredentialTotp" => result.Deserialize<CredentialTotp>(Json) is { Code: not null } totp
                 && totp.Code.Length is 6 or 8 && totp.Code.All(character => character is >= '0' and <= '9')
@@ -163,6 +172,19 @@ public static class WireProtocol
         if (!valid) throw new JsonException("Invalid result.");
         return response;
     }
+
+    private static bool IsSiteIconBase64(string encoded)
+    {
+        if (encoded.Length > (MaxSiteIconBytes + 2) / 3 * 4 || encoded.Any(char.IsWhiteSpace)) return false;
+        Span<byte> bytes = stackalloc byte[MaxSiteIconBytes];
+        return Convert.TryFromBase64String(encoded, bytes, out var length) && IsSiteIconPng(bytes[..length]);
+    }
+
+    public static bool IsSiteIconPng(ReadOnlySpan<byte> bytes) => bytes.Length is >= 45 and <= MaxSiteIconBytes
+        && bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+        && BinaryPrimitives.ReadUInt32BigEndian(bytes[8..]) == 13 && bytes[12..16].SequenceEqual("IHDR"u8)
+        && BinaryPrimitives.ReadUInt32BigEndian(bytes[16..]) == 32 && BinaryPrimitives.ReadUInt32BigEndian(bytes[20..]) == 32
+        && bytes[^12..^4].SequenceEqual(new byte[] { 0, 0, 0, 0, 73, 69, 78, 68 });
 
     private static void RejectDuplicateKeys(JsonElement element)
     {

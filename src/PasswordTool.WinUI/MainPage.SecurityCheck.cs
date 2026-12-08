@@ -34,6 +34,8 @@ public sealed partial class MainPage
         return days switch { 0 => "Today", 1 => "1 day ago", _ => $"{days:N0} days ago" };
     }
 
+    public static string AuditSiteUrl(string domain) => domain.Length == 0 ? string.Empty : "https://" + domain;
+
     public static Style AuditFindingPill(VaultSecurityFindingType type)
     {
         var style = type switch

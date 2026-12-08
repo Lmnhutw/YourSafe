@@ -13,11 +13,13 @@ internal sealed class AutofillPipeServer
 {
     private readonly CancellationTokenSource stopping = new();
     private readonly AppFlowCoordinator flow;
+    private readonly SiteIconCache siteIcons;
     private readonly Task listening;
 
-    public AutofillPipeServer(AppFlowCoordinator flow)
+    public AutofillPipeServer(AppFlowCoordinator flow, SiteIconCache siteIcons)
     {
         this.flow = flow;
+        this.siteIcons = siteIcons;
         listening = Task.WhenAll(ListenAsync(stopping.Token), ListenAsync(stopping.Token));
     }
 
@@ -41,7 +43,7 @@ internal sealed class AutofillPipeServer
                 try
                 {
                     var request = WireProtocol.ParseRequest(bytes);
-                    var protectedAction = request.Action is "findCredentials" or "getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp";
+                    var protectedAction = request.Action is "findCredentials" or "getSiteIcon" or "getCredentialSecret" or "getCredentialTotp" or "copyCredentialTotp";
                     var version = flow.LifecycleVersion;
                     var mutationVersion = protectedAction ? flow.AutofillMutationVersion : 0;
                     timeout.CancelAfter(TimeSpan.FromSeconds(70));
@@ -98,6 +100,7 @@ internal sealed class AutofillPipeServer
                 "getStatus" => WireProtocol.Success(request.RequestId, flow.GetAutofillStatus()),
                 "findCredentials" => WireProtocol.DiscoverySuccess(request.RequestId,
                     await flow.FindAutofillCredentialsAsync(request.Payload.Origin!, cancellationToken).ConfigureAwait(false)),
+                "getSiteIcon" => await GetSiteIconAsync(request, cancellationToken).ConfigureAwait(false),
                 "getCredentialSecret" => WireProtocol.Success(request.RequestId,
                     await flow.GetAutofillCredentialSecretAsync(request.Payload.Origin!, request.Payload.CredentialId!.Value, cancellationToken).ConfigureAwait(false)),
                 "getCredentialTotp" => WireProtocol.Success(request.RequestId,
@@ -124,6 +127,18 @@ internal sealed class AutofillPipeServer
 
     private string ProtectedErrorCode() => !flow.BrowserIntegrationEnabled ? "integrationDisabled"
         : !flow.IsCurrentNormalUnlock(flow.LifecycleVersion) ? "locked" : "unavailable";
+
+    private async Task<AutofillResponse> GetSiteIconAsync(AutofillRequest request, CancellationToken cancellationToken)
+    {
+        if (!siteIcons.Enabled) return WireProtocol.Success(request.RequestId, new SiteIconResult(null) { HideIcon = true });
+        var origin = request.Payload.Origin!;
+        var host = SiteIconDownload.HostFor(origin);
+        var png = host is not null && await flow.HasVisibleAutofillUrlAsync(origin, cancellationToken).ConfigureAwait(false)
+            ? await siteIcons.TryGetAsync(host, cancellationToken).ConfigureAwait(false) : null;
+        var showIcon = siteIcons.Enabled;
+        return WireProtocol.Success(request.RequestId,
+            new SiteIconResult(showIcon && png is not null ? Convert.ToBase64String(png) : null) { HideIcon = !showIcon });
+    }
 
     private async Task<AutofillResponse> CopyTotpAsync(AutofillRequest request, CancellationToken cancellationToken, Func<bool> canDeliver)
     {

@@ -10,6 +10,8 @@ YourSafe is a local Windows password manager for passwords, website verification
 
 Vault data stays on your device. The desktop app uses WinUI 3 and works without an online account, cloud service, telemetry, or an internet connection. Encrypted backups and updates are managed manually.
 
+When you add or change a visible website address, YourSafe can connect directly to the website's HTTPS origin to download its icon. It sends neither the saved sign-in page address nor credentials. **Settings → Appearance → App Icon** controls whether YourSafe downloads and displays website icons. The browser extension reads the local icon cache and follows the setting when you open or refresh the popup.
+
 ![YourSafe sample vault with a lock countdown, filters and 2FA controls](website/assets/homepage/desktop-vault.png)
 
 WinUI Debug capture with synthetic demo accounts. [Open full size](website/assets/homepage/desktop-vault.png) · [Diagram collection and editable sources](docs/diagrams/README.md).
@@ -78,7 +80,7 @@ If a release is marked `SIGNED`, also verify the executable's signature through 
 
 Release builds are self-contained. You do not need to install .NET or the Windows App SDK runtime separately.
 
-Open **Settings → YourSafe updates** to check for a newer Windows release or enable daily checks while the app is open. Daily checks are off by default. When a new version is available, **View release** opens GitHub so you can download and install it manually.
+YourSafe checks for a new Windows release at startup. In **Settings → YourSafe updates**, you can also check manually or enable daily checks while the app is open. Daily checks are off by default. When an update is available, an in-app notice links to the download page so you can install it when you are ready.
 
 ### Upgrade, uninstall, and portable use
 

@@ -26,6 +26,7 @@ public sealed partial class MainPage : Page
     private readonly NavigationDialogService dialogs = App.Services.GetRequiredService<NavigationDialogService>();
     private readonly AutofillApprovalService autofillApproval = App.Services.GetRequiredService<AutofillApprovalService>();
     private readonly AppearanceService appearance = App.Services.GetRequiredService<AppearanceService>();
+    private readonly SiteIconCache siteIcons = App.Services.GetRequiredService<SiteIconCache>();
     private readonly PasswordGeneratorDialogService passwordGeneratorDialog = App.Services.GetRequiredService<PasswordGeneratorDialogService>();
     private readonly PasswordTool.Core.Services.PasswordGeneratorService passwordGenerator = App.Services.GetRequiredService<PasswordTool.Core.Services.PasswordGeneratorService>();
     private long toolGenerationVersion;
@@ -185,6 +186,8 @@ public sealed partial class MainPage : Page
         try
         {
             AppThemeInput.SelectedIndex = (int)appearance.Settings.Theme;
+            AppIconToggle.IsOn = appearance.Settings.DownloadWebsiteIcons;
+            siteIcons.SetDownloadsEnabled(appearance.Settings.DownloadWebsiteIcons);
             CredentialDensityInput.SelectedIndex = (int)appearance.Settings.Grid.Density;
             UpdateCredentialLayout();
         }
@@ -195,6 +198,12 @@ public sealed partial class MainPage : Page
     {
         if (updatingAppearanceInputs || AppThemeInput.SelectedIndex < 0) return;
         SaveAppearance(appearance.Settings with { Theme = (AppearanceTheme)AppThemeInput.SelectedIndex });
+    }
+
+    private void AppIcon_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!updatingAppearanceInputs && sender is ToggleSwitch toggle && toggle.IsOn != appearance.Settings.DownloadWebsiteIcons)
+            SaveAppearance(appearance.Settings with { DownloadWebsiteIcons = toggle.IsOn });
     }
 
     private void SaveAppearance(AppearanceSettings settings)
@@ -1565,8 +1574,12 @@ public sealed partial class MainPage : Page
         if (!IsCurrentEditor(version, editorRevision) || ViewModel.IsSavingItem || confirmingEditorDiscard) return;
         editorValidationAttempted = true;
         if (!ValidateEditor(focusFirstError: true)) return;
-        var saved = await ViewModel.SaveItemAsync(ReadEditorInput());
+        var input = ReadEditorInput();
+        var refreshIcon = !input.HideUrl && (input.Id is null || editorBaseline is null || editorBaseline.HideUrl
+            || !string.Equals(input.Url.Trim(), editorBaseline.Url.Trim(), StringComparison.Ordinal));
+        var saved = await ViewModel.SaveItemAsync(input);
         if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
+        if (refreshIcon && appearance.Settings.DownloadWebsiteIcons) siteIcons.QueueRefresh(input.Url);
         ClearEditor();
         ApplyRoute(AppRoute.Vault);
     }

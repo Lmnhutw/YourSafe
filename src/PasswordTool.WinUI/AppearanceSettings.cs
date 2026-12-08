@@ -12,6 +12,7 @@ public sealed record AppearanceSettings
 {
     public const string DefaultAccent = "#204BDB";
     public AppearanceTheme Theme { get; init; }
+    public bool DownloadWebsiteIcons { get; init; } = true;
     public CredentialGridPreferences Grid { get; init; } = new();
     public string? AllTabName { get; init; }
     public string? AllTabColor { get; init; }

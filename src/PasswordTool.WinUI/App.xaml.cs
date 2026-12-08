@@ -79,7 +79,7 @@ public partial class App : Application
         var approval = Services.GetRequiredService<AutofillApprovalService>();
         approval.InitializeNotifications();
         flow.RequestAutofillApprovalAsync = approval.ApproveAsync;
-        autofillServer = new AutofillPipeServer(flow);
+        autofillServer = new AutofillPipeServer(flow, Services.GetRequiredService<SiteIconCache>());
     }
 
     private async void App_UnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

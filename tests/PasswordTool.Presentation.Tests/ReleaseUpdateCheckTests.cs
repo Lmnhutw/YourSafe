@@ -58,23 +58,36 @@ public sealed class ReleaseUpdateCheckTests
         var now = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
         try
         {
-            Assert.False(UpdateCheckPreferences.Load(path).IsDailyCheckDue(now));
-            Assert.True(new UpdateCheckPreferences(DailyCheckEnabled: true).IsDailyCheckDue(now));
+            Assert.False(UpdateCheckPreferences.Load(path).ShouldCheck(UpdateCheckTrigger.Daily, now));
+            Assert.True(new UpdateCheckPreferences(DailyCheckEnabled: true).ShouldCheck(UpdateCheckTrigger.Daily, now));
 
             new UpdateCheckPreferences(DailyCheckEnabled: true, LastAttemptUtc: now).Save(path);
             var restored = UpdateCheckPreferences.Load(path);
             Assert.True(restored.DailyCheckEnabled);
-            Assert.False(restored.IsDailyCheckDue(now.AddHours(23)));
-            Assert.True(restored.IsDailyCheckDue(now.AddDays(1)));
+            Assert.False(restored.ShouldCheck(UpdateCheckTrigger.Daily, now.AddHours(23)));
+            Assert.True(restored.ShouldCheck(UpdateCheckTrigger.Daily, now.AddDays(1)));
 
             (restored with { DailyCheckEnabled = false }).Save(path);
-            Assert.False(UpdateCheckPreferences.Load(path).IsDailyCheckDue(now.AddDays(2)));
+            Assert.False(UpdateCheckPreferences.Load(path).ShouldCheck(UpdateCheckTrigger.Daily, now.AddDays(2)));
         }
         finally
         {
             File.Delete(path);
             directory.Delete();
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Startup_and_manual_checks_are_not_controlled_by_the_daily_preference(bool dailyEnabled)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var preferences = new UpdateCheckPreferences(dailyEnabled, now.AddMinutes(-1));
+
+        Assert.True(preferences.ShouldCheck(UpdateCheckTrigger.Startup, now));
+        Assert.True(preferences.ShouldCheck(UpdateCheckTrigger.Manual, now));
+        Assert.False(preferences.ShouldCheck(UpdateCheckTrigger.Daily, now));
     }
 
     private static string Release(string tag, bool draft = false, bool prerelease = false, bool hasPackage = true) =>

@@ -26,8 +26,8 @@
 body {
   display: flex;
   flex-direction: column;
-  width: 360px;
-  height: 480px;
+  width: 400px;
+  height: 560px;
   overflow: hidden;
   margin: 0;
   padding: 6px;
@@ -79,6 +79,8 @@ main { flex: 1; min-height: 0; padding: 15px 14px; overflow: auto; }
 #accounts { display: grid; gap: 8px; padding: 3px; margin: -3px; }
 .account, .state-account { display: flex; align-items: center; gap: 10px; padding: 9px; border: 1px solid var(--line); border-radius: 12px; }
 .account:focus-within { border-color: var(--link); background: var(--subtle); }
+.account-site-icon { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--muted); }
+.account-site-icon > img { width: 18px; height: 18px; object-fit: contain; }
 .account-label { display: grid; flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .account-label strong { font-size: 14px; line-height: 1.32; font-weight: 700; }
 .account-label > span { color: var(--muted); font-size: 12px; }

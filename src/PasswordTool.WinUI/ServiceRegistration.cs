@@ -24,6 +24,7 @@ internal static class ServiceRegistration
         services.AddSingleton<DialogLifetime>();
         services.AddSingleton<AutofillApprovalService>();
         services.AddSingleton<AppearanceService>();
+        services.AddSingleton<SiteIconCache>();
         services.AddSingleton<IPasswordHasherRegistry, PasswordHasherRegistry>();
         services.AddSingleton<PasswordHasherFactory>();
         services.AddSingleton<PasswordHashInspector>();

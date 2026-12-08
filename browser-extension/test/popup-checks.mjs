@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+import { readFile } from 'node:fs/promises';
 
 // The real popup script runs against a minimal DOM and deterministic clock.
 class Element {
@@ -22,7 +23,7 @@ const compiled = await build({ entryPoints: ['src/popup.ts'], bundle: true, writ
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const account = { id: '11111111-1111-1111-1111-111111111111', title: '<Account>', username: 'synthetic', hasPassword: true, hasTotp: true };
 const discovery = (accounts, origin = 'https://example.com') => ({ ok: true, result: { token: 'consent', origin, accounts, truncated: false } });
-async function scenario(result, resumed = { resumed: false }) {
+async function scenario(result, resumed = { resumed: false }, iconReply = { ok: true, result: { pngBase64: null } }) {
   const elements = Object.fromEntries(['status', 'origin', 'accounts', 'show-app', 'refresh', 'totp-panel', 'totp-title', 'totp-username',
     'totp-code', 'totp-countdown', 'totp-progress', 'totp-copy', 'totp-close', 'cancel', 'integration-off', 'integration-off-guide',
     'integration-off-open', 'open-app-feedback', 'connection', 'section-label', 'state-card', 'state-title', 'state-detail', 'state-account',
@@ -36,6 +37,7 @@ async function scenario(result, resumed = { resumed: false }) {
       requests.push(envelope.message);
       const reply = replyHook?.(envelope.message) ?? (envelope.message.action === 'resume' ? { ok: true, result: resumed }
         : envelope.message.action === 'discover' ? result
+        : envelope.message.action === 'getSiteIcon' ? iconReply
         : envelope.message.action === 'copyTotp' ? { ok: true, result: { copied: true } }
         : envelope.message.action === 'viewTotp' ? { ok: true, result: { code: '001234', periodSeconds: 30, expiresAtUnixMs: Math.floor(now / 30000) * 30000 + 30000 } }
         : { ok: true, result: { shown: true } });
@@ -46,10 +48,10 @@ async function scenario(result, resumed = { resumed: false }) {
   };
   runInNewContext(compiled.outputFiles[0].text, {
     HTMLElement: Element, HTMLParagraphElement: Element, HTMLDivElement: Element, HTMLButtonElement: Element, HTMLProgressElement: Element,
-    document: { getElementById: id => elements[id], createElement: tag => { const element = new Element(); element.tag = tag; return element; },
+    document: { getElementById: id => elements[id], createElement: tag => { const element = new Element(); element.tag = tag; element.hidden = false; return element; },
       createElementNS: namespaceURI => Object.assign(new Element(), { namespaceURI }) },
     window: { addEventListener: (name, callback) => { windowEvents[name] = callback; } },
-    URL, Date: { now: () => now }, performance: { now: () => monotonic }, crypto: { randomUUID: () => String(++timerId) },
+    URL, Blob, atob, Date: { now: () => now }, performance: { now: () => monotonic }, crypto: { randomUUID: () => String(++timerId) },
     setTimeout: (callback, delay) => { const id = ++timerId; timeouts.set(id, { callback, delay }); return id; }, clearTimeout: id => timeouts.delete(id),
     setInterval: callback => { const id = ++timerId; callbacks.set(id, callback); return id; }, clearInterval: id => callbacks.delete(id),
     chrome: { runtime: { connect: () => port } }
@@ -69,7 +71,28 @@ async function scenario(result, resumed = { resumed: false }) {
 const ready = await scenario(discovery([account]));
 assert.equal(ready.elements.status.dataset.state, 'ready');
 assert.equal(ready.elements.accounts.children.length, 1);
-assert.deepEqual(ready.requests.map(request => request.action), ['resume', 'discover'], 'opening recovers or discovers metadata only');
+assert.deepEqual(ready.requests.map(request => request.action), ['resume', 'discover', 'getSiteIcon'], 'the popup requests optional decoration after discovering the accounts');
+assert.equal(ready.elements.accounts.children[0].children[0].hidden, false, 'a cache miss keeps the default icon');
+const iconsOff = await scenario(discovery([account]), undefined, { ok: true, result: { pngBase64: null, hideIcon: true } });
+assert.equal(iconsOff.elements.accounts.children[0].children[0].hidden, true, 'a disabled setting collapses the icon slot');
+assert.equal(iconsOff.elements.status.dataset.state, 'ready', 'the accounts remain available with icons disabled');
+iconsOff.setReply(message => message.action === 'getSiteIcon' ? { ok: true, result: { pngBase64: null } } : undefined);
+iconsOff.elements.refresh.click();
+await settle();
+assert.equal(iconsOff.elements.accounts.children[0].children[0].hidden, false, 'refresh reads the setting again');
+const { responses } = JSON.parse(await readFile(new URL('contract-fixtures.json', import.meta.url), 'utf8'));
+const { result: siteIcon } = responses.find(item => item.valid && item.request.action === 'getSiteIcon' && item.value.result.pngBase64).value;
+const withIcon = await scenario(discovery([account, { ...account, id: '22222222-2222-2222-2222-222222222222' }]), undefined,
+  { ok: true, result: siteIcon });
+const iconSlots = withIcon.elements.accounts.children.map(row => row.children[0]);
+const [firstImage, secondImage] = iconSlots.map(slot => slot.children[1]);
+assert.match(firstImage.src, /^blob:/);
+assert.equal(secondImage.src, firstImage.src, 'account rows share a single local PNG');
+firstImage.listeners.load();
+assert.equal(firstImage.hidden, false);
+assert.equal(iconSlots[0].children[0].attributes.display, 'none');
+withIcon.port.onMessage.emit({ event: 'invalidated', error: 'targetChanged' });
+assert.equal(withIcon.elements.accounts.children.length, 0);
 const switched = await scenario(discovery([account]));
 assert.equal(switched.elements.origin.textContent, 'https://example.com');
 let finishDiscovery;
@@ -96,7 +119,7 @@ finishFill({ ok: true, result: { filled: true } });
 await settle();
 assert.equal(ready.elements.status.dataset.state, 'success');
 assert.equal(ready.elements.accounts.children.length, 0);
-assert.equal(ready.requests[2].action, 'select');
+assert.equal(ready.requests[3].action, 'select');
 assert.equal(ready.elements.refresh.disabled, false);
 assert.equal(ready.elements['totp-copy'].hidden, false, 'post-fill copy is available for the selected TOTP account');
 assert.equal(ready.elements['totp-code'].textContent, '');
@@ -141,7 +164,7 @@ await settle();
 assert.equal(locked.elements.status.dataset.state, 'locked', 'Opening the app alone does not change vault status');
 assert.deepEqual(locked.requests.map(request => request.action), ['resume', 'discover', 'showApp']);
 const reopenedAfterUnlock = await scenario(discovery([account]));
-assert.deepEqual(reopenedAfterUnlock.requests.map(request => request.action), ['resume', 'discover'], 'reopening after unlock discovers without Refresh');
+assert.deepEqual(reopenedAfterUnlock.requests.map(request => request.action), ['resume', 'discover', 'getSiteIcon'], 'reopening after unlock discovers without Refresh');
 assert.equal(reopenedAfterUnlock.elements.status.dataset.state, 'ready');
 locked.setReply(message => message.action === 'discover' ? discovery([account]) : undefined);
 locked.elements.refresh.click();
@@ -239,7 +262,8 @@ await settle();
 assert.equal(failed.elements['totp-panel'].hidden, true);
 assert.equal(failed.callbacks.size, 0);
 await failed.tick(5000);
-assert.equal(failed.requests.length, 3, 'failed initial read does not retry');
+assert.deepEqual(failed.requests.map(request => request.action), ['resume', 'discover', 'getSiteIcon', 'viewTotp'],
+  'failed initial code read does not retry');
 const closed = await scenario(discovery([account]));
 let afterClose;
 closed.setReply(message => message.action === 'viewTotp' ? new Promise(resolve => { afterClose = resolve; }) : undefined);

@@ -1,4 +1,4 @@
-import { canonicalOrigin, isDiscovery, isSecret, isStatus, isTotp, record, type Credential, type Totp } from './protocol';
+import { canonicalOrigin, isDiscovery, isSecret, isSiteIcon, isStatus, isTotp, record, type Credential, type SiteIcon, type Totp } from './protocol';
 import { nativeSession } from './native';
 import { isPopup, sameTarget, type Target } from './context';
 
@@ -15,11 +15,13 @@ type Interaction = {
   selectedId: string | undefined; action: 'select' | 'viewTotp' | 'copyTotp' | undefined;
   filledAccount: Credential | undefined;
   result: { filled: true } | { copied: true } | { timedOut: true } | Totp | undefined;
+  siteIcon?: Promise<SiteIcon>;
 };
 let popup: Popup | undefined;
 let interaction: Interaction | undefined;
 let cancellationNotice: CancellationNotice | undefined;
 let connection: ReturnType<typeof nativeSession> | undefined;
+let iconConnection: ReturnType<typeof nativeSession> | undefined;
 let watchedTarget: Pick<Target, 'tabId' | 'windowId'> | undefined;
 let generation = 0;
 let inFlight: Promise<unknown> | undefined;
@@ -51,6 +53,8 @@ function invalidate(error?: string, tabChangeWindow?: number): void {
   codeExpiry = undefined;
   connection?.close(error ?? 'targetChanged');
   connection = undefined;
+  iconConnection?.close();
+  iconConnection = undefined;
   if (error) notify({ event: 'invalidated', error });
 }
 function invalidateTab(tabId: number): void { if (tabId === watchedTarget?.tabId) invalidate('targetChanged'); }
@@ -123,6 +127,22 @@ function accountFor(message: Record<string, unknown>, capability: 'hasPassword' 
     throw new Error('targetChanged');
   return active;
 }
+async function readSiteIcon(active: Interaction): Promise<SiteIcon> {
+  try {
+    await requireCurrent(active);
+    const lookup = nativeSession(() => {}, 1500);
+    iconConnection = lookup;
+    try {
+      const result = await lookup.request('getSiteIcon', { origin: active.target.origin });
+      await requireCurrent(active);
+      if (isSiteIcon(result)) return result;
+    } finally {
+      lookup.close();
+      if (iconConnection === lookup) iconConnection = undefined;
+    }
+  } catch { /* A missing icon or older native host must not interrupt the interaction. */ }
+  return { pngBase64: null };
+}
 async function popupAction(session: Popup, message: Record<string, unknown>): Promise<unknown> {
   if (popup !== session) throw new Error('targetChanged');
   switch (message.action) {
@@ -164,6 +184,13 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
       const active = interaction;
       expiry = setTimeout(() => { if (interaction === active) invalidate('targetChanged'); }, Math.max(0, deadline - performance.now()));
       return snapshot(active);
+    }
+    case 'getSiteIcon': {
+      const active = interaction;
+      if (!active || active.token !== message.token || !active.accounts.length || expired(active)) return { pngBase64: null };
+      const result = await (active.siteIcon ??= readSiteIcon(active));
+      await requireCurrent(active);
+      return result;
     }
     case 'select': case 'viewTotp': case 'copyTotp': {
       const action = message.action;
@@ -283,7 +310,8 @@ chrome.runtime.onConnect.addListener(port => {
     }
     const requestId = message.requestId;
     const independent = message.message.action === 'showApp' || message.message.action === 'connectionStatus';
-    const control = independent || ['resume', 'cancel', 'closeTotp'].includes(String(message.message.action));
+    const optional = message.message.action === 'getSiteIcon';
+    const control = independent || optional || ['resume', 'cancel', 'closeTotp'].includes(String(message.message.action));
     if (inFlight && !control) { notify({ requestId, ok: false, error: 'invalidRequest' }); return; }
     const operation = popupAction(session, message.message);
     if (!control) inFlight = operation;
@@ -296,6 +324,7 @@ chrome.runtime.onConnect.addListener(port => {
       const code = safeError(error);
       if (independent) { if (popup === session) notify({ requestId, ok: false, error: code }); return; }
       if (epoch !== generation) return;
+      if (optional) { if (popup === session) notify({ requestId, ok: true, result: { pngBase64: null } }); return; }
       if (popup === session) { invalidate(); notify({ requestId, ok: false, error: code }); }
       else invalidate(code);
     });

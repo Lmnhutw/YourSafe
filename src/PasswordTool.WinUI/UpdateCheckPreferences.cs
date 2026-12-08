@@ -2,9 +2,14 @@ using System.Text.Json;
 
 namespace PasswordTool_WinUI;
 
+internal enum UpdateCheckTrigger { Startup, Daily, Manual }
+
 internal sealed record UpdateCheckPreferences(bool DailyCheckEnabled = false, DateTimeOffset? LastAttemptUtc = null)
 {
-    public bool IsDailyCheckDue(DateTimeOffset now) =>
+    public bool ShouldCheck(UpdateCheckTrigger trigger, DateTimeOffset now) =>
+        trigger != UpdateCheckTrigger.Daily || IsDailyCheckDue(now);
+
+    private bool IsDailyCheckDue(DateTimeOffset now) =>
         DailyCheckEnabled && (LastAttemptUtc is not { } last || now < last || now - last >= TimeSpan.FromDays(1));
 
     public static UpdateCheckPreferences Load(string path)

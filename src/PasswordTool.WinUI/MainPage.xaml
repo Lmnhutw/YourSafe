@@ -151,6 +151,29 @@
 	</Page.KeyboardAccelerators>
 
 	<Grid x:Name="RootLayout">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+		<InfoBar x:Name="UpdateAvailableInfoBar" Margin="16" MaxWidth="330" Canvas.ZIndex="10"
+		         HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="12"
+		         Visibility="{x:Bind local:MainPage.BoolToVisibility(UpdateAvailableInfoBar.IsOpen), Mode=OneWay}"
+		         AutomationProperties.AutomationId="StatusUpdateAvailable" AutomationProperties.LiveSetting="Polite"
+		         IsClosable="False" IsOpen="False" Severity="Informational"
+		         HorizontalContentAlignment="Stretch">
+			<InfoBar.RenderTransform>
+				<TranslateTransform x:Name="UpdateBannerTransform" />
+			</InfoBar.RenderTransform>
+			<Grid HorizontalAlignment="Stretch" RowSpacing="4" MinWidth="250">
+				<Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+				<TextBlock Text="New version available" FontWeight="SemiBold" TextWrapping="Wrap" />
+				<TextBlock x:Name="UpdateNoticeMessage" Grid.Row="1" TextWrapping="Wrap" FontSize="12" />
+				<HyperlinkButton x:Name="UpdateBannerLink" Grid.Row="2" AutomationProperties.AutomationId="LnkUpdateBanner" Content="View release"
+				                 HorizontalAlignment="Right" FontSize="12" Padding="12,6" MinHeight="32"
+				                 Background="{ThemeResource ControlFillColorDefaultBrush}"
+				                 BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+				                 BorderThickness="1" CornerRadius="6" />
+			</Grid>
+		</InfoBar>
 		<Grid x:Name="AuthenticationPanel">
 			<ScrollViewer x:Name="AuthenticationScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" SizeChanged="AuthenticationScroll_SizeChanged">
 				<Grid x:Name="AuthenticationViewport">
@@ -159,7 +182,8 @@
                     Margin="24"
                     HorizontalAlignment="Stretch"
                     Style="{StaticResource AuthenticationSetupCardStyle}">
-					<StackPanel x:Name="AuthenticationContent" Spacing="16">
+					<Grid>
+					<StackPanel x:Name="AuthenticationContent" Spacing="16" Margin="0,0,0,18">
 						<StackPanel x:Name="LoadingPanel" Spacing="12">
 							<ProgressRing IsActive="True" />
 							<TextBlock HorizontalAlignment="Center" Text="Opening YourSafe…" />
@@ -529,6 +553,10 @@
                             Severity="Error"
                             Title="YourSafe could not continue" />
 					</StackPanel>
+					<TextBlock x:Name="AuthenticationVersionText" VerticalAlignment="Bottom" Margin="0,0,-12,-16"
+					           AutomationProperties.AutomationId="TxtAuthenticationVersion" HorizontalAlignment="Right"
+					           FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+					</Grid>
 				</Border>
 				</Grid>
 			</ScrollViewer>
@@ -599,12 +627,6 @@
 					<InfoBar x:Name="AutofillPendingInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(AutofillPendingInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusAutofillPending" AutomationProperties.LiveSetting="Polite" IsClosable="False" IsOpen="False" Title="Browser approval pending" Message="A browser request is waiting for review. Finish any open dialog to continue, or cancel it from the extension." Severity="Informational" />
 					<InfoBar x:Name="EditorLockWarning" Style="{StaticResource WarningInfoBarStyle}" Foreground="{ThemeResource WarningTextBrush}" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(EditorLockWarning.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusEditorLockWarning" AutomationProperties.LiveSetting="Polite"
                         IsClosable="False" IsOpen="False" Severity="Warning" Title="Vault locks soon" Message="Save your changes before it locks." />
-					<InfoBar x:Name="UpdateAvailableInfoBar" Margin="0,8,0,0" Visibility="{x:Bind local:MainPage.BoolToVisibility(UpdateAvailableInfoBar.IsOpen), Mode=OneWay}" AutomationProperties.AutomationId="StatusUpdateAvailable" AutomationProperties.LiveSetting="Polite"
-                        IsClosable="True" IsOpen="False" Severity="Informational" Message="Visit the YourSafe website to download the update when you are ready.">
-						<InfoBar.ActionButton>
-							<HyperlinkButton x:Name="UpdateBannerLink" AutomationProperties.AutomationId="LnkUpdateBanner" Content="Open download page" />
-						</InfoBar.ActionButton>
-					</InfoBar>
 				</StackPanel>
 				<Grid x:Name="VaultPage" Grid.Row="1" Padding="{StaticResource PasswordToolPagePadding}">
 					<Grid.RowDefinitions>
@@ -874,7 +896,11 @@
 																<SymbolIcon Symbol="More" />
 															</Button>
 														</StackPanel>
-														<TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+														<Grid Grid.Column="1" VerticalAlignment="Center">
+															<Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+															<local:VaultSiteIcon Url="{x:Bind Url}" Margin="0,0,6,0" />
+															<TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+														</Grid>
 														<Grid Grid.Column="2" ColumnSpacing="4" VerticalAlignment="Center">
 															<Grid.ColumnDefinitions>
 																<ColumnDefinition Width="*" />
@@ -2237,11 +2263,16 @@
 										<ColumnDefinition Width="0.70*" />
 										<ColumnDefinition Width="104" />
 									</Grid.ColumnDefinitions>
-									<StackPanel Spacing="2" VerticalAlignment="Center">
-										<TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Title}" />
-										<TextBlock Text="{x:Bind local:MainPage.AuditAccountDetail(Username, Domain)}" FontSize="12"
-													   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-									</StackPanel>
+									<Grid VerticalAlignment="Center">
+										<Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+										<local:VaultSiteIcon Url="{x:Bind local:MainPage.AuditSiteUrl(Domain)}" Margin="0,0,6,0" />
+										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+											<TextBlock Text="{x:Bind Title}" FontWeight="SemiBold"
+											           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Title}" />
+											<TextBlock Text="{x:Bind local:MainPage.AuditAccountDetail(Username, Domain)}" FontSize="12"
+											           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+										</StackPanel>
+									</Grid>
 									<Border Grid.Column="1" Style="{x:Bind local:MainPage.AuditFindingPill(Type)}" VerticalAlignment="Center">
 										<TextBlock Text="{x:Bind DisplayLabel}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
 									</Border>
@@ -2421,6 +2452,10 @@
 												<ComboBoxItem Content="Standard" />
 												<ComboBoxItem Content="Comfortable" />
 											</local:AppComboBox>
+											<ToggleSwitch x:Name="AppIconToggle" Header="App Icon"
+											              AutomationProperties.AutomationId="TglAppIcon"
+											              AutomationProperties.HelpText="Show website icons in YourSafe and its browser extension. Download icons when you save a website address."
+											              Toggled="AppIcon_Toggled" />
 										</StackPanel>
 									</Border>
 									<Border Style="{StaticResource SettingsCardStyle}">
@@ -2452,7 +2487,10 @@
 											<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 											<Grid ColumnSpacing="10">
 												<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-												<TextBlock Text="Check for updates daily" VerticalAlignment="Center" TextWrapping="Wrap" />
+												<StackPanel Spacing="3" VerticalAlignment="Center">
+													<TextBlock Text="Check for updates daily" TextWrapping="Wrap" />
+													<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="YourSafe also checks when it starts." TextWrapping="Wrap" />
+												</StackPanel>
 												<ToggleSwitch x:Name="DailyUpdateToggle" Grid.Column="1" AutomationProperties.AutomationId="TglDailyUpdateCheck"
 												              AutomationProperties.Name="Check for updates daily" MinWidth="0" Toggled="DailyUpdateCheck_Toggled" />
 											</Grid>

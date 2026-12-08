@@ -29,6 +29,8 @@ The popup checks desktop reachability while open. **Connected** means the deskto
 
 The extension uses `activeTab` and `scripting` instead of persistent website permissions. It injects its content script only into the selected top-level document after an explicit Fill action. It adds no automatic page hint. Its extension-page CSP forbids network connections, remote scripts, frames, and form submission.
 
+Matching accounts can display an icon from the desktop app's local cache. The popup requests it separately from account discovery and follows the desktop **App Icon** setting when opened or refreshed. It uses a generic icon when icons are enabled and the cache is empty or when the installed desktop version does not support the setting.
+
 Chrome Web Store single-purpose text, permission justifications, data-category declarations, contact-email verification and Save Draft steps are in [CHROME-WEB-STORE.md](CHROME-WEB-STORE.md). These declarations describe the extension; the separate website's GA4 code is not bundled into it.
 
 When locked, use **Open YourSafe**, unlock on the desktop, then refresh and choose the account again. If the desktop is closed, clicking **Open YourSafe** starts the `YourSafe.exe` installed beside NativeHost.

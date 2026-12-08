@@ -55,6 +55,25 @@ public sealed class AutofillApprovalTests
         Assert.Equal(0, fixture.Clipboard.Writes);
     }
 
+    [Fact]
+    public async Task Site_icon_requires_an_unlocked_integration_and_a_visible_url_for_the_exact_origin()
+    {
+        using var fixture = new Fixture();
+        const string hidden = "https://hidden.example.test";
+        await fixture.Flow.AddItemAsync(new VaultItem { Title = "Hidden account", Url = hidden + "/login", HideUrl = true, Password = "synthetic" });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Flow.HasVisibleAutofillUrlAsync(Fixture.Origin, default));
+        fixture.Flow.SetBrowserIntegrationEnabled(true);
+
+        Assert.True(await fixture.Flow.HasVisibleAutofillUrlAsync(Fixture.Origin, default));
+        Assert.False(await fixture.Flow.HasVisibleAutofillUrlAsync(Fixture.Origin + ":8443", default));
+        Assert.Single(await fixture.Flow.FindAutofillCredentialsAsync(hidden));
+        Assert.False(await fixture.Flow.HasVisibleAutofillUrlAsync(hidden, default));
+
+        await fixture.Flow.LockTableAsync();
+        Assert.False(fixture.Flow.GetAutofillStatus().Unlocked);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => fixture.Flow.HasVisibleAutofillUrlAsync(Fixture.Origin, default));
+    }
+
     [Theory]
     [InlineData(AutofillAction.Password)]
     [InlineData(AutofillAction.ViewTotp)]

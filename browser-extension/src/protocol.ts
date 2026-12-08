@@ -1,9 +1,10 @@
 export type Credential = { id: string; title: string; username: string; hasPassword: boolean; hasTotp: boolean };
 export type Discovery = { credentials: Credential[]; truncated: boolean };
+export type SiteIcon = { pngBase64: null; hideIcon?: boolean } | { pngBase64: string; hideIcon?: false };
 export type Secret = { username: string; password: string };
 export type Totp = { code: string; periodSeconds: number; expiresAtUnixMs: number };
 export type Status = { integrationEnabled: boolean; unlocked: boolean };
-export type Action = 'ping' | 'getStatus' | 'findCredentials' | 'getCredentialSecret' | 'getCredentialTotp' | 'copyCredentialTotp' | 'showApp';
+export type Action = 'ping' | 'getStatus' | 'findCredentials' | 'getSiteIcon' | 'getCredentialSecret' | 'getCredentialTotp' | 'copyCredentialTotp' | 'showApp';
 export type Request = { version: 3; requestId: string; action: Action; payload: { origin?: string; credentialId?: string } };
 export type Response = { version: 3; requestId: string; ok: boolean; result?: unknown; error?: string };
 export const maxFrameBytes = 65536;
@@ -37,7 +38,8 @@ export function isRequest(value: unknown): value is Request {
   const { origin, credentialId } = value.payload;
   switch (value.action) {
     case 'ping': case 'getStatus': case 'showApp': return origin === undefined && credentialId === undefined;
-    case 'findCredentials': return typeof origin === 'string' && canonicalOrigin(origin) === origin && credentialId === undefined;
+    case 'findCredentials': case 'getSiteIcon':
+      return typeof origin === 'string' && canonicalOrigin(origin) === origin && credentialId === undefined;
     case 'getCredentialSecret': case 'getCredentialTotp': case 'copyCredentialTotp':
       return typeof origin === 'string' && canonicalOrigin(origin) === origin
       && typeof credentialId === 'string' && guid.test(credentialId) && credentialId !== '00000000-0000-0000-0000-000000000000';
@@ -56,6 +58,21 @@ export function isSecret(value: unknown): value is Secret {
 export function isDiscovery(value: unknown): value is Discovery {
   return record(value) && only(value, ['credentials', 'truncated']) && Array.isArray(value.credentials)
     && value.credentials.every(isCredential) && typeof value.truncated === 'boolean';
+}
+export function isSiteIcon(value: unknown): value is SiteIcon {
+  if (!record(value) || !only(value, ['pngBase64', 'hideIcon'])
+    || ('hideIcon' in value && typeof value.hideIcon !== 'boolean')) return false;
+  const png = value.pngBase64;
+  if (png === null) return true;
+  const maxBytes = 16 * 1024;
+  if (value.hideIcon === true || typeof png !== 'string' || png.length > Math.ceil(maxBytes / 3) * 4 || png.length % 4 !== 0
+    || !/^[A-Za-z0-9+/]+={0,2}$/.test(png)) return false;
+  try {
+    const bytes = atob(png);
+    return bytes.length >= 45 && bytes.length <= maxBytes
+      && bytes.startsWith('\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x20\x00\x00\x00\x20')
+      && bytes.slice(-12, -4) === '\x00\x00\x00\x00IEND';
+  } catch { return false; }
 }
 export function isStatus(value: unknown): value is Status {
   return record(value) && only(value, ['integrationEnabled', 'unlocked'])
@@ -78,6 +95,7 @@ export function isResponse(value: unknown, request: Request): value is Response 
   if (value.error !== undefined) return false;
   switch (request.action) {
     case 'findCredentials': return isDiscovery(value.result);
+    case 'getSiteIcon': return isSiteIcon(value.result);
     case 'getCredentialSecret': return isSecret(value.result);
     case 'getCredentialTotp': return isTotp(value.result);
     case 'copyCredentialTotp': return record(value.result) && only(value.result, ['copied']) && value.result.copied === true;

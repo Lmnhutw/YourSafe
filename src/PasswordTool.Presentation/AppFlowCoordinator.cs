@@ -429,6 +429,20 @@ public sealed class AppFlowCoordinator
         return result;
     }
 
+    public async Task<bool> HasVisibleAutofillUrlAsync(string origin, CancellationToken cancellationToken)
+    {
+        AutofillPolicy.RequireOrigin(origin);
+        RequireBrowserIntegration();
+        var result = await RunUnlockedVaultAsync(() =>
+        {
+            RequireBrowserIntegration();
+            return vaultService.GetItems().Any(item => !item.HideUrl && item.Type == VaultItemType.Password && (item.HasPassword || item.HasTotp)
+                && CanonicalOrigin.TryParse(item.Url, out var actual) && actual == origin);
+        }, cancellationToken).ConfigureAwait(false);
+        RequireBrowserIntegration();
+        return result;
+    }
+
     public Task<CredentialSecret> GetAutofillCredentialSecretAsync(string origin, Guid id, CancellationToken cancellationToken = default)
     {
         return RunApprovedAutofillAsync(origin, id, AutofillAction.Password, candidate =>
