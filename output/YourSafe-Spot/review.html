@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YourSafe · So sánh V1 và V2</title>
+<style>
+@font-face{font-family:Be;src:url('project/public/BeVietnamPro-Regular.ttf')}
+@font-face{font-family:Be;font-weight:bold;src:url('project/public/BeVietnamPro-Bold.ttf')}
+*{box-sizing:border-box}
+body{font:16px/1.45 Be,system-ui;background:#f5f6f2;color:#182321;margin:0}
+main{margin:auto;width:min(94vw,1480px);padding:4vh 0}
+header,nav,aside,label,h1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}
+h1{font-size:clamp(22px,3vw,34px);letter-spacing:-.04em;margin:0}
+h1 img{width:48px}h1 span,a{color:#204bdb}
+section{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+figure{margin:0;min-width:0}figcaption{font-size:16px;font-weight:bold;margin:0 0 8px}
+video{display:block;width:100%;aspect-ratio:16/9;outline:1px solid #d1d7d9;border-radius:12px;background:#fff}
+button,select{font:inherit;border:1px solid #b9c6d0;padding:10px 16px;background:#fff;border-radius:9px;cursor:pointer;color:#192d42}
+button:hover,button:focus-visible{border-color:#204bdb;color:#204bdb}
+#play{background:#204bdb;color:white;border-color:#204bdb;width:138px}
+nav{margin-top:25px}#slider{min-width:100px;flex:1;accent-color:#204bdb}
+#time{font-variant-numeric:tabular-nums}
+aside{padding:20px 0;border-top:1px solid #cbd2ca;margin-top:22px}
+input[type=checkbox]{width:19px;height:19px;accent-color:#204bdb}
+a{font-weight:bold;text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:800px){section{grid-template-columns:1fr}main{padding:16px 0}nav{position:sticky;bottom:0;background:#f5f6f2;padding:10px 0}}
+</style>
+<main>
+<header><h1><img src="project/public/logo.png" alt=""><span>YourSafe</span> So sánh hai bản dựng</h1>
+<select id="language" aria-label="Ngôn ngữ video"><option value="VI">Tiếng Việt</option><option value="EN">English</option></select></header>
+<section>
+<figure><figcaption>V1 · Bản trước</figcaption><video id="old" muted playsinline preload="auto"></video></figure>
+<figure><figcaption>V2 · Bản mới</figcaption><video id="current" playsinline preload="auto"></video></figure>
+</section>
+<nav><button id="play">Phát</button><input aria-label="Tua video" id="slider" type="range" min="0" max="29.9667" step="0.0333333"><span id="time"></span>
+<label><input id="loop" type="checkbox" checked>Lặp đoạn đăng nhập</label></nav>
+<aside>
+<button data-frame="209">Mở tiện ích</button><button data-frame="260">Fill</button><button data-frame="319">Approve</button><button data-frame="369">Đăng nhập</button><button data-frame="640">Tìm GitHub</button>
+<a href="V2/YourSafe-VI.mp4" target="_blank" rel="noopener" id="full">Mở video V2 ↗</a>
+</aside>
+<p role="alert" id="error"></p>
+</main>
+<script>
+const byId=s=>document.getElementById(s);
+const prev=byId('old'),now=byId('current'),lang=byId('language'),slider=byId('slider'),loop=byId('loop'),play=byId('play');
+function status(){
+  slider.value=now.currentTime;
+  byId('time').textContent=now.currentTime.toFixed(1)+' / 30 s';
+  play.textContent=now.paused?'Phát':'Tạm dừng'
+}
+function seek(t){prev.currentTime=now.currentTime=t;status()}
+function pause(){now.pause();prev.pause();status()}
+function reload(){
+  const t=now.currentTime||319/30;pause();
+  const f='YourSafe-'+lang.value+'.mp4';prev.src=f;now.src='V2/'+f;byId('full').href=now.src;
+  now.addEventListener('loadedmetadata',()=>seek(t),{once:true});
+  prev.addEventListener('loadedmetadata',()=>{prev.currentTime=t},{once:true});
+}
+function changeLoop(){if(loop.checked&&(now.currentTime<5.5||now.currentTime>=14.5))seek(5.5)}
+play.onclick=async()=>{if(!now.paused)return pause();changeLoop();if(now.ended)seek(0);
+  try{await Promise.all([now.play(),prev.play()]);status()}catch(e){pause();byId('error').textContent=e.message}}
+for(const btn of document.querySelectorAll('[data-frame]'))btn.onclick=()=>{pause();const f=Number(btn.dataset.frame);loop.checked=f>=165&&f<435;seek((f+.1)/30)};
+slider.oninput=()=>{const t=Number(slider.value);pause();if(t<5.5||t>=14.5)loop.checked=false;seek(t)};
+lang.onchange=reload;loop.onchange=changeLoop;
+function sync(){
+  if(!now.paused){
+    if(loop.checked&&now.currentTime>=14.5)seek(5.5);
+    else if(!prev.seeking&&!now.seeking&&Math.abs(now.currentTime-prev.currentTime)>.085)prev.currentTime=now.currentTime;
+    status()
+  }
+  requestAnimationFrame(sync)
+}
+now.onended=pause;reload();sync();
+</script>
+</html>

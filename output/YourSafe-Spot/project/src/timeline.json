@@ -1,0 +1,35 @@
+{
+  "shots": [
+    {
+      "name": "crane-rise-reveal",
+      "from": 0,
+      "duration": 165
+    },
+    {
+      "name": "cursor-flyover",
+      "from": 165,
+      "duration": 270,
+      "clicks": [
+        44,
+        95,
+        154,
+        204
+      ]
+    },
+    {
+      "name": "integration-hub-map",
+      "from": 435,
+      "duration": 150
+    },
+    {
+      "name": "type-and-filter",
+      "from": 585,
+      "duration": 135
+    },
+    {
+      "name": "ui-strip-away-outro",
+      "from": 720,
+      "duration": 180
+    }
+  ]
+}

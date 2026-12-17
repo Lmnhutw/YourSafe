@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>YourSafe · 16:9 · VI / EN</title>
+<style>
+@font-face{font-family:Be;src:url('../../website/assets/BeVietnamPro-Bold.ttf');font-weight:700}
+@font-face{font-family:Be;src:url('../../website/assets/BeVietnamPro-Regular.ttf');font-weight:400}
+*{box-sizing:border-box}body{margin:0;background:#d7dce4;font:700 38px Be;color:#182321}main{display:grid;gap:24px;grid-template-columns:repeat(2,960px);width:1944px;transform-origin:0 0}article{height:540px;position:relative}section{width:1920px;height:1080px;overflow:hidden;position:relative;background:#f5f6f2;transform:scale(.5);transform-origin:0 0}
+h1{font-size:91px;letter-spacing:-.05em;line-height:1.16;margin:0;text-align:center}b{color:#204bdb}img{display:block}
+.brand{display:flex;align-items:center;justify-content:center;letter-spacing:-.048em;gap:19px;font-size:56px;margin:44px 0 21px}.brand img{width:82px}
+.ui{position:absolute;overflow:hidden;box-shadow:0 44px 95px -28px #193e7f36,0 8px 24px #142e580d,0 0 0 1px #273d5a22;border-radius:21px}
+.vault{left:177.6px;top:299px;width:1304px;height:816px;transform:scale(1.2);transform-origin:0 0;background:#f7f9fb}
+.vault .body{margin-top:-100px}.bar{height:34px;overflow:hidden;position:relative;z-index:1}.vault:before{content:'';position:absolute;left:0;top:34px;width:55px;height:770px;background:url('../../website/assets/homepage/hero-desktop-vault.png') 0 -34px}.vault:after{content:'';position:absolute;left:80px;top:422px;width:1199px;height:44px;background:#204bdb13;border-left:4px solid #204bdb}
+.form{width:400px;height:466px;left:320px;top:298px;transform:scale(1.39);transform-origin:0 0;border-radius:17px}.form img{margin:-149px 0 0 -816px}
+.ext{width:720px;top:305px;left:966px;border-radius:54px}.ext img{width:100%}
+.login h1{margin-top:92px;font-size:86px}.login svg{position:absolute;top:766px;left:691px;filter:drop-shadow(0px 6px 6px #0b172344)}
+.end{background:radial-gradient(ellipse at 50% 43%,#102961 0%,#09142e 45%,#070d1b 87%);color:#fff;text-align:center}
+.end .brand{margin:326px auto 50px;gap:35px;font-size:162px}.end .brand img{width:218px}.end b{color:#7faaff}
+.end p{margin:0 0 26px;font-size:50px;letter-spacing:-.035em}.end small{font-size:36px;font-weight:400;color:#b6ccff;letter-spacing:.005em}
+@media(max-width:1943px){main{zoom:calc(100vw / 1944px)}}
+.vault .body{clip-path:inset(100px 0 0 55px)}.bar{background:#fff}
+</style>
+<main></main>
+<script>
+const asset='../../website/assets/homepage/',logo='../../src/PasswordTool.WinUI/Assets/Square150x150Logo.scale-200.png'
+const brand='<div class="brand"><img src="'+logo+'"><span>Your<b>Safe.</b></span></div>'
+for(let i=0;i<3;i++)for(const lang of ['vi','en']){
+const vi=lang==='vi',vault='<img src="'+asset+'hero-desktop-vault.png">'
+const html=[
+brand+'<h1>'+(vi?'Mật khẩu của bạn. <b>Ngay trên máy bạn.</b>':'Your passwords. <b>On your device.</b>')+'</h1><div class="ui vault"><div class="bar">'+vault+'</div><div class="body">'+vault+'</div></div>',
+'<h1>'+(vi?'Xác nhận trên Windows. <b>Rồi đăng nhập.</b>':'Approve on Windows. <b>Then sign in.</b>')+'</h1><div class="form ui"><img src="'+asset+'extension-demo-context-wide-'+lang+'.png"></div><div class="ext ui"><img src="'+asset+'extension-matching-login.png"></div><svg width="55" height="65" viewBox="0 0 55 65"><path d="M5 4L49 39 29 41 40 59 31 63 20 45 6 58Z" fill="#162233" stroke="white" stroke-width="4" stroke-linejoin="round"/></svg>',
+brand+'<p>'+(vi?'Tải YourSafe cho Windows':'Download YourSafe for Windows')+'</p><small>yoursafe.vincverse.id.vn</small>'
+][i]
+document.querySelector('main').insertAdjacentHTML('beforeend','<article><section class="'+['open','login','end'][i]+'">'+html+'</section></article>')
+}
+</script>
