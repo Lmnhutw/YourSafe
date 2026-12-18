@@ -162,7 +162,20 @@ public sealed class MasterPasswordService
             || iterations < DefaultArgon2Iterations || memory < DefaultArgon2MemorySizeKb || parallelism < DefaultArgon2Parallelism;
     }
 
+    internal bool VerifySignInPassword(string masterPassword, AppConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.EncryptedTotpSecret)) return false;
+        // Legacy configs authenticate the derived key against the seed. Newer ones have an authenticated key slot.
+        byte[] key = [];
+        try { return TryUnlockConfigCore(masterPassword, config, out key, out _, readSeed: config.Version < 3); }
+        finally { CryptographicOperations.ZeroMemory(key); }
+    }
+
     public bool TryUnlockConfig(string masterPassword, AppConfig config, out byte[] encryptionKey, out string totpSecretBase32)
+        => TryUnlockConfigCore(masterPassword, config, out encryptionKey, out totpSecretBase32, readSeed: true);
+
+    private bool TryUnlockConfigCore(string masterPassword, AppConfig config, out byte[] encryptionKey,
+        out string totpSecretBase32, bool readSeed)
     {
         encryptionKey = [];
         totpSecretBase32 = string.Empty;
@@ -176,7 +189,7 @@ public sealed class MasterPasswordService
                 kek = DeriveKey(masterPassword, slot);
                 encryptionKey = encryptionService.DecryptKey(slot.WrappedVaultKey, kek, MasterKeyContext);
                 if (encryptionKey.Length != DefaultKeySizeBytes) throw new CryptographicException("The wrapped vault key is invalid.");
-                if (!string.IsNullOrWhiteSpace(config.EncryptedTotpSecret))
+                if (readSeed && !string.IsNullOrWhiteSpace(config.EncryptedTotpSecret))
                     totpSecretBase32 = encryptionService.DecryptString(config.EncryptedTotpSecret, encryptionKey, TotpSecretContext);
             }
             else

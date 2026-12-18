@@ -10,6 +10,72 @@ public sealed class VaultEnvelopeEncryptionTests : IDisposable
 {
     private readonly string tempDirectory = Path.Combine(Path.GetTempPath(), "PasswordTool.Envelope.Tests", Guid.NewGuid().ToString("N"));
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fresh_login_reads_payload_only_after_valid_otp_and_clears_failed_attempts(bool legacy)
+    {
+        const string password = "correct horse battery staple";
+        var storage = new VaultStorageService(tempDirectory);
+        var encryption = new EncryptionService();
+        var master = new MasterPasswordService(encryption);
+        var totp = new TotpService();
+        var secret = totp.GenerateSecret();
+        var now = DateTimeOffset.UtcNow;
+        var key = RandomNumberGenerator.GetBytes(32);
+        try
+        {
+            storage.SaveConfig(legacy ? master.CreateConfig(password, secret)
+                : master.CreateEnvelopeConfig(password, secret, key));
+        }
+        finally { CryptographicOperations.ZeroMemory(key); }
+
+        // Missing payload makes any early read observable, even if the attempt never opens the UI.
+        using var vault = new VaultService(storage, encryption, totp, utcNow: () => now);
+        Assert.False(storage.HasVault);
+        Assert.True(vault.ValidateMasterPassword(password));
+        Assert.False(vault.ValidateMasterPassword("wrong password"));
+        Assert.True(vault.UnlockWithMasterPassword(password).Success);
+        Assert.Null(vault.VaultExpiresAt);
+        Assert.False(vault.VerifyTotpForSession("invalid"));
+        Assert.Throws<InvalidOperationException>(() => vault.VerifyTotpForSession(ComputeTotp(secret)));
+
+        Assert.True(vault.UnlockWithMasterPassword(password).Success);
+        now = now.AddMinutes(1);
+        Assert.Throws<InvalidOperationException>(() => vault.VerifyTotpForSession(ComputeTotp(secret)));
+
+        Assert.True(vault.UnlockWithMasterPassword(password).Success);
+        Assert.Throws<OperationCanceledException>(() =>
+            vault.VerifyTotpForSession(ComputeTotp(secret), new CancellationToken(true)));
+        Assert.Throws<InvalidOperationException>(() => vault.VerifyTotpForSession(ComputeTotp(secret)));
+
+        Assert.True(vault.UnlockWithMasterPassword(password).Success);
+        Assert.Throws<FileNotFoundException>(() => vault.VerifyTotpForSession(ComputeTotp(secret)));
+        Assert.False(vault.IsSignInSessionActive);
+        Assert.False(vault.IsVaultUnlocked);
+        Assert.Throws<InvalidOperationException>(() => vault.VerifyTotpForSession(ComputeTotp(secret)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Object_decryption_reads_utf8_and_rejects_malformed_json(bool envelope)
+    {
+        var encryption = new EncryptionService();
+        var key = RandomNumberGenerator.GetBytes(32);
+        const string json = """{"items":[{"title":"Tài khoản 🔐"}]}""";
+        VaultData Read(string text) => envelope
+            ? encryption.DecryptObject<VaultData>(encryption.EncryptString(text, key, MasterPasswordService.VaultContext), key, MasterPasswordService.VaultContext)
+            : encryption.DecryptObject<VaultData>(encryption.EncryptString(text, key), key);
+        try
+        {
+            Assert.Equal("Tài khoản 🔐", Assert.Single(Read(json).Items).Title);
+            Assert.Throws<JsonException>(() => Read("{"));
+            Assert.Throws<InvalidOperationException>(() => Read("null"));
+        }
+        finally { CryptographicOperations.ZeroMemory(key); }
+    }
+
     [Fact]
     public void New_vault_uses_v4_envelope_format_and_purpose_bound_ciphertexts()
     {
@@ -137,31 +203,6 @@ public sealed class VaultEnvelopeEncryptionTests : IDisposable
         Assert.Equal(vaultCiphertext, File.ReadAllText(storage.VaultPath));
         Assert.False(vault.NeedsKdfUpgrade);
     }
-    [Fact]
-    public void Trusted_unlock_checks_totp_before_unprotecting_the_vault_key_blob()
-    {
-        var storage = new VaultStorageService(tempDirectory);
-        var encryption = new EncryptionService();
-        var totp = new TotpService();
-        var secret = totp.GenerateSecret();
-        var code = ComputeTotp(secret);
-        using (var vault = new VaultService(storage, encryption, totp))
-            vault.InitializeNewVault("correct horse battery staple", secret, code, RecoveryKeyService.Generate(), true);
-
-        var token = storage.LoadTrustedUnlockToken();
-        Assert.Equal(3, token.Version);
-        Assert.False(string.IsNullOrWhiteSpace(token.ProtectedAuthenticatorSecretBase64));
-        Assert.False(string.IsNullOrWhiteSpace(token.ProtectedVaultKeyBase64));
-        token.ProtectedVaultKeyBase64 = "not-base64";
-        storage.SaveTrustedUnlockToken(token);
-
-        using var reopened = new VaultService(storage, encryption, totp);
-        Assert.False(reopened.TryUnlockWithGoogleAuthenticator(GetInvalidTotpCode(secret, totp), out var invalidError));
-        Assert.Contains("Invalid", invalidError, StringComparison.OrdinalIgnoreCase);
-        Assert.False(reopened.TryUnlockWithGoogleAuthenticator(code, out var keyError));
-        Assert.Contains("token", keyError, StringComparison.OrdinalIgnoreCase);
-    }
-
     private static VaultStorageService CreateLegacyVault(string directory, string password, string secret, EncryptionService encryption)
     {
         var storage = new VaultStorageService(directory);
@@ -178,16 +219,6 @@ public sealed class VaultEnvelopeEncryptionTests : IDisposable
     }
 
     private static string ComputeTotp(string secret) => new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
-    private static string GetInvalidTotpCode(string secret, TotpService service)
-    {
-        var valid = ComputeTotp(secret);
-        for (var value = 0; value < 1_000_000; value++)
-        {
-            var candidate = value.ToString("D6");
-            if (candidate != valid && !service.VerifyCode(secret, candidate)) return candidate;
-        }
-        throw new InvalidOperationException("Unable to produce an invalid TOTP code.");
-    }
 
     public void Dispose()
     {

@@ -55,7 +55,10 @@ public sealed partial class VaultWorkspaceViewModel : ObservableObject
         try
         {
             var loadedGroups = await flow.GetGroupsAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!flow.IsCurrentUnlock(version)) return;
             var loadedItems = await flow.GetListItemsAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!flow.IsCurrentUnlock(version)) return;
             allItems = loadedItems;
             groups = loadedGroups;
@@ -67,6 +70,12 @@ public sealed partial class VaultWorkspaceViewModel : ObservableObject
         {
             if (version == flow.LifecycleVersion) { IsBusy = false; OnPropertyChanged(nameof(IsEmpty)); }
         }
+    }
+
+    internal void EndRefreshOnLock()
+    {
+        IsBusy = false;
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     public void Clear()

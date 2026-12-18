@@ -61,7 +61,6 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         vault.AddItem(new VaultItem { Title = "Account", Password = "account-secret" });
         var originalConfig = File.ReadAllText(storage.ConfigPath);
         var originalVault = File.ReadAllText(storage.VaultPath);
-        var oldToken = storage.LoadTrustedUnlockToken();
         vault.ClearSession();
         vault.ValidateRecoveryKey(oldKey);
         Assert.False(vault.IsSignInSessionActive);
@@ -84,11 +83,11 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         Assert.False(vault.UnlockWithMasterPassword(Password).Success);
         Assert.ThrowsAny<CryptographicException>(() => vault.ValidateRecoveryKey(oldKey));
         vault.ValidateRecoveryKey(newKey);
-        storage.SaveTrustedUnlockToken(oldToken);
-        Assert.False(vault.TryUnlockWithGoogleAuthenticator(totp.GetCurrentCode(secret).Code, out _));
         Assert.True(vault.UnlockWithMasterPassword(request.NewMasterPassword).Success);
         Assert.False(vault.VerifyTotpForSession(oldCode));
+        Assert.True(vault.UnlockWithMasterPassword(request.NewMasterPassword).Success);
         Assert.False(vault.VerifyTotpForSession("invalid"));
+        Assert.True(vault.UnlockWithMasterPassword(request.NewMasterPassword).Success);
         Assert.True(vault.VerifyTotpForSession(totp.GetCurrentCode(newSecret).Code));
         Assert.Single(vault.GetItems());
         Assert.Contains(storage.GetSnapshots(), snapshot => snapshot.HasOldSecurityState);
@@ -213,35 +212,6 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         vault.ValidateRecoveryKey(nextKey);
     }
 
-    [Fact]
-    public void Trusted_v3_unlock_cannot_create_a_recovery_wrapper_or_access_the_workspace()
-    {
-        var now = DateTimeOffset.UtcNow;
-        var storage = new VaultStorageService(directory);
-        var encryption = new EncryptionService();
-        var secret = totp.GenerateSecret();
-        var dek = RandomNumberGenerator.GetBytes(32);
-        try
-        {
-            var config = new MasterPasswordService(encryption).CreateEnvelopeConfig(Password, secret, dek);
-            storage.SaveState(config, encryption.EncryptObject(new VaultData(), dek, MasterPasswordService.VaultContext));
-            storage.SaveTrustedUnlockToken(new TrustedUnlockTokenService().CreateToken(dek, secret,
-                VaultService.ComputeConfigFingerprint(config), now, now.AddDays(1)));
-        }
-        finally { CryptographicOperations.ZeroMemory(dek); }
-        var originalConfig = File.ReadAllText(storage.ConfigPath);
-        var originalVault = File.ReadAllText(storage.VaultPath);
-        using var vault = new VaultService(storage, encryption, totp, utcNow: () => now);
-        Assert.True(vault.TryUnlockWithGoogleAuthenticator(totp.GetCurrentCode(secret).Code, out _));
-        Assert.True(vault.IsSignInSessionActive);
-        Assert.True(vault.HasActiveVaultSession);
-        Assert.False(vault.IsVaultUnlocked);
-        Assert.Throws<InvalidOperationException>(() => vault.GetItems());
-        Assert.Throws<UnauthorizedAccessException>(() => vault.SaveRecoveryKey(Password, RecoveryKeyService.Generate(), true));
-        Assert.Equal(originalConfig, File.ReadAllText(storage.ConfigPath));
-        Assert.Equal(originalVault, File.ReadAllText(storage.VaultPath));
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(300)]
@@ -261,26 +231,25 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
     }
 
     [Fact]
-    public void Login_after_expiration_requires_master_and_otp_and_refreshes_the_trusted_token()
+    public void Login_after_expiration_requires_master_and_otp_without_persisting_credentials()
     {
         var now = DateTimeOffset.UtcNow;
         var storage = new VaultStorageService(directory);
         var secret = totp.GenerateSecret();
         using var vault = new VaultService(storage, new EncryptionService(), totp, utcNow: () => now);
         vault.InitializeNewVault(Password, secret, totp.GetCurrentCode(secret).Code, RecoveryKeyService.Generate(), true);
-        storage.DeleteTrustedUnlockToken();
         now = now.AddHours(5);
         Assert.True(vault.UnlockWithMasterPassword(Password).Success);
         Assert.False(vault.IsSignInSessionActive);
         Assert.False(vault.HasActiveVaultSession);
         Assert.Throws<InvalidOperationException>(() => vault.GetItems());
         Assert.False(vault.VerifyTotpForSession("invalid"));
-        Assert.False(storage.HasTrustedUnlockToken);
+        Assert.True(vault.UnlockWithMasterPassword(Password).Success);
         Assert.True(vault.VerifyTotpForSession(totp.GetCurrentCode(secret).Code));
         Assert.Equal(now.AddHours(5), vault.LoginExpiresAt);
-        Assert.True(storage.HasTrustedUnlockToken);
+        Assert.False(File.Exists(Path.Combine(directory, ".trusted-unlock")));
         vault.ClearSession();
-        Assert.True(vault.TryUnlockWithGoogleAuthenticator(totp.GetCurrentCode(secret).Code, out _));
+        Assert.Throws<InvalidOperationException>(() => vault.VerifyTotpForSession(totp.GetCurrentCode(secret).Code));
     }
 
     [Theory]
@@ -351,8 +320,6 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         Assert.Throws<NotSupportedException>(() => vault.ValidateRecoveryKey(key));
         var request = new RecoveryKeyResetRequest(key, Password, RecoveryKeyService.Generate(), true, secret, totp.GetCurrentCode(secret).Code);
         Assert.Throws<NotSupportedException>(() => vault.ResetWithRecoveryKey(request));
-        Assert.False(vault.CanUnlockWithGoogleAuthenticatorToken);
-        Assert.False(vault.TryUnlockWithGoogleAuthenticator(totp.GetCurrentCode(secret).Code, out _));
         Assert.Equal(original, File.ReadAllText(storage.ConfigPath));
     }
 
@@ -436,6 +403,7 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         Assert.True(vault.UnlockWithMasterPassword(Password).Success);
         Assert.Equal(payload, File.ReadAllText(storage.VaultPath));
         Assert.False(vault.VerifyTotpForSession("invalid"));
+        Assert.True(vault.UnlockWithMasterPassword(Password).Success);
         Assert.Equal(config, File.ReadAllText(storage.ConfigPath));
         Assert.Equal(payload, File.ReadAllText(storage.VaultPath));
         Assert.Throws<InvalidOperationException>(() => vault.GetDeletedItems());

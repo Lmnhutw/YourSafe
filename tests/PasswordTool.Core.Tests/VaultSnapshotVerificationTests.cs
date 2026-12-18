@@ -183,7 +183,7 @@ public sealed class VaultSnapshotVerificationTests : IDisposable
     }
 
     [Fact]
-    public void Token_revocation_failure_occurs_before_live_snapshot_replacement()
+    public void Locked_legacy_file_does_not_block_snapshot_restore()
     {
         if (!OperatingSystem.IsWindows()) return;
         var storage = new VaultStorageService(directory);
@@ -192,14 +192,9 @@ public sealed class VaultSnapshotVerificationTests : IDisposable
         vault.AddItem(new VaultItem { Title = "Snapshot item", Password = "synthetic password" });
         vault.AddItem(new VaultItem { Title = "Live item", Password = "synthetic password" });
         var snapshot = vault.GetSnapshots().First();
-        var oldConfig = File.ReadAllText(storage.ConfigPath);
-        var oldPayload = storage.LoadVaultPayload();
-        using var tokenLock = new FileStream(storage.TrustedUnlockTokenPath, FileMode.Open, FileAccess.Read, FileShare.None);
-        Assert.False(vault.TryRestoreSnapshot(snapshot.Id, Password, out _));
-        Assert.Equal(oldConfig, File.ReadAllText(storage.ConfigPath));
-        Assert.Equal(oldPayload, storage.LoadVaultPayload());
-        Assert.True(vault.IsVaultUnlocked);
-        Assert.Equal(2, vault.GetItems().Count);
+        using var tokenLock = new FileStream(Path.Combine(directory, ".trusted-unlock"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        Assert.True(vault.TryRestoreSnapshot(snapshot.Id, Password, out var error), error);
+        Assert.False(vault.IsVaultUnlocked);
     }
 
     private static string CorruptPayload(string json, string property)

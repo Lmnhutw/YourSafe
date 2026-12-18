@@ -7,7 +7,7 @@ using PasswordTool.Presentation.Autofill;
 namespace PasswordTool.Presentation;
 
 /// <summary>Owns app-flow state while keeping VaultService access serialized.</summary>
-public sealed class AppFlowCoordinator
+public sealed partial class AppFlowCoordinator
 {
     private readonly VaultService vaultService;
     private readonly IVaultOperationRunner operations;
@@ -78,8 +78,10 @@ public sealed class AppFlowCoordinator
     }
 
     public AppFlowCoordinator(VaultService vaultService, IVaultOperationRunner operations, TotpService totpService,
-        ISensitiveClipboardService? clipboard = null, TimeProvider? timeProvider = null)
+        ISensitiveClipboardService? clipboard = null, TimeProvider? timeProvider = null,
+        IWindowsHelloProvider? helloProvider = null)
     {
+        this.helloProvider = helloProvider;
         this.vaultService = vaultService;
         this.operations = operations;
         this.totpService = totpService;
@@ -197,11 +199,13 @@ public sealed class AppFlowCoordinator
         FlowState = AppFlowState.Unlock;
     }
     private long lifecycleVersion;
+    private int locksInProgress;
+    private bool IsLocking => Volatile.Read(ref locksInProgress) != 0;
     public long LifecycleVersion => Volatile.Read(ref lifecycleVersion);
     public long AutofillMutationVersion => vaultService.MutationVersion;
-    public bool IsCurrentUnlock(long version) => version == LifecycleVersion &&
+    public bool IsCurrentUnlock(long version) => !IsLocking && version == LifecycleVersion &&
         (FlowState == AppFlowState.Unlocked && vaultService.IsVaultUnlocked || FlowState == AppFlowState.TableLocked && IsSignedIn);
-    public bool IsCurrentNormalUnlock(long version) => version == LifecycleVersion
+    public bool IsCurrentNormalUnlock(long version) => !IsLocking && version == LifecycleVersion
         && FlowState == AppFlowState.Unlocked && vaultService.IsVaultUnlocked;
 
     public static AppFlowState ResolveInitialState(bool isInitialized, bool hasPartialStorage) =>
@@ -222,6 +226,7 @@ public sealed class AppFlowCoordinator
 
     public async Task<VaultUnlockResult> UnlockAsync(string masterPassword, string totpCode, CancellationToken cancellationToken = default)
     {
+        if (IsLocking) return new VaultUnlockResult(VaultUnlockStatus.Failed, "Lock in progress.");
         if (FlowState is not (AppFlowState.Unlock or AppFlowState.TableLocked))
             throw new InvalidOperationException("Unlock is unavailable in the current state.");
         var version = Interlocked.Increment(ref lifecycleVersion);
@@ -236,13 +241,27 @@ public sealed class AppFlowCoordinator
             var verified = false;
             try
             {
-                verified = signedIn ? vaultService.IsSignInSessionActive : vaultService.VerifyTotpForSession(totpCode);
-                verified &= version == Volatile.Read(ref lifecycleVersion);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (version != Volatile.Read(ref lifecycleVersion))
+                    return new VaultUnlockResult(VaultUnlockStatus.Failed, "Unlock cancelled.");
+                var accepted = signedIn ? vaultService.IsSignInSessionActive
+                    : vaultService.VerifyTotpForSession(totpCode, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                verified = accepted && version == Volatile.Read(ref lifecycleVersion);
                 return verified ? unlocked : new VaultUnlockResult(VaultUnlockStatus.Failed, "The Authenticator code is incorrect or has expired. Enter the current 6-digit code and try again.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException
+                or FormatException or System.Text.Json.JsonException or InvalidDataException)
+            {
+                return new VaultUnlockResult(VaultUnlockStatus.Failed, "PasswordTool storage could not be opened.");
             }
             finally
             {
-                if (!verified) vaultService.LockVault();
+                if (!verified)
+                {
+                    if (signedIn) vaultService.LockVault();
+                    else vaultService.ClearSession();
+                }
             }
         }, cancellationToken).ConfigureAwait(false);
         if (result.Success && version == Volatile.Read(ref lifecycleVersion) && vaultService.HasActiveVaultSession) FlowState = NeedsRecoveryKey ? AppFlowState.SaveRecoveryKey : AppFlowState.Unlocked;
@@ -362,48 +381,53 @@ public sealed class AppFlowCoordinator
         FlowState = AppFlowState.Unlocked;
     }
 
-    public async Task LockAsync(CancellationToken cancellationToken = default)
+    // Once requested, revocation must finish even if the caller cancels while the runner is busy.
+    public Task LockAsync(CancellationToken cancellationToken = default) =>
+        RevokeAccessAsync(keepTable: false, logout: false);
+
+    public Task LockTableAsync(CancellationToken cancellationToken = default) =>
+        RevokeAccessAsync(keepTable: true, logout: false);
+
+    public Task LogoutAsync(CancellationToken cancellationToken = default) =>
+        RevokeAccessAsync(keepTable: false, logout: true);
+
+    private async Task RevokeAccessAsync(bool keepTable, bool logout)
     {
-        var version = Interlocked.Increment(ref lifecycleVersion);
-        CancelAuthenticatorChange();
-        CancelPendingAutofill();
-        FlowState = AppFlowState.Unlock;
-        tableItems = [];
-        tableGroups = [];
-        tableTrash = [];
-        tableSnapshots = [];
-        tableSettings = new(VaultSecuritySettings.DefaultVaultOpenDurationMinutes, false, null, null);
-        await operations.RunAsync(() =>
+        Interlocked.Increment(ref locksInProgress);
+        try
         {
-            if (vaultService.IsSignInSessionActive) vaultService.LockVault();
-            else vaultService.ClearSession();
-        }, cancellationToken).ConfigureAwait(false);
-        if (version == LifecycleVersion) FlowState = AppFlowState.Unlock;
+            var version = Interlocked.Increment(ref lifecycleVersion);
+            FlowState = keepTable && IsSignedIn ? AppFlowState.TableLocked : AppFlowState.Unlock;
+            CancelHello();
+            CancelAuthenticatorChange();
+            if (FlowState == AppFlowState.Unlock) ClearTableCache();
+            try
+            {
+                if (logout) SetBrowserIntegrationEnabled(false);
+                else CancelPendingAutofill();
+            }
+            finally
+            {
+                await operations.RunAsync(() =>
+                {
+                    if (logout || !vaultService.IsSignInSessionActive) vaultService.ClearSession();
+                    else vaultService.LockVault();
+                    // A running operation may have repopulated metadata before releasing the gate.
+                    if (!keepTable || !vaultService.IsSignInSessionActive) ClearTableCache();
+                }, CancellationToken.None).ConfigureAwait(false);
+            }
+            if (version == LifecycleVersion && !IsSignedIn) FlowState = AppFlowState.Unlock;
+        }
+        finally { Interlocked.Decrement(ref locksInProgress); }
     }
 
-    public async Task LockTableAsync(CancellationToken cancellationToken = default)
+    private void ClearTableCache()
     {
-        var version = Interlocked.Increment(ref lifecycleVersion);
-        CancelAuthenticatorChange();
-        CancelPendingAutofill();
-        FlowState = AppFlowState.TableLocked;
-        await operations.RunAsync(vaultService.LockVault, cancellationToken);
-        if (version == LifecycleVersion && !IsSignedIn) FlowState = AppFlowState.Unlock;
-    }
-
-    public async Task LogoutAsync(CancellationToken cancellationToken = default)
-    {
-        var version = Interlocked.Increment(ref lifecycleVersion);
-        CancelAuthenticatorChange();
-        SetBrowserIntegrationEnabled(false);
-        FlowState = AppFlowState.Unlock;
         tableItems = [];
         tableGroups = [];
         tableTrash = [];
         tableSnapshots = [];
         tableSettings = new(VaultSecuritySettings.DefaultVaultOpenDurationMinutes, false, null, null);
-        await operations.RunAsync(vaultService.ClearSession, cancellationToken).ConfigureAwait(false);
-        if (version == LifecycleVersion) FlowState = AppFlowState.Unlock;
     }
 
     public Task<IReadOnlyList<VaultItemListItem>> GetListItemsAsync(CancellationToken cancellationToken = default) =>
@@ -886,8 +910,11 @@ public sealed class AppFlowCoordinator
     {
         var version = LifecycleVersion;
         var locked = FlowState == AppFlowState.TableLocked;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsLocking) throw new OperationCanceledException();
         T RunOperation()
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var revision = vaultService.MutationVersion;
             try { return operation(); }
             finally { if (revision != vaultService.MutationVersion) CancelPendingAutofill(); }
@@ -898,6 +925,7 @@ public sealed class AppFlowCoordinator
             if (!allowTableLocked || !IsSignedIn || suppliedMasterPassword is null && RequestActionPasswordAsync is null)
                 throw new OperationCanceledException("Unlock the vault on the desktop first.");
             actionPassword = suppliedMasterPassword ?? await RequestActionPasswordAsync!(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (actionPassword is null || !IsCurrentUnlock(version)) throw new OperationCanceledException();
         }
         T result;
@@ -912,6 +940,7 @@ public sealed class AppFlowCoordinator
                     if (!vaultService.IsSignInSessionActive) throw new OperationCanceledException();
                     var unlock = vaultService.UnlockWithMasterPassword(actionPassword!);
                     if (!unlock.Success) throw new UnauthorizedAccessException("The Master Password is incorrect.");
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!IsCurrentUnlock(version) || !vaultService.HasActiveVaultSession) throw new OperationCanceledException();
                     var value = RunOperation();
                     tableItems = vaultService.GetItems().Select(VaultItemListItem.FromVaultItem).ToList();
@@ -926,6 +955,7 @@ public sealed class AppFlowCoordinator
         {
             throw new OperationCanceledException("The vault was locked or the sign-in session expired.");
         }
+        cancellationToken.ThrowIfCancellationRequested();
         if (!IsCurrentUnlock(version)) throw new OperationCanceledException("The vault was locked or the sign-in session expired.");
         return result;
     }

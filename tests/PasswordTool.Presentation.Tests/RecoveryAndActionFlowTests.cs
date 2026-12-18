@@ -6,6 +6,303 @@ namespace PasswordTool.Presentation.Tests;
 
 public sealed class RecoveryAndActionFlowTests
 {
+    [Fact]
+    public async Task Hello_is_opt_in_and_checks_both_factors_before_creating_keys()
+    {
+        var device = new HelloDevice();
+        using var context = new Context(helloProvider: device);
+        Assert.False(context.Shell.HelloEnabled);
+        Assert.False(await context.Flow.EnableHelloAsync("wrong", context.Code));
+        Assert.False(await context.Flow.EnableHelloAsync(Context.Password, "invalid"));
+        await context.Shell.LockTableAsync();
+        Assert.False(await context.Flow.EnableHelloAsync(Context.Password, context.Code));
+        Assert.False(await context.Shell.UnlockWithHelloAsync());
+        Assert.Equal(0, device.Created);
+        Assert.True((await context.Flow.UnlockAsync(Context.Password, "")).Success);
+    }
+
+    [Fact]
+    public async Task Hello_reopens_each_lock_without_writing_state_or_extending_login()
+    {
+        var device = new HelloDevice();
+        using var context = new Context(helloProvider: device);
+        var deadline = context.Vault.LoginExpiresAt!.Value;
+        string[] Files() => Directory.GetFiles(context.Directory, "*", SearchOption.AllDirectories)
+            .Order().Select(path => path + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))).ToArray();
+        var before = Files();
+        Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Code));
+        Assert.True(context.Shell.HelloEnabled);
+        Assert.Equal(before, Files());
+        Assert.False(await context.Shell.UnlockWithHelloAsync());
+        await context.Shell.LockTableAsync();
+        Assert.False(context.Vault.IsVaultUnlocked);
+        Assert.True(await context.Shell.UnlockWithHelloAsync());
+        Assert.True(context.Vault.IsVaultUnlocked);
+        await context.Shell.LockCommand.ExecuteAsync(null);
+        context.Now = deadline.AddSeconds(-10);
+        Assert.True(await context.Shell.UnlockWithHelloAsync());
+        Assert.Equal(AppFlowState.Unlocked, context.Shell.FlowState);
+        Assert.Equal(deadline, context.Vault.LoginExpiresAt);
+        Assert.Equal(TimeSpan.FromSeconds(10), context.Vault.VaultLockRemaining);
+        Assert.Equal(3, device.Returned.Count);
+        Assert.All(device.Returned, key => Assert.Equal(new byte[32], key));
+        context.Now = deadline;
+        context.Vault.CheckExpiration();
+        Assert.True(device.Disposed);
+        Assert.False(context.Flow.HelloEnabled);
+        Assert.False(context.Vault.IsVaultUnlocked);
+    }
+
+    [Theory]
+    [InlineData("disable")]
+    [InlineData("password")]
+    [InlineData("recovery")]
+    [InlineData("authenticator")]
+    [InlineData("logout")]
+    [InlineData("wrong-key")]
+    public async Task Hello_revocation_and_device_failure_leave_standard_unlock_intact(string reason)
+    {
+        var device = new HelloDevice();
+        using var context = new Context(helloProvider: device);
+        Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Code));
+        var password = Context.Password;
+        if (reason == "recovery")
+        {
+            await context.Flow.LockAsync();
+            Assert.True(await context.Flow.UnlockWithHelloAsync());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                context.Flow.SaveRecoveryKeyAsync("wrong", RecoveryKeyService.Generate(), true));
+            await context.Flow.SaveRecoveryKeyAsync(password, RecoveryKeyService.Generate(), true);
+        }
+        if (reason == "authenticator")
+        {
+            var (_, setup) = await context.Flow.AuthorizeAuthenticatorChangeAsync(password, context.Code);
+            Assert.NotNull(setup);
+            var otp = context.Totp.GetCurrentCode(setup.SecretBase32).Code;
+            Assert.True((await context.Flow.ResetAuthenticatorAsync(setup, otp)).Success);
+        }
+        if (reason == "password")
+        {
+            password = Context.ReplacementPassword;
+            Assert.True((await context.Flow.ChangeMasterPasswordAsync(Context.Password, password, context.Code)).Success);
+        }
+        if (reason == "disable") await context.Flow.DisableHelloAsync();
+        if (reason == "logout") await context.Flow.LogoutAsync();
+        else await context.Flow.LockAsync();
+        if (reason == "wrong-key") device.WrongKey = true;
+        Assert.False(await context.Flow.UnlockWithHelloAsync());
+        Assert.True(device.Disposed);
+        Assert.False(context.Flow.HelloEnabled);
+        Assert.False(context.Vault.IsVaultUnlocked);
+        if (reason == "logout") Assert.False((await context.Flow.UnlockAsync(password, "")).Success);
+        Assert.True((await context.Flow.UnlockAsync(password, context.Code)).Success);
+        Assert.False(context.Flow.HelloEnabled);
+    }
+
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("cancel")]
+    [InlineData("expiry")]
+    [InlineData("logout")]
+    [InlineData("enrollment")]
+    public async Task Late_Hello_result_cannot_publish_or_resume_access(string reason)
+    {
+        var device = new HelloDevice();
+        using var context = new Context(helloProvider: device);
+        using var cancellation = new CancellationTokenSource();
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (reason != "enrollment")
+        {
+            Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Code));
+            await context.Flow.LockAsync();
+        }
+        device.OnPrompt = () =>
+        {
+            entered.TrySetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+        };
+        var attempt = reason == "enrollment"
+            ? context.Flow.EnableHelloAsync(Context.Password, context.Code, cancellation.Token)
+            : context.Flow.UnlockWithHelloAsync(cancellation.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            Assert.False(await context.Flow.UnlockWithHelloAsync());
+            if (reason == "expiry") context.Now = context.Vault.LoginExpiresAt!.Value;
+            else if (reason == "cancel") cancellation.Cancel();
+            else if (reason == "logout") await context.Flow.LogoutAsync().WaitAsync(TimeSpan.FromSeconds(3));
+            else await context.Flow.LockAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        finally { release.Set(); }
+        Assert.False(await attempt);
+        Assert.False(context.Vault.IsVaultUnlocked);
+        Assert.Equal(AppFlowState.Unlock, context.Flow.FlowState);
+        Assert.Equal(reason is "lock" or "cancel", context.Flow.HelloEnabled);
+        Assert.All(device.Returned, key => Assert.Equal(new byte[32], key));
+        Assert.Equal(!context.Flow.HelloEnabled, device.Disposed);
+    }
+
+    [Fact]
+    public async Task Failed_device_verification_does_not_install_a_binding_or_end_the_login()
+    {
+        var device = new HelloDevice { OnPrompt = () => throw new CryptographicException() };
+        using var context = new Context(helloProvider: device);
+        await Assert.ThrowsAsync<CryptographicException>(() => context.Flow.EnableHelloAsync(Context.Password, context.Code));
+        Assert.True(device.Disposed);
+        Assert.False(context.Flow.HelloEnabled);
+        Assert.True(context.Vault.IsVaultUnlocked);
+        await context.Flow.LockAsync();
+        Assert.False(await context.Flow.UnlockWithHelloAsync());
+        Assert.True((await context.Flow.UnlockAsync(Context.Password, "")).Success);
+    }
+
+    private sealed class HelloDevice : IWindowsHelloProvider, IWindowsHelloSession
+    {
+        public int Created { get; private set; }
+        public bool Disposed { get; private set; }
+        public bool WrongKey { get; set; }
+        public Action? OnPrompt { get; set; }
+        public List<byte[]> Returned { get; } = [];
+
+        public IWindowsHelloSession CreateSession(CancellationToken cancellationToken)
+        {
+            Created++;
+            return this;
+        }
+
+        public byte[] Unseal(CancellationToken cancellationToken)
+        {
+            OnPrompt?.Invoke(); // Simulate a native operation that ignores cancellation.
+            var key = Enumerable.Repeat(WrongKey ? (byte)1 : (byte)2, 32).ToArray();
+            Returned.Add(key);
+            return key;
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+
+    [Theory]
+    [InlineData("table")]
+    [InlineData("windows")]
+    [InlineData("logout")]
+    public async Task Cancelling_the_caller_cannot_skip_queued_vault_revocation(string transition)
+    {
+        using var context = new Context();
+        using var cancellation = new CancellationTokenSource();
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var busy = context.Runner.RunAsync(() =>
+        {
+            entered.TrySetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+        });
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var previous = context.Flow.LifecycleVersion;
+        var closing = transition switch
+        {
+            "table" => context.Flow.LockTableAsync(cancellation.Token),
+            "windows" => context.Flow.LockAsync(cancellation.Token),
+            _ => context.Flow.LogoutAsync(cancellation.Token)
+        };
+        try
+        {
+            cancellation.Cancel();
+            Assert.False(context.Flow.IsCurrentUnlock(previous));
+            Assert.False(context.Flow.IsCurrentUnlock(context.Flow.LifecycleVersion));
+            Assert.False(closing.IsCompleted);
+        }
+        finally { release.Set(); }
+        await Task.WhenAll(busy, closing).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(context.Vault.IsVaultUnlocked);
+        Assert.Equal(transition != "logout", context.Vault.IsSignInSessionActive);
+        Assert.Throws<InvalidOperationException>(() => context.Vault.GetItems());
+    }
+
+    [Fact]
+    public async Task Table_lock_clears_clipboard_and_exits_editor_before_runner_completes()
+    {
+        var runner = new HoldFirstResultRunner(false);
+        var clipboard = new DeferredClipboard();
+        using var context = new Context(runner, clipboard);
+        var item = context.Vault.AddItem(new VaultItem { Title = "Test", Password = "synthetic-password" });
+        clipboard.Release.SetResult();
+        await context.Shell.CopyPasswordAsync(item.Id);
+        Assert.Equal("synthetic-password", clipboard.Value);
+        context.Shell.Navigate(AppRoute.ItemEditor);
+        context.Shell.Backup.BackupPassword = "synthetic-backup";
+        runner.HoldNextResult();
+        var locking = context.Shell.LockTableAsync(preserveCurrentRoute: true);
+        await runner.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            Assert.True(context.Shell.IsTableLocked);
+            Assert.Equal(AppRoute.Vault, context.Shell.CurrentRoute);
+            Assert.Empty(context.Shell.Backup.BackupPassword);
+            Assert.Null(clipboard.Value);
+            await context.Shell.LockCommand.ExecuteAsync(null);
+        }
+        finally { runner.Release.SetResult(); }
+        await locking;
+        Assert.Equal(AppFlowState.Unlock, context.Shell.FlowState);
+        Assert.False(context.Vault.IsVaultUnlocked);
+    }
+
+    [Fact]
+    public async Task Late_editor_data_is_discarded_after_lock_and_reunlock()
+    {
+        var runner = new HoldFirstResultRunner();
+        using var context = new Context(runner);
+        var item = context.Vault.AddItem(new VaultItem { Title = "Test", Password = "synthetic-password" });
+        var editing = context.Shell.GetItemForEditingAsync(item.Id);
+        await runner.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await context.Shell.LockTableAsync();
+        await context.Shell.UnlockAsync(Context.Password, "");
+        runner.Release.SetResult();
+        Assert.Null(await editing);
+        Assert.True(context.Vault.IsVaultUnlocked);
+        Assert.Equal(AppRoute.Vault, context.Shell.CurrentRoute);
+        Assert.False(context.Shell.IsStatusOpen);
+    }
+
+    [Fact]
+    public async Task Cancelled_read_cannot_return_a_secret_after_runner_completes()
+    {
+        var runner = new HoldFirstResultRunner(ignoreCancellationAfterRead: true);
+        using var context = new Context(runner);
+        using var cancellation = new CancellationTokenSource();
+        var item = context.Vault.AddItem(new VaultItem { Title = "Test", Password = "synthetic-password" });
+        var reading = context.Flow.GetPasswordAsync(item.Id, "", cancellation.Token);
+        await runner.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        cancellation.Cancel();
+        runner.Release.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+    }
+
+    [Fact]
+    public async Task Clipboard_unavailable_does_not_interrupt_logout_or_preserve_editor_state()
+    {
+        using var context = new Context(clipboard: new UnavailableClipboard());
+        context.Shell.Navigate(AppRoute.ItemEditor);
+        context.Shell.Backup.BackupPassword = "synthetic";
+        context.Flow.SetBrowserIntegrationEnabled(true);
+        await context.Shell.LogoutCommand.ExecuteAsync(null);
+        Assert.False(context.Vault.IsSignInSessionActive);
+        Assert.False(context.Vault.IsVaultUnlocked);
+        Assert.False(context.Flow.BrowserIntegrationEnabled);
+        Assert.Equal(AppFlowState.Unlock, context.Shell.FlowState);
+        Assert.Equal(AppRoute.Vault, context.Shell.CurrentRoute);
+        Assert.Empty(context.Shell.Backup.BackupPassword);
+    }
+
+    private sealed class UnavailableClipboard : ISensitiveClipboardService
+    {
+        public Task CopyAsync(string value, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException();
+        public Task ClearOwnedValueAsync(CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException();
+    }
+
     [Theory]
     [InlineData(false, "lock")]
     [InlineData(true, "lock")]
@@ -906,6 +1203,7 @@ public sealed class RecoveryAndActionFlowTests
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
         public TotpService Totp { get; } = new();
         public string Secret { get; }
+        public string Code => Totp.GetCurrentCode(Secret).Code;
         public string RecoveryKey { get; } = RecoveryKeyService.Generate();
         public VaultOperationRunner Runner { get; } = new();
         public Dialogs Dialogs { get; } = new();
@@ -914,12 +1212,12 @@ public sealed class RecoveryAndActionFlowTests
         public ShellViewModel Shell { get; }
 
         public Context(IVaultOperationRunner? operationRunner = null, ISensitiveClipboardService? clipboard = null,
-            Action<string>? stateWriteCheckpoint = null)
+            Action<string>? stateWriteCheckpoint = null, IWindowsHelloProvider? helloProvider = null)
         {
             Secret = Totp.GenerateSecret();
             Vault = new(new VaultStorageService(Directory, stateWriteCheckpoint), new EncryptionService(), Totp, utcNow: () => Now);
             Vault.InitializeNewVault(Password, Secret, Totp.GetCurrentCode(Secret).Code, RecoveryKey, true);
-            Flow = new(Vault, operationRunner ?? Runner, Totp);
+            Flow = new(Vault, operationRunner ?? Runner, Totp, helloProvider: helloProvider);
             var workspace = new VaultWorkspaceViewModel(Flow);
             var picker = new Picker();
             var mapper = new UserErrorMapper();
@@ -936,7 +1234,7 @@ public sealed class RecoveryAndActionFlowTests
         }
     }
 
-    private sealed class HoldFirstResultRunner(bool holdImmediately = true) : IVaultOperationRunner
+    private sealed class HoldFirstResultRunner(bool holdImmediately = true, bool ignoreCancellationAfterRead = false) : IVaultOperationRunner
     {
         private int first = holdImmediately ? 1 : 0;
         public void HoldNextResult() => Interlocked.Exchange(ref first, 1);
@@ -948,7 +1246,7 @@ public sealed class RecoveryAndActionFlowTests
             if (Interlocked.Exchange(ref first, 0) == 1)
             {
                 Completed.SetResult();
-                await Release.Task.WaitAsync(cancellationToken);
+                await Release.Task.WaitAsync(ignoreCancellationAfterRead ? CancellationToken.None : cancellationToken);
             }
             return result;
         }

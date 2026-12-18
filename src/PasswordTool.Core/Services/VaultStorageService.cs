@@ -36,9 +36,9 @@ public sealed class VaultStorageService
         this.stateWriteCheckpoint = stateWriteCheckpoint;
         ConfigPath = Path.Combine(AppDirectory, ".config");
         VaultPath = Path.Combine(AppDirectory, ".storage");
-        TrustedUnlockTokenPath = Path.Combine(AppDirectory, ".trusted-unlock");
         SnapshotsDirectory = Path.Combine(AppDirectory, ".snapshots");
         StateTransactionPath = Path.Combine(AppDirectory, ".state-transaction");
+        RemoveLegacyUnlockFile();
         RecoverInterruptedStateTransaction();
     }
 
@@ -47,8 +47,6 @@ public sealed class VaultStorageService
     public string ConfigPath { get; }
 
     public string VaultPath { get; }
-
-    public string TrustedUnlockTokenPath { get; }
 
     public string SnapshotsDirectory { get; }
 
@@ -62,7 +60,6 @@ public sealed class VaultStorageService
 
     public bool HasPartialStorage => HasConfig != HasVault;
 
-    public bool HasTrustedUnlockToken => File.Exists(TrustedUnlockTokenPath);
 
     public void SaveConfig(AppConfig config)
     {
@@ -87,29 +84,23 @@ public sealed class VaultStorageService
         return DeserializeConfig(ReadBoundedTextFile(ConfigPath, MaxMetadataFileBytes));
     }
 
-    public void SaveTrustedUnlockToken(TrustedUnlockToken token)
+    // Retry on every startup, including portable installs. Never read legacy credentials.
+    private void RemoveLegacyUnlockFile()
     {
-        ArgumentNullException.ThrowIfNull(token);
-        EnsureStorageDirectory();
-        WriteProtectedText(TrustedUnlockTokenPath, JsonSerializer.Serialize(token, JsonOptions));
-    }
-
-    public TrustedUnlockToken LoadTrustedUnlockToken()
-    {
-        if (!File.Exists(TrustedUnlockTokenPath))
+        var path = Path.Combine(AppDirectory, ".trusted-unlock");
+        try
         {
-            throw new FileNotFoundException("PasswordTool trusted unlock token was not found.", TrustedUnlockTokenPath);
+            if (!File.Exists(path)) return;
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0) return;
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            File.Delete(path);
         }
-
-        var token = JsonSerializer.Deserialize<TrustedUnlockToken>(ReadBoundedTextFile(TrustedUnlockTokenPath, MaxMetadataFileBytes), JsonOptions);
-        return token ?? throw new InvalidOperationException("PasswordTool trusted unlock token is empty or invalid.");
-    }
-
-    public void DeleteTrustedUnlockToken()
-    {
-        if (!File.Exists(TrustedUnlockTokenPath)) return;
-        TryClearProtectedAttributes(TrustedUnlockTokenPath);
-        File.Delete(TrustedUnlockTokenPath);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Legacy unlock file cleanup failed. Will retry at next startup.");
+        }
     }
 
     public void SaveVaultPayload(string encryptedVaultJson)
@@ -186,11 +177,7 @@ public sealed class VaultStorageService
         _ = DeserializeConfig(configJson);
         var vaultJson = ReadBoundedTextFile(vaultPath, MaxVaultFileBytes);
         ValidateVaultPayload(vaultJson);
-        SaveRawState(configJson, vaultJson, createSnapshot: true, verifyStagedState, () =>
-        {
-            beforeCommit?.Invoke();
-            DeleteTrustedUnlockToken();
-        });
+        SaveRawState(configJson, vaultJson, createSnapshot: true, verifyStagedState, beforeCommit);
     }
 
     private void SaveRawState(string configJson, string vaultJson, bool createSnapshot,

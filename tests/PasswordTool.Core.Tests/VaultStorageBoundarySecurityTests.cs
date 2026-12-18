@@ -8,25 +8,17 @@ public sealed class VaultStorageBoundarySecurityTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "PasswordTool.StorageBoundaries", Guid.NewGuid().ToString("N"));
 
-    [Theory]
-    [InlineData(".config")]
-    [InlineData(".trusted-unlock")]
-    public void Oversized_metadata_is_rejected_without_altering_the_file(string name)
+    [Fact]
+    public void Oversized_metadata_is_rejected_without_altering_the_file()
     {
         var storage = new VaultStorageService(directory);
         Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, name);
+        var path = storage.ConfigPath;
         var bytes = new byte[VaultStorageService.MaxMetadataFileBytes + 1];
         File.WriteAllBytes(path, bytes);
-        Assert.Throws<InvalidDataException>(() =>
-        {
-            if (name == ".config") _ = storage.LoadConfig(); else _ = storage.LoadTrustedUnlockToken();
-        });
+        Assert.Throws<InvalidDataException>(() => storage.LoadConfig());
         Assert.Equal(bytes.LongLength, new FileInfo(path).Length);
-        Assert.Throws<InvalidDataException>(() =>
-        {
-            if (name == ".config") storage.SaveConfig(new AppConfig()); else storage.SaveTrustedUnlockToken(new TrustedUnlockToken());
-        });
+        Assert.Throws<InvalidDataException>(() => storage.SaveConfig(new AppConfig()));
         Assert.Equal(bytes.LongLength, new FileInfo(path).Length);
     }
 

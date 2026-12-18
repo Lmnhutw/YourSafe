@@ -77,6 +77,7 @@ public sealed class VaultGroupMigrationTests : IDisposable
         Assert.True(vault.TryUnlockMasterPassword(Password, out _));
         var invalid = Code(secret) == "000000" ? "111111" : "000000";
         Assert.False(vault.VerifyTotpForSession(invalid));
+        Assert.True(vault.TryUnlockMasterPassword(Password, out _));
         Assert.Equal(originalPayload, storage.LoadVaultPayload());
         Assert.True(vault.VerifyTotpForSession(Code(secret)));
         Assert.Equal(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(ReadData(storage)));
@@ -118,8 +119,11 @@ public sealed class VaultGroupMigrationTests : IDisposable
         Assert.True(vault.TryUnlockMasterPassword(Password, out _));
         fail = true;
         Assert.Throws<IOException>(() => vault.VerifyTotpForSession(Code(secret)));
-        Assert.Equal(group.Id, Assert.Single(vault.GetGroups()).Id);
-        Assert.Equal(group.Id, Assert.Single(vault.GetItems()).GroupId);
+        Assert.False(vault.IsSignInSessionActive);
+        Assert.Throws<InvalidOperationException>(() => vault.GetItems());
+        var preserved = ReadData(storage);
+        Assert.Equal(group.Id, Assert.Single(preserved.Groups).Id);
+        Assert.Equal(group.Id, Assert.Single(preserved.Items).GroupId);
         Assert.Equal(payload, storage.LoadVaultPayload());
         Assert.Equal(config, File.ReadAllText(storage.ConfigPath));
         fail = false;
@@ -149,7 +153,7 @@ public sealed class VaultGroupMigrationTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Migration_also_runs_after_trusted_sign_in_and_active_session_reunlock(bool trusted)
+    public void Migration_also_runs_after_fresh_sign_in_and_active_session_reunlock(bool freshSignIn)
     {
         var storage = new VaultStorageService(directory);
         var secret = totp.GenerateSecret();
@@ -158,10 +162,11 @@ public sealed class VaultGroupMigrationTests : IDisposable
         var group = vault.AddGroup("Ungrouped");
         vault.AddItem(new VaultItem { Title = "Preserved", Password = "synthetic password", GroupId = group.Id });
         WriteLegacy(storage, 2);
-        if (trusted)
+        if (freshSignIn)
         {
             vault.ClearSession();
-            Assert.True(vault.TryUnlockWithGoogleAuthenticator(Code(secret), out var error), error);
+            Assert.True(vault.TryUnlockMasterPassword(Password, out var error), error);
+            Assert.True(vault.VerifyTotpForSession(Code(secret)));
         }
         else
         {

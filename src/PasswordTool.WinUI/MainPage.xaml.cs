@@ -31,7 +31,6 @@ public sealed partial class MainPage : Page
     private readonly PasswordTool.Core.Services.PasswordGeneratorService passwordGenerator = App.Services.GetRequiredService<PasswordTool.Core.Services.PasswordGeneratorService>();
     private long toolGenerationVersion;
     private long toolGeneratedLifecycleVersion;
-    private int lifecycleLockInProgress;
     private Guid? editingItemId;
     private TotpConfiguration? draftTotp;
     private bool recoveryWizardInProgress;
@@ -67,16 +66,8 @@ public sealed partial class MainPage : Page
             UpdateVaultLockStatus();
             if (ViewModel.FlowState == AppFlowState.Unlocked && ViewModel.IsSignedIn && !ViewModel.IsVaultSessionActive)
             {
-                if (Interlocked.Exchange(ref lifecycleLockInProgress, 1) != 0) return;
-                try
-                {
-                    App.Services.GetRequiredService<DialogLifetime>().DismissAll();
-                    ClearEditor();
-                    ViewModel.Navigate(AppRoute.Vault);
-                    ApplyRoute(AppRoute.Vault);
-                    await ViewModel.LockTableAsync();
-                }
-                finally { Interlocked.Exchange(ref lifecycleLockInProgress, 0); }
+                // The shell invalidates the session and clears sensitive controls before its first await.
+                await ViewModel.LockTableAsync();
             }
             else if (ViewModel.FlowState == AppFlowState.SaveRecoveryKey && !ViewModel.IsVaultSessionActive)
                 SystemLockMonitor_LockRequired(this, EventArgs.Empty);
@@ -331,10 +322,6 @@ public sealed partial class MainPage : Page
                 await ViewModel.UnlockTableAsync();
                 return;
             }
-            App.Services.GetRequiredService<DialogLifetime>().DismissAll();
-            ClearEditor();
-            ClearSettingsInputs();
-            ClearBackupInputs();
             var locking = ViewModel.LockTableAsync();
             var version = ViewModel.LifecycleVersion;
             await locking;
@@ -370,6 +357,7 @@ public sealed partial class MainPage : Page
 
     private void UpdateVaultLockStatus()
     {
+        UpdateHelloControls();
         var locked = ViewModel.IsTableLocked;
         var status = locked ? "Vault locked" : "Vault unlocked";
         if (VaultLockStatus.Text != status) VaultLockStatus.Text = status;
@@ -386,7 +374,8 @@ public sealed partial class MainPage : Page
         else
         {
             VaultLockHint.Text = ViewModel.IsTableLocked
-                ? "Your vault is locked. Enter your Master Password to view or edit saved items."
+                ? ViewModel.HelloEnabled ? "Use Windows Hello or your Master Password to unlock."
+                    : "Your vault is locked. Enter your Master Password to view or edit saved items."
                 : string.Empty;
         }
         EditorLockWarning.IsOpen = ViewModel.CurrentRoute == AppRoute.ItemEditor && remaining is { TotalSeconds: <= 15 };
@@ -999,30 +988,28 @@ public sealed partial class MainPage : Page
     {
         DispatcherQueue.TryEnqueue(async () =>
         {
-            if (Interlocked.Exchange(ref lifecycleLockInProgress, 1) != 0) return;
+            // A Windows lock must supersede a pending table timeout. SystemLockMonitor coalesces repeats.
             try
             {
                 var wasFirstLaunch = ViewModel.FlowState is AppFlowState.FirstLaunch or AppFlowState.CreateMasterPassword or AppFlowState.SetupAuthenticator
                     || ViewModel.FlowState == AppFlowState.Recover && !ViewModel.HasPartialStorage;
                 var wasPartialStorage = ViewModel.FlowState == AppFlowState.Recover && ViewModel.HasPartialStorage;
-                App.Services.GetRequiredService<DialogLifetime>().DismissAll();
                 var locking = ViewModel.LockCommand.ExecuteAsync(null);
                 var version = ViewModel.LifecycleVersion;
+                // A verification dialog may be open while the shell is already in Unlock.
+                App.Services.GetRequiredService<DialogLifetime>().DismissAll();
+                MasterPasswordInput.Password = string.Empty;
+                ClearFirstLaunchInputs();
                 await locking;
                 if (version != ViewModel.LifecycleVersion) return;
                 if (wasFirstLaunch) ViewModel.CancelFirstLaunchStep();
                 else if (wasPartialStorage) ViewModel.BeginRecovery();
-                ClearEditor();
-                ClearSettingsInputs();
-                ClearBackupInputs();
-                ClearFirstLaunchInputs();
                 ApplyShellState();
                 MasterPasswordInput.Focus(FocusState.Programmatic);
             }
             finally
             {
-                systemLockMonitor.Start();
-                Interlocked.Exchange(ref lifecycleLockInProgress, 0);
+                if (IsLoaded) systemLockMonitor.Start();
             }
         });
     }
@@ -1030,8 +1017,21 @@ public sealed partial class MainPage : Page
     private void ApplyShellState()
     {
         UpdateVaultLockButton();
-        if (ViewModel.FlowState != AppFlowState.Unlocked) ResetToolGenerator();
-        if (ViewModel.FlowState != AppFlowState.Unlocked) CloseTotpPanel();
+        if (ViewModel.FlowState != AppFlowState.Unlocked)
+        {
+            ResetToolGenerator();
+            CloseTotpPanel();
+            HashVerifyPassword.Password = string.Empty;
+            HashVerifyStored.Text = HashInspectStored.Text = string.Empty;
+            inspectedToolHash = null;
+            ViewModel.HashTool.Inspection = null;
+            ViewModel.HashTool.ErrorMessage = string.Empty;
+            HashInspectionComponents.ItemsSource = HashInspectionFacts.ItemsSource = null;
+            HashInspectionText.Text = string.Empty;
+            HashInspectionResults.Visibility = Visibility.Collapsed;
+            HashErrorInfoBar.IsOpen = false;
+            ResetHashVerification();
+        }
         if (ViewModel.IsTableLocked)
         {
             ClearEditor();
@@ -1066,9 +1066,11 @@ public sealed partial class MainPage : Page
         AuthenticationContent.Spacing = setupStep > 0 ? 0 : 16;
         UnlockPanel.Visibility = Visibility.Collapsed;
         UnlockHeading.Text = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
-        UnlockDescription.Text = ViewModel.IsSignedIn
-            ? "Enter your Master Password to unlock your local vault."
-            : "Enter your Master Password to unlock your local vault. Authenticator verification follows if enabled.";
+        UnlockDescription.Text = ViewModel.HelloEnabled
+            ? "Use Windows Hello or your Master Password to unlock your local vault."
+            : ViewModel.IsSignedIn
+                ? "Enter your Master Password to unlock your local vault."
+                : "Enter your Master Password, then verify your Authenticator code.";
         UnlockButton.Content = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UnlockButton, ViewModel.IsSignedIn ? "Unlock vault" : "Sign in");
 
@@ -1258,7 +1260,8 @@ public sealed partial class MainPage : Page
 
     private async Task OpenNewEditorAsync()
     {
-        if (!await ViewModel.BeginAddItemAsync()) return;
+        if (!await ViewModel.BeginAddItemAsync() || ViewModel.CurrentRoute != AppRoute.ItemEditor
+            || !ViewModel.IsCurrentNormalUnlock(ViewModel.LifecycleVersion)) return;
         ClearEditor();
         editorBaseline = ReadEditorInput();
         ApplyRoute(AppRoute.ItemEditor);
@@ -1402,8 +1405,9 @@ public sealed partial class MainPage : Page
         if (ViewModel.CurrentRoute == AppRoute.ItemEditor) return;
         var version = ViewModel.LifecycleVersion;
         var route = ViewModel.CurrentRoute;
+        var revision = editorRevision;
         var item = await ViewModel.GetItemForEditingAsync(itemId);
-        if (item is null || !ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != route) return;
+        if (item is null || revision != editorRevision || !ViewModel.IsCurrentUnlock(version) || ViewModel.CurrentRoute != route) return;
 
         ResetEditorValidation();
         editingItemId = duplicate ? null : item.Id;
@@ -1571,14 +1575,15 @@ public sealed partial class MainPage : Page
     private async Task SaveEditorAsync()
     {
         var version = ViewModel.LifecycleVersion;
-        if (!IsCurrentEditor(version, editorRevision) || ViewModel.IsSavingItem || confirmingEditorDiscard) return;
+        var revision = editorRevision;
+        if (!IsCurrentEditor(version, revision) || ViewModel.IsSavingItem || confirmingEditorDiscard) return;
         editorValidationAttempted = true;
         if (!ValidateEditor(focusFirstError: true)) return;
         var input = ReadEditorInput();
         var refreshIcon = !input.HideUrl && (input.Id is null || editorBaseline is null || editorBaseline.HideUrl
             || !string.Equals(input.Url.Trim(), editorBaseline.Url.Trim(), StringComparison.Ordinal));
         var saved = await ViewModel.SaveItemAsync(input);
-        if (!saved || !ViewModel.IsCurrentUnlock(version)) return;
+        if (!saved || revision != editorRevision || !ViewModel.IsCurrentUnlock(version)) return;
         if (refreshIcon && appearance.Settings.DownloadWebsiteIcons) siteIcons.QueueRefresh(input.Url);
         ClearEditor();
         ApplyRoute(AppRoute.Vault);
@@ -1692,17 +1697,19 @@ public sealed partial class MainPage : Page
         if (ViewModel.IsSavingItem || confirmingEditorDiscard) return false;
         if (editorBaseline == ReadEditorInput()) return true;
         var version = ViewModel.LifecycleVersion;
+        var revision = editorRevision;
         confirmingEditorDiscard = true;
         try
         {
             return await dialogs.ConfirmAsync("Discard changes?", "Your changes have not been saved. Discard them and leave this item?", "Discard")
-                && ViewModel.IsCurrentUnlock(version);
+                && IsCurrentEditor(version, revision);
         }
-        finally { confirmingEditorDiscard = false; }
+        finally { if (revision == editorRevision) confirmingEditorDiscard = false; }
     }
 
     private void ClearEditor()
     {
+        confirmingEditorDiscard = false;
         ResetEditorInteractions();
         ResetEditorValidation();
         editorBaseline = null;
@@ -1735,6 +1742,7 @@ public sealed partial class MainPage : Page
 
     private void ClearSettingsInputs()
     {
+        SetHelloMessage(string.Empty);
         settingsSecurityDialog?.Cancel();
         ViewModel.Settings.SecuritySettingsPasswordError = string.Empty;
         ClearMasterPasswordForm();

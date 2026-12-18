@@ -1,25 +1,24 @@
 using System.Security.Cryptography;
-using System.Text;
-using System.ComponentModel;
 using OtpNet;
 using PasswordTool.Core.Models;
 
 namespace PasswordTool.Core.Services;
 
-public sealed class VaultService : IDisposable
+public sealed partial class VaultService : IDisposable
 {
     public const int TrashRetentionDays = 30;
 
     private readonly EncryptionService encryptionService;
     private readonly MasterPasswordService masterPasswordService;
     private readonly TotpService totpService;
-    private readonly TrustedUnlockTokenService trustedUnlockTokenService;
     private readonly VaultBackupService backupService;
     private readonly VaultCsvImportService csvImportService;
     private readonly PasswordGeneratorService passwordGeneratorService;
     private readonly VaultStorageService storageService;
     private readonly Func<DateTimeOffset> utcNow;
 
+    private sealed record PendingLogin(byte[] Key, string Secret, AppConfig Config, DateTimeOffset ExpiresAt);
+    private PendingLogin? pendingLogin;
     private byte[]? encryptionKey;
     private string? totpSecretBase32;
     private VaultData? vaultData;
@@ -44,14 +43,12 @@ public sealed class VaultService : IDisposable
         VaultStorageService storageService,
         EncryptionService encryptionService,
         TotpService totpService,
-        TrustedUnlockTokenService? trustedUnlockTokenService = null,
         Func<DateTimeOffset>? utcNow = null,
         VaultCsvImportService? csvImportService = null)
     {
         this.storageService = storageService;
         this.encryptionService = encryptionService;
         this.totpService = totpService;
-        this.trustedUnlockTokenService = trustedUnlockTokenService ?? new TrustedUnlockTokenService();
         backupService = new VaultBackupService(encryptionService);
         this.csvImportService = csvImportService ?? new VaultCsvImportService(totpService);
         passwordGeneratorService = new PasswordGeneratorService();
@@ -69,7 +66,6 @@ public sealed class VaultService : IDisposable
 
     public string VaultPath => storageService.VaultPath;
 
-    public string TrustedUnlockTokenPath => storageService.TrustedUnlockTokenPath;
 
     public bool IsSignInSessionActive => signInSessionExpiresAt is { } expiresAt && expiresAt > utcNow();
     public DateTimeOffset? LoginExpiresAt => signInSessionExpiresAt;
@@ -92,7 +88,9 @@ public sealed class VaultService : IDisposable
     {
         var now = utcNow();
         if (signInSessionExpiresAt is { } login && now >= login) ClearSession();
-        else if (vaultExpiresAt is { } vault && now >= vault) LockVault();
+        else if ((vaultExpiresAt is { } vault && now >= vault) ||
+                 (pendingLogin is { } pending && now >= pending.ExpiresAt))
+            LockVault();
     }
 
     private void BeginVaultDeadline()
@@ -148,6 +146,7 @@ public sealed class VaultService : IDisposable
             config.UpdatedAt = utcNow();
             EnsureOpen(allowRecoverySetup: true);
             SaveRecoveryState(config, payload, masterPassword, recoveryKey, key, totpSecretBase32!, requireOpen: true);
+            DisableHello();
             if (migratedKey.Length > 0)
             {
                 CryptographicOperations.ZeroMemory(encryptionKey!);
@@ -155,7 +154,6 @@ public sealed class VaultService : IDisposable
                 migratedKey = [];
                 encryptionUsesEnvelope = true;
             }
-            TryDeleteTrustedUnlockToken();
             recoveryKeyRequired = false;
         }
         catch
@@ -227,7 +225,6 @@ public sealed class VaultService : IDisposable
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             SaveRecoveryState(config, payload, request.NewMasterPassword, request.NewRecoveryKey, key, request.NewTotpSecretBase32, canCommit: canCommit);
-            TryDeleteTrustedUnlockToken();
             ClearSession();
         }
         finally { CryptographicOperations.ZeroMemory(key); }
@@ -274,37 +271,7 @@ public sealed class VaultService : IDisposable
         get
         {
             ThrowIfDisposed();
-            return !string.IsNullOrWhiteSpace(totpSecretBase32);
-        }
-    }
-
-    public bool CanUnlockWithGoogleAuthenticatorToken
-    {
-        get
-        {
-            ThrowIfDisposed();
-
-            try
-            {
-                var config = storageService.LoadConfig();
-                if (config.Version is < 3 or > 4 || config.MasterKeySlot is null || string.IsNullOrWhiteSpace(config.EncryptedTotpSecret) || !storageService.HasTrustedUnlockToken)
-                {
-                    return false;
-                }
-
-                var token = storageService.LoadTrustedUnlockToken();
-                return trustedUnlockTokenService.IsTokenUsable(token, ComputeConfigFingerprint(config), utcNow());
-            }
-            catch (Exception ex) when (ex is IOException
-                or UnauthorizedAccessException
-                or InvalidOperationException
-                or CryptographicException
-                or FormatException
-                or System.Text.Json.JsonException
-                or PlatformNotSupportedException)
-            {
-                return false;
-            }
+            return pendingLogin is not null || !string.IsNullOrWhiteSpace(totpSecretBase32);
         }
     }
 
@@ -394,7 +361,6 @@ public sealed class VaultService : IDisposable
             isVaultOpen = true;
             signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
             BeginVaultDeadline();
-            SaveTrustedUnlockToken(config);
         }
         finally { if (vaultKey.Length > 0) CryptographicOperations.ZeroMemory(vaultKey); }
     }
@@ -482,7 +448,6 @@ public sealed class VaultService : IDisposable
             isVaultOpen = true;
             signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
             BeginVaultDeadline();
-            SaveTrustedUnlockToken(config);
         }
         finally { if (vaultKey.Length > 0) CryptographicOperations.ZeroMemory(vaultKey); }
     }
@@ -496,18 +461,7 @@ public sealed class VaultService : IDisposable
     public bool ValidateMasterPassword(string masterPassword)
     {
         ThrowIfDisposed();
-        byte[] key = [];
-        try
-        {
-            var config = storageService.LoadConfig();
-            if (!masterPasswordService.TryUnlockConfig(masterPassword, config, out key, out _)) return false;
-            var payload = storageService.LoadVaultPayload();
-            _ = config.Version >= 3
-                ? encryptionService.DecryptObject<VaultData>(payload, key, MasterPasswordService.VaultContext)
-                : encryptionService.DecryptObject<VaultData>(payload, key);
-            return true;
-        }
-        finally { if (key.Length > 0) CryptographicOperations.ZeroMemory(key); }
+        return masterPasswordService.VerifySignInPassword(masterPassword, storageService.LoadConfig());
     }
 
     public VaultUnlockResult UnlockWithMasterPassword(string masterPassword)
@@ -523,13 +477,8 @@ public sealed class VaultService : IDisposable
             if (!masterPasswordService.TryUnlockConfig(masterPassword, config, out unlockedKey, out var decryptedTotpSecret))
                 return new VaultUnlockResult(VaultUnlockStatus.Failed, "The Master Password is incorrect. Please try again.");
 
-            var encryptedVaultJson = storageService.LoadVaultPayload();
-            var decryptedVault = config.Version >= 3
-                ? encryptionService.DecryptObject<VaultData>(encryptedVaultJson, unlockedKey, MasterPasswordService.VaultContext)
-                : encryptionService.DecryptObject<VaultData>(encryptedVaultJson, unlockedKey);
-            decryptedVault.Items ??= [];
-            NormalizeItems(decryptedVault.Items, utcNow(), normalizePasswordDates: false);
-            NormalizeGroups(decryptedVault, utcNow());
+            if (string.IsNullOrWhiteSpace(decryptedTotpSecret))
+                return new VaultUnlockResult(VaultUnlockStatus.Failed, "A sign-in Authenticator is required.");
 
             var status = VaultUnlockStatus.Unlocked;
             var message = string.Empty;
@@ -539,25 +488,21 @@ public sealed class VaultService : IDisposable
                 message = "Save a Recovery Key after sign-in to finish the security upgrade.";
             }
 
-            encryptionKey = unlockedKey;
-            unlockedKey = null;
-            encryptionUsesEnvelope = config.Version >= 3;
-            masterPasswordAuthenticated = true;
-            recoveryKeyRequired = config.RecoveryKeySlot is null;
-            totpSecretBase32 = string.IsNullOrWhiteSpace(decryptedTotpSecret) ? null : decryptedTotpSecret;
-            vaultData = decryptedVault;
-            isVaultOpen = true;
-            if (signedIn) BeginVaultDeadline();
-            if (signedIn && !IsSignInSessionActive)
+            if (!signedIn)
             {
-                ClearSession();
-                return new VaultUnlockResult(VaultUnlockStatus.Failed, "The sign-in session expired. Sign in again.");
+                // Desktop submits both factors in one serialized operation. Never cache vault data here.
+                pendingLogin = new PendingLogin(unlockedKey, decryptedTotpSecret, config, utcNow().AddMinutes(1));
+                unlockedKey = null;
             }
-            if (signedIn && !recoveryKeyRequired)
+            else
             {
-                EnsureOpen();
-                if (vaultData.Version < 3) SaveVault();
-                PurgeExpiredTrash();
+                if (!IsSignInSessionActive)
+                {
+                    ClearSession();
+                    return new VaultUnlockResult(VaultUnlockStatus.Failed, "The sign-in session expired. Sign in again.");
+                }
+                OpenAuthenticatedVault(config, unlockedKey, decryptedTotpSecret, newLogin: false);
+                unlockedKey = null;
             }
             return new VaultUnlockResult(status, message);
         }
@@ -570,123 +515,92 @@ public sealed class VaultService : IDisposable
         }
         finally { if (unlockedKey is { Length: > 0 }) CryptographicOperations.ZeroMemory(unlockedKey); }
     }
-    public bool TryUnlockWithGoogleAuthenticator(string code, out string errorMessage)
+
+    public bool VerifyTotpForSession(string code)
+        => VerifyTotpForSession(code, CancellationToken.None);
+
+    internal bool VerifyTotpForSession(string code, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        ClearSession();
-        errorMessage = string.Empty;
-        byte[]? trustedKey = null;
-        byte[]? trustedAuthenticatorSecret = null;
-        if (string.IsNullOrWhiteSpace(code))
+        CheckExpiration();
+        if (pendingLogin is not { } pending)
         {
-            errorMessage = "Google Authenticator code is required.";
-            return false;
-        }
-
-        try
-        {
-            var config = storageService.LoadConfig();
-            if (config.Version is < 3 or > 4 || config.MasterKeySlot is null)
-            {
-                errorMessage = "Enter the Master Password once to upgrade this vault before using trusted unlock.";
-                return false;
-            }
-            if (string.IsNullOrWhiteSpace(config.EncryptedTotpSecret) || !storageService.HasTrustedUnlockToken)
-            {
-                errorMessage = "Enter the Master Password to create a 1-day Google Authenticator login token.";
-                return false;
-            }
-
-            var fingerprint = ComputeConfigFingerprint(config);
-            var token = storageService.LoadTrustedUnlockToken();
-            if (!trustedUnlockTokenService.TryUnprotectAuthenticatorSecret(token, fingerprint, utcNow(),
-                out trustedAuthenticatorSecret, out errorMessage))
-            {
-                TryDeleteTrustedUnlockToken();
-                return false;
-            }
-            if (!totpService.VerifyCode(trustedAuthenticatorSecret, code))
-            {
-                errorMessage = "Invalid Google Authenticator code.";
-                return false;
-            }
-            if (!trustedUnlockTokenService.TryUnprotectVaultKey(token, fingerprint, utcNow(), out trustedKey, out errorMessage))
-            {
-                TryDeleteTrustedUnlockToken();
-                return false;
-            }
-
-            var decryptedTotpSecret = encryptionService.DecryptString(config.EncryptedTotpSecret, trustedKey,
-                MasterPasswordService.TotpSecretContext);
-            var decryptedVault = encryptionService.DecryptObject<VaultData>(storageService.LoadVaultPayload(), trustedKey,
-                MasterPasswordService.VaultContext);
-            decryptedVault.Items ??= [];
-            NormalizeItems(decryptedVault.Items, utcNow(), normalizePasswordDates: false);
-            NormalizeGroups(decryptedVault, utcNow());
-
-            encryptionKey = trustedKey;
-            trustedKey = null;
-            encryptionUsesEnvelope = true;
-            totpSecretBase32 = decryptedTotpSecret;
-            recoveryKeyRequired = config.RecoveryKeySlot is null;
-            vaultData = decryptedVault;
-            isVaultOpen = true;
-            signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
-            BeginVaultDeadline();
-            if (!recoveryKeyRequired)
-            {
-                if (vaultData.Version < 3) SaveVault();
-                PurgeExpiredTrash();
-            }
+            EnsureOpen(allowRecoverySetup: true);
+            if (!totpService.VerifyCode(totpSecretBase32!, code)) return false;
+            CompleteVaultMaintenance();
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-            or CryptographicException or FormatException or System.Text.Json.JsonException)
+
+        pendingLogin = null;
+        var completed = false;
+        try
         {
-            ClearSession();
-            errorMessage = "Google Authenticator login could not open PasswordTool storage. Enter the Master Password to create a new 1-day token.";
-            return false;
+            if (!totpService.VerifyCode(pending.Secret, code) || utcNow() >= pending.ExpiresAt)
+                return false;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = storageService.LoadConfig();
+            if (current.Version != pending.Config.Version ||
+                current.CredentialRevision != pending.Config.CredentialRevision ||
+                current.MasterKeySlot?.WrappedVaultKey != pending.Config.MasterKeySlot?.WrappedVaultKey ||
+                current.EncryptedTotpSecret != pending.Config.EncryptedTotpSecret)
+                return false;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            OpenAuthenticatedVault(current, pending.Key, pending.Secret, newLogin: true);
+            completed = true;
+            return true;
         }
         finally
         {
-            if (trustedKey is { Length: > 0 }) CryptographicOperations.ZeroMemory(trustedKey);
-            if (trustedAuthenticatorSecret is { Length: > 0 }) CryptographicOperations.ZeroMemory(trustedAuthenticatorSecret);
+            if (!completed)
+            {
+                CryptographicOperations.ZeroMemory(pending.Key);
+                ClearSession();
+            }
         }
     }
-    public bool VerifyTotpForSession(string code)
+
+    private void OpenAuthenticatedVault(AppConfig config, byte[] key, string secret, bool newLogin, bool viaHello = false)
     {
-        ThrowIfDisposed();
-        CheckExpiration();
-        EnsureMasterPasswordUnlocked();
+        if (newLogin) DisableHello();
+        var payload = storageService.LoadVaultPayload();
+        var data = config.Version >= 3
+            ? encryptionService.DecryptObject<VaultData>(payload, key, MasterPasswordService.VaultContext)
+            : encryptionService.DecryptObject<VaultData>(payload, key);
+        data.Items ??= [];
+        NormalizeItems(data.Items, utcNow(), normalizePasswordDates: false);
+        NormalizeGroups(data, utcNow());
 
-        if (totpSecretBase32 is null)
+        if (!newLogin && !IsSignInSessionActive)
         {
-            return false;
+            ClearSession();
+            throw new InvalidOperationException("The sign-in session expired. Sign in again.");
         }
 
-        if (!totpService.VerifyCode(totpSecretBase32!, code))
-        {
-            return false;
-        }
-
-        CheckExpiration();
-        EnsureMasterPasswordUnlocked();
-        var signedIn = signInSessionExpiresAt is not null;
+        encryptionKey = key;
+        encryptionUsesEnvelope = config.Version >= 3;
+        masterPasswordAuthenticated = !viaHello;
+        recoveryKeyRequired = config.RecoveryKeySlot is null;
+        totpSecretBase32 = secret;
+        vaultData = data;
         isVaultOpen = true;
-        if (!signedIn)
+        if (newLogin)
             signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
-        if (vaultExpiresAt is null) BeginVaultDeadline();
-        if (!signedIn && masterPasswordAuthenticated && !recoveryKeyRequired)
-            SaveTrustedUnlockToken(storageService.LoadConfig());
+        BeginVaultDeadline();
         CheckExpiration();
         EnsureMasterPasswordUnlocked();
+        CompleteVaultMaintenance();
+    }
+
+    private void CompleteVaultMaintenance()
+    {
         if (!recoveryKeyRequired)
         {
             EnsureOpen();
             if (vaultData!.Version < 3) SaveVault();
             PurgeExpiredTrash();
         }
-        return true;
     }
 
     public bool ValidateAuthenticatorSetup(string secret, string code) =>
@@ -807,8 +721,7 @@ public sealed class VaultService : IDisposable
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             SaveSessionConfig(config);
-            TryDeleteTrustedUnlockToken();
-            SaveTrustedUnlockToken(config);
+            DisableHello();
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException
@@ -886,9 +799,8 @@ public sealed class VaultService : IDisposable
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             SaveSessionConfig(config);
+            DisableHello();
             totpSecretBase32 = newTotpSecretBase32;
-            TryDeleteTrustedUnlockToken();
-            SaveTrustedUnlockToken(config);
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException
@@ -1555,11 +1467,18 @@ public sealed class VaultService : IDisposable
     {
         LockVault();
         signInSessionExpiresAt = null;
+        DisableHello();
     }
 
     public void LockVault()
     {
         Interlocked.Increment(ref mutationVersion);
+        if (pendingLogin is { } pending)
+        {
+            CryptographicOperations.ZeroMemory(pending.Key);
+            pendingLogin = null;
+        }
+
         if (encryptionKey is { Length: > 0 })
         {
             CryptographicOperations.ZeroMemory(encryptionKey);
@@ -1690,52 +1609,6 @@ public sealed class VaultService : IDisposable
         }
     }
 
-    private void SaveTrustedUnlockToken(AppConfig config)
-    {
-        if (!encryptionUsesEnvelope || encryptionKey is null || string.IsNullOrWhiteSpace(totpSecretBase32)
-            || config.Version < 3 || config.MasterKeySlot is null)
-            return;
-
-        try
-        {
-            var now = utcNow();
-            var token = trustedUnlockTokenService.CreateToken(encryptionKey, totpSecretBase32,
-                ComputeConfigFingerprint(config), now, now.AddDays(1));
-            storageService.SaveTrustedUnlockToken(token);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
-            or CryptographicException or InvalidOperationException or NotSupportedException or Win32Exception)
-        {
-            TryDeleteTrustedUnlockToken();
-        }
-    }
-    private void TryDeleteTrustedUnlockToken()
-    {
-        try
-        {
-            storageService.DeleteTrustedUnlockToken();
-        }
-        catch (Exception ex) when (ex is IOException
-            or UnauthorizedAccessException
-            or ArgumentException
-            or NotSupportedException)
-        {
-        }
-    }
-
-    internal static byte[] ComputeConfigFingerprint(AppConfig config)
-    {
-        var slot = config.MasterKeySlot ?? throw new InvalidOperationException("The Master Password key slot is missing.");
-        var fingerprintInput = string.Join('\n',
-            config.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            slot.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), slot.WrapAlgorithm,
-            slot.KdfAlgorithm, slot.KdfIterations.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            slot.KdfMemorySizeKb.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            slot.KdfParallelism.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            slot.KeySizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture), slot.SaltBase64,
-            slot.WrappedVaultKey, config.EncryptedTotpSecret, config.CredentialRevision.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        return SHA256.HashData(Encoding.UTF8.GetBytes(fingerprintInput));
-    }
     private VaultItem FindItem(Guid id)
     {
         return vaultData!.Items.FirstOrDefault(item => item.Id == id && !item.IsDeleted)

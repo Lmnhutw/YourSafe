@@ -168,7 +168,8 @@ The [password lifecycle diagram](docs/diagrams/README.md#password-lifecycle-and-
 | State or action | Behavior |
 | --- | --- |
 | **Sign in** | Requires the Master Password and a current six-digit Authenticator code. Starts a fixed five-hour login. |
-| **Unlock again** | Requires only the Master Password while that login remains valid. Unlocking never extends the login. |
+| **Unlock again** | Use your Master Password or, if enabled for this login, Windows Hello. Neither extends the login. |
+| **Windows Hello** | Off by default. With the vault unlocked, choose **Settings → Windows Hello → Enable for this session** and confirm your Master Password, Authenticator code and Windows Hello. Requires a compatible TPM. Anyone who can use your Windows Hello PIN or enrolled biometrics can reopen the vault during this login. |
 | **Vault duration** | Locks after a fixed duration from unlock, one minute by default. Activity does not extend it. Choices are 1, 2, 5, 10, 30, 60, 120, or 300 minutes, capped by login expiry. |
 | **Manual/table lock** | Clears decrypted vault contents and the vault key. Cached list metadata, including visible account details, can remain in the workspace. |
 | **Windows lifecycle lock** | Windows lock/disconnect, suspend, or resume locks the vault, clears cached workspace metadata, and cancels pending authentication and secret actions. |
@@ -292,7 +293,7 @@ The vault uses the existing data directory:
 | `.snapshots` | Up to five previous paired config/vault states. |
 | `.state-transaction` | Temporary journal containing the target config/storage pair for an interrupted commit; handled during startup. |
 | `appearance.json` | Theme, tab placement, and built-in tab names/colors, separate from the encrypted vault. |
-| `.trusted-unlock` | Compatibility token file; current desktop sign-in does not use it. |
+| `.trusted-unlock` | Obsolete. Installed and portable builds delete this legacy file on startup for the current Windows user. If blocked, cleanup retries on the next launch. The file is never read or recreated. |
 
 Do not manually edit, mix, or partially restore these files. If only `.config` or `.storage` is present, the app stops rather than overwriting partial storage. The installer uses `%LocalAppData%\Programs\YourSafe`; that application directory is separate from vault data.
 

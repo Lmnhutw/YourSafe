@@ -393,6 +393,6 @@ public sealed class VaultRecoveryTests : IDisposable
     {
         Assert.False(File.Exists(storage.ConfigPath));
         Assert.False(File.Exists(storage.VaultPath));
-        Assert.False(File.Exists(storage.TrustedUnlockTokenPath));
+        Assert.False(File.Exists(Path.Combine(storage.AppDirectory, ".trusted-unlock")));
     }
 }

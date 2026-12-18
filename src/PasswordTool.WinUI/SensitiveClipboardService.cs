@@ -90,17 +90,19 @@ internal sealed class SensitiveClipboardService : ISensitiveClipboardService, ID
     {
         if (disposed) return Task.CompletedTask;
         cancellationToken.ThrowIfCancellationRequested();
+        // A delayed dispatcher callback must never clear a newer copy, even with identical text.
+        long expectedGeneration;
+        lock (sync) expectedGeneration = ownershipGeneration;
         return RunOnUiThreadAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             byte[]? expected;
-            long expectedGeneration;
             uint expectedSequence;
             int expectedByteCount;
             lock (sync)
             {
+                if (expectedGeneration != ownershipGeneration) return;
                 expected = ownedValueHash is null ? null : [.. ownedValueHash];
-                expectedGeneration = ownershipGeneration;
                 expectedSequence = ownedSequence;
                 expectedByteCount = ownedValueByteCount;
             }

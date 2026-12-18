@@ -532,6 +532,8 @@
 							<Button x:Name="UnlockButton" Style="{StaticResource AuthenticationAccentButtonStyle}"
 							        AutomationProperties.AutomationId="BtnUnlock" HorizontalAlignment="Stretch"
 							        AutomationProperties.Name="Sign in" Click="UnlockButton_Click" Content="Sign in" />
+							<Button x:Name="HelloUnlockButton" Visibility="Collapsed" HorizontalAlignment="Stretch"
+								AutomationProperties.AutomationId="BtnHelloUnlock" Content="Unlock with Windows Hello" Click="HelloUnlock_Click" />
 							<HyperlinkButton x:Name="ForgotMasterPasswordButton" HorizontalAlignment="Center"
 							                 Foreground="{ThemeResource AuthenticationLinkBrush}"
 							                 Content="Forgot Master Password?" Click="ForgotMasterPasswordButton_Click" />
@@ -683,6 +685,8 @@
 									</StackPanel>
 									<TextBlock x:Name="VaultLockHint" AutomationProperties.AutomationId="TxtVaultLockHint"
 										Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+									<HyperlinkButton x:Name="HelloTableUnlockButton" Visibility="Collapsed" Padding="0,4"
+										AutomationProperties.AutomationId="BtnHelloTableUnlock" Content="Unlock with Windows Hello" Click="HelloUnlock_Click" />
 								</StackPanel>
 								<Button x:Name="VaultLockButton" Grid.Column="1" VerticalAlignment="Center" MinWidth="136" MinHeight="44"
 									AutomationProperties.AutomationId="BtnLockVault" AutomationProperties.Name="Lock vault"
@@ -2391,17 +2395,17 @@
 														<ColumnDefinition Width="Auto" />
 													</Grid.ColumnDefinitions>
 													<TextBlock AutomationProperties.AutomationId="TxtSignInVaultLockTitle" Style="{StaticResource SettingsSectionTitleStyle}" Text="Vault lock" VerticalAlignment="Center" />
-													<Button Grid.Column="1" AutomationProperties.AutomationId="BtnSessionHelp" AutomationProperties.Name="About the YourSafe session" AutomationProperties.HelpText="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+													<Button Grid.Column="1" AutomationProperties.AutomationId="BtnSessionHelp" AutomationProperties.Name="About the YourSafe session" AutomationProperties.HelpText="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. The vault locks separately. Use your Master Password or Windows Hello if enabled for this session." Background="Transparent" BorderThickness="0" Padding="4" MinWidth="24" MinHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
 														<FontIcon Glyph="&#xE946;" FontSize="16" />
 														<Button.Flyout>
 															<Flyout Placement="Bottom">
 																<TextBlock AutomationProperties.AutomationId="TxtSessionHelpFlyout" MaxWidth="340" TextWrapping="Wrap"
-																           Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." />
+																           Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. The vault locks separately. Use your Master Password or Windows Hello if enabled for this session." />
 															</Flyout>
 														</Button.Flyout>
 														<ToolTipService.ToolTip>
 															<ToolTip>
-																<TextBlock MaxWidth="340" TextWrapping="Wrap" Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. Vault lock has a separate timer; unlocking during this session only requires your Master Password." />
+																<TextBlock MaxWidth="340" TextWrapping="Wrap" Text="YourSafe session lasts 5 hours from sign-in. When it ends, sign in again with your Master Password and Authenticator code. The vault locks separately. Use your Master Password or Windows Hello if enabled for this session." />
 															</ToolTip>
 														</ToolTipService.ToolTip>
 													</Button>
@@ -2429,6 +2433,17 @@
 											</Grid>
 											<TextBlock AutomationProperties.AutomationId="TxtVaultLockDescription" Style="{StaticResource PasswordToolHintStyle}"
 											           Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." />
+										</StackPanel>
+									</Border>
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<TextBlock Text="Windows Hello" Style="{StaticResource SettingsSectionTitleStyle}" />
+											<TextBlock Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+												Text="Anyone who can use your Windows PIN, face or fingerprint can reopen this vault until you sign out, exit or the session expires. To enable, you need a compatible TPM, your Master Password and an Authenticator code." />
+											<Button x:Name="HelloSettingsButton" AutomationProperties.AutomationId="BtnHelloSettings"
+												Click="HelloSettings_Click" Content="Enable for this session" />
+											<TextBlock x:Name="HelloSettingsMessage" TextWrapping="Wrap" Visibility="Collapsed"
+												Style="{StaticResource PasswordToolHintStyle}" AutomationProperties.LiveSetting="Polite" />
 										</StackPanel>
 									</Border>
 								</StackPanel>

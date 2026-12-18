@@ -22,8 +22,11 @@ public sealed class EncryptionService
     public string EncryptObject<T>(T value, byte[] key, string context) => EncryptObjectCore(value, key, ValidateContext(context), MaxPlaintextBytes);
     internal string EncryptObject<T>(T value, byte[] key, int maximumPlaintextBytes) => EncryptObjectCore(value, key, null, maximumPlaintextBytes);
 
-    public T DecryptObject<T>(string encryptedPayloadJson, byte[] key) => Deserialize<T>(DecryptString(encryptedPayloadJson, key));
-    public T DecryptObject<T>(string encryptedPayloadJson, byte[] key, string context) => Deserialize<T>(DecryptString(encryptedPayloadJson, key, context));
+    public T DecryptObject<T>(string encryptedPayloadJson, byte[] key) =>
+        DecryptObjectCore<T>(encryptedPayloadJson, key, null, 1);
+
+    public T DecryptObject<T>(string encryptedPayloadJson, byte[] key, string context) =>
+        DecryptObjectCore<T>(encryptedPayloadJson, key, ValidateContext(context), 2);
 
     public string EncryptKey(byte[] keyToWrap, byte[] wrappingKey, string context)
     {
@@ -145,8 +148,16 @@ public sealed class EncryptionService
         return Encoding.UTF8.GetBytes(context);
     }
 
-    private static T Deserialize<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonOptions)
-        ?? throw new InvalidOperationException("The encrypted payload did not contain valid JSON.");
+    private static T DecryptObjectCore<T>(string json, byte[] key, byte[]? context, int expectedVersion)
+    {
+        var plaintext = DecryptBytes(json, key, context, expectedVersion);
+        try
+        {
+            return JsonSerializer.Deserialize<T>(plaintext.AsSpan(), JsonOptions)
+                ?? throw new InvalidOperationException("The encrypted payload did not contain valid JSON.");
+        }
+        finally { CryptographicOperations.ZeroMemory(plaintext); }
+    }
 
     private static void ValidateKey(byte[] key)
     {

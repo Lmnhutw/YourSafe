@@ -37,6 +37,7 @@ internal static class ServiceRegistration
         services.AddSingleton<IFilePickerService, WinAppFilePickerService>();
         services.AddSingleton<ISystemLockMonitor, SystemLockMonitor>();
         services.AddSingleton<PasswordGeneratorDialogService>();
+        services.AddSingleton<IWindowsHelloProvider, WindowsHelloProvider>();
         services.AddSingleton<AppFlowCoordinator>();
         services.AddSingleton<VaultWorkspaceViewModel>();
         services.AddSingleton<HashToolViewModel>();

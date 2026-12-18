@@ -10,6 +10,50 @@ public sealed class VaultSecurityLifecycleTests : IDisposable
 {
     private readonly string tempDirectory = Path.Combine(Path.GetTempPath(), "PasswordTool.Security.Tests", Guid.NewGuid().ToString("N"));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Upgrade_cleans_legacy_file_without_changing_vault_or_bypassing_login(bool locked)
+    {
+        if (locked && !OperatingSystem.IsWindows()) return;
+        const string password = "correct horse battery staple";
+        var storage = new VaultStorageService(tempDirectory);
+        var totp = new TotpService();
+        var secret = totp.GenerateSecret();
+        var path = Path.Combine(tempDirectory, ".trusted-unlock");
+        using (var original = new VaultService(storage, new EncryptionService(), totp))
+        {
+            original.InitializeNewVault(password, secret, ComputeTotp(secret), RecoveryKeyService.Generate(), true);
+            original.AddItem(new VaultItem { Title = "Preserved", Password = "test password" });
+        }
+        Assert.False(File.Exists(path));
+        var config = File.ReadAllBytes(storage.ConfigPath);
+        var payload = File.ReadAllBytes(storage.VaultPath);
+        File.WriteAllText(path, "invalid legacy content");
+        if (OperatingSystem.IsWindows() && !locked)
+            File.SetAttributes(path, FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReadOnly);
+
+        using (var blocker = locked ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        using (var upgraded = new VaultService(new VaultStorageService(tempDirectory), new EncryptionService(), totp))
+        {
+            Assert.Equal(locked, File.Exists(path));
+            Assert.False(upgraded.IsSignInSessionActive);
+            Assert.Throws<InvalidOperationException>(() => upgraded.VerifyTotpForSession(ComputeTotp(secret)));
+            Assert.True(upgraded.UnlockWithMasterPassword(password).Success);
+            Assert.False(upgraded.VerifyTotpForSession("invalid"));
+            Assert.True(upgraded.UnlockWithMasterPassword(password).Success);
+            Assert.Throws<InvalidOperationException>(() => upgraded.GetItems());
+            Assert.True(upgraded.VerifyTotpForSession(ComputeTotp(secret)));
+            Assert.Equal("Preserved", Assert.Single(upgraded.GetItems()).Title);
+            Assert.Equal(locked, File.Exists(path));
+        }
+
+        _ = new VaultStorageService(tempDirectory);
+        Assert.False(File.Exists(path));
+        Assert.Equal(config, File.ReadAllBytes(storage.ConfigPath));
+        Assert.Equal(payload, File.ReadAllBytes(storage.VaultPath));
+    }
+
     [Fact]
     public void Vault_lock_and_reunlock_preserve_the_original_sign_in_deadline()
     {
@@ -221,7 +265,7 @@ public sealed class VaultSecurityLifecycleTests : IDisposable
     }
 
     [Fact]
-    public void Resetting_authenticator_replaces_the_secret_and_refreshes_the_trusted_token()
+    public void Resetting_authenticator_replaces_the_secret_without_persisting_login()
     {
         var storage = new VaultStorageService(tempDirectory);
         var totp = new TotpService();
@@ -238,8 +282,11 @@ public sealed class VaultSecurityLifecycleTests : IDisposable
         Assert.True(vault.TryResetAuthenticator(master, newSecret, newCode, out var error), error);
         Assert.Equal(vaultCiphertext, File.ReadAllText(storage.VaultPath));
         vault.ClearSession();
-        Assert.False(vault.TryUnlockWithGoogleAuthenticator(oldCode, out _));
-        Assert.True(vault.TryUnlockWithGoogleAuthenticator(newCode, out error), error);
+        Assert.True(vault.TryUnlockMasterPassword(master, out error), error);
+        Assert.False(vault.VerifyTotpForSession(oldCode));
+        Assert.True(vault.TryUnlockMasterPassword(master, out error), error);
+        Assert.True(vault.VerifyTotpForSession(newCode));
+        Assert.False(File.Exists(Path.Combine(tempDirectory, ".trusted-unlock")));
         Assert.DoesNotContain(newSecret, File.ReadAllText(storage.ConfigPath));
     }
 

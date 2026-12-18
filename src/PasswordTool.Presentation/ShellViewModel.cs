@@ -82,6 +82,20 @@ public sealed partial class ShellViewModel : ObservableObject
     public bool IsTableLocked => FlowState == AppFlowState.TableLocked;
     public bool IsSignedIn => flow.IsSignedIn;
     public bool IsVaultSessionActive => flow.IsVaultSessionActive;
+    public bool HelloEnabled => flow.HelloEnabled;
+
+    public async Task<bool> UnlockWithHelloAsync(CancellationToken token = default)
+    {
+        if (submittedUnlock is not null) return false;
+        var unlocking = flow.UnlockWithHelloAsync(token);
+        var version = LifecycleVersion;
+        if (!await unlocking || !IsCurrentNormalUnlock(version)) return false;
+        FlowState = flow.FlowState;
+        ClearAuthenticationStatus();
+        await Vault.RefreshAsync(token);
+        return IsCurrentNormalUnlock(version);
+    }
+
     public TimeSpan? VaultLockRemaining => flow.VaultLockRemaining;
     public bool NeedsRecoveryKey => flow.NeedsRecoveryKey;
     public Task<bool> ValidateAuthenticatorSetupAsync(AuthenticatorSetup setup, string code) => flow.ValidateAuthenticatorSetupAsync(setup, code);
@@ -390,32 +404,48 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task LockAsync()
+    private Task LockAsync() => LockWorkspaceAsync(logout: false);
+
+    private async Task LockWorkspaceAsync(bool logout)
     {
         var discardFreshSignIn = submittedUnlock is { PreserveSignIn: false };
-        IsBackupReminderOpen = false;
+        submittedUnlock = null;
+        var locking = logout || discardFreshSignIn ? flow.LogoutAsync() : flow.LockAsync();
+        var version = LifecycleVersion;
+        var clearing = ClearClipboardOnLockAsync();
         FlowState = AppFlowState.Unlock;
+        ClearWorkspaceSecrets();
         Vault.Clear();
+        PendingAuthenticatorSetup = null;
+        RecoveryPath = RecoverySummary = string.Empty;
+        IsRecovering = false;
+        navigation.ResetForLock();
+        CurrentRoute = navigation.CurrentRoute;
+        await Task.WhenAll(locking, clearing);
+        if (version != LifecycleVersion) return;
+        Vault.Clear();
+        FlowState = flow.FlowState;
+        OnPropertyChanged(nameof(IsSignedIn));
+    }
+
+    private void ClearWorkspaceSecrets()
+    {
+        IsBackupReminderOpen = false;
         Trash.Clear();
         SecurityCheck.Clear();
         Backup.Clear();
         Settings.Clear();
-        PendingAuthenticatorSetup = null;
-        RecoveryPath = RecoverySummary = string.Empty;
-        IsRecovering = false;
-        var operation = discardFreshSignIn ? flow.LogoutAsync() : flow.LockAsync();
-        var version = LifecycleVersion;
-        await operation;
-        if (version != LifecycleVersion) return;
-        Vault.Clear();
-        await clipboard.ClearOwnedValueAsync();
-        if (version != LifecycleVersion) return;
-        navigation.ResetForLock();
-        FlowState = flow.FlowState;
-        CurrentRoute = navigation.CurrentRoute;
-        StatusMessage = string.Empty;
-        IsStatusOpen = false;
-        OnPropertyChanged(nameof(IsSignedIn));
+        ClearAuthenticationStatus();
+    }
+
+    private async Task ClearClipboardOnLockAsync()
+    {
+        try { await clipboard.ClearOwnedValueAsync(CancellationToken.None); }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException
+            or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Clipboard cleanup was unavailable during lock.");
+        }
     }
 
     public async Task LockTableAsync(bool preserveCurrentRoute = false)
@@ -423,16 +453,18 @@ public sealed partial class ShellViewModel : ObservableObject
         if (!IsSignedIn || submittedUnlock is { PreserveSignIn: false }) { await LogoutAsync(); return; }
         var locking = flow.LockTableAsync();
         var version = LifecycleVersion;
-        await locking;
-        if (version != LifecycleVersion) return;
-        Trash.Clear(); SecurityCheck.Clear(); Backup.Clear(); Settings.Clear();
-        await clipboard.ClearOwnedValueAsync();
-        if (version != LifecycleVersion) return;
-        if (!preserveCurrentRoute)
+        var clearing = ClearClipboardOnLockAsync();
+        ClearWorkspaceSecrets();
+        Vault.EndRefreshOnLock();
+        if (!preserveCurrentRoute || CurrentRoute == AppRoute.ItemEditor)
         {
-            navigation.Navigate(AppRoute.Vault);
-            CurrentRoute = AppRoute.Vault;
+            navigation.ResetForLock();
+            CurrentRoute = navigation.CurrentRoute;
         }
+        FlowState = flow.FlowState;
+        await Task.WhenAll(locking, clearing);
+        if (version != LifecycleVersion) return;
+        if (!IsSignedIn) { await LogoutAsync(); return; }
         FlowState = flow.FlowState;
         OnPropertyChanged(nameof(IsTableLocked));
     }
@@ -450,23 +482,7 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task LogoutAsync()
-    {
-        FlowState = AppFlowState.Unlock;
-        Vault.Clear();
-        Trash.Clear();
-        SecurityCheck.Clear();
-        Backup.Clear();
-        Settings.Clear();
-        PendingAuthenticatorSetup = null;
-        RecoveryPath = RecoverySummary = string.Empty;
-        IsRecovering = false;
-        var operation = flow.LogoutAsync();
-        var version = LifecycleVersion;
-        await operation;
-        if (version != LifecycleVersion) return;
-        await LockAsync();
-    }
+    private Task LogoutAsync() => LockWorkspaceAsync(logout: true);
 
     public void Navigate(AppRoute route)
     {
@@ -520,7 +536,7 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            ShowMappedError(exception);
+            if (IsCurrentUnlock(version)) ShowMappedError(exception);
             return null;
         }
     }
@@ -535,6 +551,7 @@ public sealed partial class ShellViewModel : ObservableObject
             var item = input.ToVaultItem();
             if (input.Id is null) await flow.AddItemAsync(item);
             else await flow.UpdateItemAsync(item);
+            if (!IsCurrentUnlock(version)) return false;
             await Vault.RefreshAsync();
             if (!IsCurrentUnlock(version)) return false;
             Navigate(AppRoute.Vault);
@@ -558,7 +575,7 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            ShowMappedError(exception);
+            if (IsCurrentUnlock(version)) ShowMappedError(exception);
             return false;
         }
         finally { IsSavingItem = false; }

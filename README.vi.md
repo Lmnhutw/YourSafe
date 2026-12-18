@@ -168,7 +168,8 @@ Xem [các luồng TOTP của website](docs/diagrams/README.md#website-totp) đ�
 | Trạng thái hoặc thao tác | Hành vi |
 | --- | --- |
 | **Đăng nhập** | Yêu cầu Master Password và mã Authenticator sáu chữ số hiện tại. Bắt đầu phiên đăng nhập có thời hạn cố định năm giờ. |
-| **Mở khóa lại** | Chỉ yêu cầu Master Password khi phiên đăng nhập còn hiệu lực. Mở khóa không gia hạn phiên đăng nhập. |
+| **Mở khóa lại** | Dùng Master Password hoặc Windows Hello nếu đã bật cho phiên này. Cả hai cách đều giữ nguyên thời hạn đăng nhập. |
+| **Windows Hello** | Mặc định tắt. Khi kho đang mở, chọn **Settings → Windows Hello → Enable for this session**, xác nhận Master Password, mã Authenticator và Windows Hello. Máy cần có TPM tương thích. Ai dùng được PIN hoặc sinh trắc học đã đăng ký với Windows Hello của bạn cũng có thể mở lại kho trong phiên này. |
 | **Thời gian mở kho** | Khóa sau khoảng thời gian cố định tính từ lúc mở khóa, mặc định một phút. Hoạt động sử dụng không gia hạn thời gian. Các lựa chọn là 1, 2, 5, 10, 30, 60, 120 hoặc 300 phút, không vượt quá thời điểm hết hạn đăng nhập. |
 | **Khóa thủ công/khóa bảng** | Xóa nội dung kho đã giải mã và khóa mã hóa kho khỏi bộ nhớ. Siêu dữ liệu danh sách được lưu tạm, bao gồm thông tin tài khoản đang hiển thị, có thể vẫn còn trong không gian làm việc. |
 | **Khóa theo vòng đời Windows** | Khóa/ngắt kết nối Windows, tạm ngưng hoặc tiếp tục hệ thống sẽ khóa kho, xóa siêu dữ liệu được lưu tạm của không gian làm việc và hủy xác thực cùng thao tác bí mật đang chờ. |
@@ -292,7 +293,7 @@ Kho sử dụng thư mục dữ liệu hiện có:
 | `.snapshots` | Tối đa năm trạng thái cặp config/kho trước đó. |
 | `.state-transaction` | Nhật ký tạm chứa cặp config/storage đích của lần ghi bị gián đoạn; được xử lý khi khởi động. |
 | `appearance.json` | Giao diện, vị trí tab, tên/màu tab tích hợp, tách biệt với kho mã hóa. |
-| `.trusted-unlock` | Tệp token tương thích; quy trình đăng nhập desktop hiện tại không sử dụng. |
+| `.trusted-unlock` | Tệp cũ được tự động xóa khi khởi động bản cài đặt hoặc portable cho từng người dùng Windows. Nếu bị chặn, ứng dụng thử lại ở lần mở tiếp theo. Ứng dụng không đọc nội dung hay tạo lại tệp này. |
 
 Không chỉnh sửa thủ công, trộn hoặc khôi phục riêng lẻ các tệp này. Nếu chỉ có `.config` hoặc `.storage`, ứng dụng dừng thay vì ghi đè dữ liệu chưa đầy đủ. Bộ cài sử dụng `%LocalAppData%\Programs\YourSafe`; thư mục ứng dụng này tách biệt với dữ liệu kho.
 

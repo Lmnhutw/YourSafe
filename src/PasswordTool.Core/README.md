@@ -10,7 +10,7 @@ Source-backed diagrams: [vault contents](../../docs/diagrams/README.md#vault-dat
 
 - Master Password validation, Argon2id KEK derivation, AES-GCM DEK wrapping, and legacy PBKDF2 compatibility
 - AES-256-GCM encryption/decryption and encrypted local-vault persistence
-- Vault sign-in TOTP generation/verification and legacy Windows-DPAPI trusted-unlock token compatibility
+- Master Password and TOTP sign-in with automatic legacy unlock file removal
 - Master-Password-authorized vault durations and fixed five-hour login deadlines
 - Encrypted website TOTP configuration, strict Base32/otpauth parsing, and local current-code generation for desktop and native browser requests
 - Vault item validation, CRUD, recovery-code parsing, and sensitive-action session checks
@@ -24,9 +24,9 @@ Source-backed diagrams: [vault contents](../../docs/diagrams/README.md#vault-dat
 
 ## Storage and sign-in contract
 
-For a new v4 config, `.config` contains Master and Recovery key slots wrapping the same random DEK, a credential revision, and the DEK-encrypted sign-in Authenticator secret, alongside unencrypted operational metadata. Vault ciphertext retains the v3 context. Recovery keys are 32 random bytes encoded as eight hex groups with an RK1 prefix. Only the AES-GCM wrapper is persisted, not the raw Recovery Key. Trusted tokens bind to the credential revision as part of the configuration fingerprint. TOTP remains an application gate rather than an independent encryption key.
+For a new v4 config, `.config` contains Master and Recovery key slots wrapping the same random DEK, a credential revision, and the DEK-encrypted sign-in Authenticator secret, alongside unencrypted operational metadata. Vault ciphertext retains the v3 context. Recovery keys are 32 random bytes encoded as eight hex groups with an RK1 prefix. Only the AES-GCM wrapper is persisted, not the raw Recovery Key. TOTP remains an application gate rather than an independent encryption key.
 
-Current desktop sign-in requires both the Master Password and Authenticator code. Re-unlock during the fixed five-hour login requires only the Master Password. Sensitive actions use the active unlocked session without requesting another code. Legacy Authenticator-only token methods remain in Core for compatibility and are not used by the current desktop sign-in.
+Desktop sign-in requires the Master Password and Authenticator code. During that fixed five-hour login the Master Password can reopen the vault. Windows Hello with a TPM is optional for this login only. Core keeps the wrapped vault key in memory and discards the binding on logout, credential replacement or expiry. See the [session design](../../docs/architecture.md#session-only-windows-hello).
 
 New-machine backup recovery requires both `.config` and `.storage` to be absent. It authenticates the backup with its separate passphrase, requires a new Master Password, saved Recovery Key and verified sign-in Authenticator, then creates a fresh DEK and vault pair before opening a new login. Import into an existing vault is separate: it validates the full backup and adds only new entry IDs without overwriting existing entries.
 
@@ -34,7 +34,7 @@ External backups encrypt entry data, including website TOTP, password history an
 
 `RecoveryKeyResetRequest` is separate from backup recovery: it validates the current Recovery Key and vault, new password, saved replacement key, and new Authenticator OTP before a verified paired commit. It preserves the same DEK and vault ciphertext, clears sessions/tokens, and returns the desktop to sign-in. `SaveRecoveryKey` requires Master Password and a verified login; it completes v3 enrollment without rewriting ciphertext and migrates legacy payloads once. Failed or cancelled enrollment leaves storage unchanged and denies workspace access. Snapshots retain their original credentials and revisions; restoring a pair requires the current Master Password plus the snapshot password when different and ends the login.
 
-File names and Hidden/System attributes are obfuscation only. Authenticated encryption protects the stored vault through the wrapped DEK. Legacy trusted tokens use DPAPI CurrentUser, which does not isolate them from other code running as the same Windows user. Neither TOTP nor these mechanisms protect secrets from malware controlling an unlocked Windows session.
+File names and Hidden/System attributes are obfuscation only. Authenticated encryption protects the stored vault through the wrapped DEK. Startup removes obsolete unlock files without reading their contents. Neither TOTP nor these mechanisms protect secrets from malware controlling an unlocked Windows session.
 
 ## Change rules
 
