@@ -1,0 +1,40 @@
+{
+  "shots": [
+    {
+      "name": "opening",
+      "from": 0,
+      "duration": 150
+    },
+    {
+      "name": "hub",
+      "from": 150,
+      "duration": 120
+    },
+    {
+      "name": "find",
+      "from": 270,
+      "duration": 120
+    },
+    {
+      "name": "edit",
+      "from": 390,
+      "duration": 150
+    },
+    {
+      "name": "browser",
+      "from": 540,
+      "duration": 240,
+      "clicks": [
+        44,
+        95,
+        154,
+        204
+      ]
+    },
+    {
+      "name": "lock",
+      "from": 780,
+      "duration": 210
+    }
+  ]
+}
