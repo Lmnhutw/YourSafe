@@ -133,12 +133,12 @@ public sealed class VaultStorageService
     }
 
     public void SaveStateVerified(AppConfig config, string encryptedVaultJson, Action<AppConfig, string> verifyStagedState,
-        Action? beforeCommit = null)
+        Action? beforeCommit = null, bool createOnly = false)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(verifyStagedState);
         ValidateVaultPayload(encryptedVaultJson);
-        SaveRawState(SerializeConfig(config), encryptedVaultJson, createSnapshot: true, verifyStagedState, beforeCommit);
+        SaveRawState(SerializeConfig(config), encryptedVaultJson, createSnapshot: true, verifyStagedState, beforeCommit, createOnly);
     }
 
     public IReadOnlyList<VaultSnapshotInfo> GetSnapshots()
@@ -181,7 +181,7 @@ public sealed class VaultStorageService
     }
 
     private void SaveRawState(string configJson, string vaultJson, bool createSnapshot,
-        Action<AppConfig, string>? verifyStagedState, Action? beforeCommit)
+        Action<AppConfig, string>? verifyStagedState, Action? beforeCommit, bool createOnly = false)
     {
         ValidateTextSize(configJson, MaxMetadataFileBytes);
         ValidateTextSize(vaultJson, MaxVaultFileBytes);
@@ -189,6 +189,13 @@ public sealed class VaultStorageService
         var oldConfig = File.Exists(ConfigPath) ? ReadBoundedTextFile(ConfigPath, MaxMetadataFileBytes) : null;
         var oldVault = File.Exists(VaultPath) ? ReadBoundedTextFile(VaultPath, MaxVaultFileBytes) : null;
         var configTemp = $"{ConfigPath}.{Guid.NewGuid():N}.tmp";
+        bool configWritten = false, vaultWritten = false, journalWritten = false;
+        void CheckDestination()
+        {
+            if (createOnly && (File.Exists(ConfigPath) || File.Exists(VaultPath) || File.Exists(StateTransactionPath)))
+                throw new IOException("Recovery requires an empty destination.");
+        }
+        CheckDestination();
         var vaultTemp = $"{VaultPath}.{Guid.NewGuid():N}.tmp";
 
         try
@@ -207,16 +214,20 @@ public sealed class VaultStorageService
                 CreateSnapshot(oldConfig, oldVault);
             }
             beforeCommit?.Invoke();
+            CheckDestination();
             WriteProtectedText(StateTransactionPath,
-                JsonSerializer.Serialize(new PendingStateTransaction(configJson, vaultJson), JsonOptions));
+                JsonSerializer.Serialize(new PendingStateTransaction(configJson, vaultJson, createOnly), JsonOptions), createOnly);
 
+            journalWritten = true;
             ValidateExistingFileSize(ConfigPath, MaxMetadataFileBytes);
             ValidateExistingFileSize(VaultPath, MaxVaultFileBytes);
-            TryClearProtectedAttributes(ConfigPath);
-            TryClearProtectedAttributes(VaultPath);
-            File.Move(configTemp, ConfigPath, overwrite: true);
+            if (!createOnly) TryClearProtectedAttributes(ConfigPath);
+            if (!createOnly) TryClearProtectedAttributes(VaultPath);
+            File.Move(configTemp, ConfigPath, overwrite: !createOnly);
+            configWritten = true;
             stateWriteCheckpoint?.Invoke("config-replaced");
-            File.Move(vaultTemp, VaultPath, overwrite: true);
+            File.Move(vaultTemp, VaultPath, overwrite: !createOnly);
+            vaultWritten = true;
             stateWriteCheckpoint?.Invoke("vault-replaced");
             TryApplyHiddenSystemAttributes(ConfigPath);
             TryApplyHiddenSystemAttributes(VaultPath);
@@ -225,9 +236,9 @@ public sealed class VaultStorageService
         }
         catch
         {
-            var configRestored = RestoreRawFile(ConfigPath, oldConfig);
-            var vaultRestored = RestoreRawFile(VaultPath, oldVault);
-            if (configRestored && vaultRestored) TryDeleteFile(StateTransactionPath);
+            var configRestored = (createOnly && !configWritten) || RestoreRawFile(ConfigPath, oldConfig);
+            var vaultRestored = (createOnly && !vaultWritten) || RestoreRawFile(VaultPath, oldVault);
+            if (journalWritten && configRestored && vaultRestored) TryDeleteFile(StateTransactionPath);
             throw;
         }
         finally
@@ -307,12 +318,24 @@ public sealed class VaultStorageService
         ValidateExistingFileSize(ConfigPath, MaxMetadataFileBytes);
         ValidateExistingFileSize(VaultPath, MaxVaultFileBytes);
         EnsureStorageDirectory();
-        WriteProtectedText(ConfigPath, transaction.ConfigJson);
-        WriteProtectedText(VaultPath, transaction.VaultJson);
+        if (transaction.CreateOnly)
+        {
+            bool configExists = File.Exists(ConfigPath), vaultExists = File.Exists(VaultPath);
+            if ((configExists && ReadBoundedTextFile(ConfigPath, MaxMetadataFileBytes) != transaction.ConfigJson) ||
+                (vaultExists && ReadBoundedTextFile(VaultPath, MaxVaultFileBytes) != transaction.VaultJson))
+                throw new IOException("Recovery destination changed. Existing files were preserved.");
+            if (!configExists) WriteProtectedText(ConfigPath, transaction.ConfigJson, true);
+            if (!vaultExists) WriteProtectedText(VaultPath, transaction.VaultJson, true);
+        }
+        else
+        {
+            WriteProtectedText(ConfigPath, transaction.ConfigJson);
+            WriteProtectedText(VaultPath, transaction.VaultJson);
+        }
         DeleteFileStrict(StateTransactionPath);
     }
 
-    private static AppConfig DeserializeConfig(string json)
+    internal static AppConfig DeserializeConfig(string json)
     {
         ValidateTextSize(json, MaxMetadataFileBytes);
         var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
@@ -396,7 +419,7 @@ public sealed class VaultStorageService
         }
     }
 
-    private static void WriteProtectedText(string path, string contents)
+    private static void WriteProtectedText(string path, string contents, bool createOnly = false)
     {
         var maximumBytes = Path.GetFileName(path) switch
         {
@@ -410,8 +433,8 @@ public sealed class VaultStorageService
         try
         {
             File.WriteAllText(tempPath, contents);
-            TryClearProtectedAttributes(path);
-            File.Move(tempPath, path, overwrite: true);
+            if (!createOnly) TryClearProtectedAttributes(path);
+            File.Move(tempPath, path, overwrite: !createOnly);
             TryApplyHiddenSystemAttributes(path);
         }
         finally
@@ -462,5 +485,5 @@ public sealed class VaultStorageService
         }
     }
 
-    private sealed record PendingStateTransaction(string ConfigJson, string VaultJson);
+    private sealed record PendingStateTransaction(string ConfigJson, string VaultJson, bool CreateOnly = false);
 }

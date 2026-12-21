@@ -64,7 +64,7 @@ public sealed partial class BackupViewModel(
             var password = requestPassword is null ? BackupPassword : await requestPassword();
             EnsureCurrent(version);
             if (password is null) return;
-            var path = await filePicker.PickSavePathAsync($"YourSafe-backup-{DateTime.Now:yyyyMMdd-HHmm}.json");
+            var path = await filePicker.PickSavePathAsync($"YourSafe-backup-{DateTime.Now:yyyyMMdd-HHmm}.yoursafe");
             EnsureCurrent(version);
             if (path is null) return;
             await flow.CreateExternalBackupAsync(path, password, string.Empty);

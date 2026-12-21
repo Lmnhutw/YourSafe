@@ -13,6 +13,16 @@ public sealed partial class MainPage
     {
         var enabled = ViewModel.HelloEnabled;
         HelloSettingsCard.Visibility = BoolToVisibility(App.Services.GetRequiredService<AppFlowCoordinator>().HelloAvailable);
+        var deviceFlow = App.Services.GetRequiredService<AppFlowCoordinator>();
+        if (ViewModel.IsCurrentNormalUnlock(ViewModel.LifecycleVersion))
+        {
+            var protectedVault = deviceFlow.DeviceProtected;
+            DeviceStatus.Text = protectedVault ? "TPM device protection enabled" :
+                deviceFlow.DeviceAvailable ? "Standard protection. Enable TPM to bind this vault to this device." :
+                "Standard protection. TPM protection is unavailable in this build or on this device.";
+            DeviceEnable.Visibility = BoolToVisibility(!protectedVault && deviceFlow.DeviceAvailable);
+        }
+        else DeviceEnable.Visibility = Visibility.Collapsed;
         HelloUnlockButton.Visibility = BoolToVisibility(enabled && ViewModel.FlowState == AppFlowState.Unlock);
         HelloTableUnlockButton.Visibility = BoolToVisibility(enabled && ViewModel.IsTableLocked);
         HelloUnlockButton.IsEnabled = HelloTableUnlockButton.IsEnabled = !helloUnlockPending;

@@ -301,7 +301,10 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         IsStatusOpen = false;
         bool IsCurrent() => version == LifecycleVersion && preview == recoveryPreviewVersion && FlowState == AppFlowState.Recover;
-        try { PasswordTool.Core.Services.VaultBackupService.ValidatePassphrase(passphrase); }
+        try
+        {
+            if (!AppFlowCoordinator.IsPair(path)) PasswordTool.Core.Services.VaultBackupService.ValidatePassphrase(passphrase);
+        }
         catch (ArgumentException)
         {
             RecoveryPasswordError = "Use a backup password with at least 12 characters.";
@@ -317,7 +320,9 @@ public sealed partial class ShellViewModel : ObservableObject
         catch (Exception exception)
         {
             if (!IsCurrent()) return;
-            if (exception is System.Security.Cryptography.CryptographicException)
+            if (AppFlowCoordinator.IsPair(path))
+                RecoveryPasswordError = "Check the Recovery Key and ensure .config and .storage are a complete matching pair.";
+            else if (exception is System.Security.Cryptography.CryptographicException)
                 RecoveryPasswordError = "The backup password is incorrect, or the backup file was modified.";
             else if (exception is BackupOperationException backup) RecoveryPasswordError = backup.Message;
             else ShowMappedError(exception);

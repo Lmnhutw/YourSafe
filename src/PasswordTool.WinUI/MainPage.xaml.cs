@@ -450,6 +450,15 @@ public sealed partial class MainPage : Page
                 return;
             }
 
+            var flow = App.Services.GetRequiredService<AppFlowCoordinator>();
+            var source = ViewModel.RecoveryPath;
+            if (AppFlowCoordinator.IsPair(source) && !flow.DeviceAvailable)
+            {
+                if (!await dialogs.ConfirmAsync("Recover with standard protection?",
+                    "This device or build cannot use TPM protection. The new vault will rely on the Master Password for file protection. The source files will stay unchanged.",
+                    "Create standard vault") || ViewModel.FlowState != AppFlowState.Recover || ViewModel.RecoveryPath != source) return;
+                flow.ConfirmStandardRecovery(source);
+            }
             ViewModel.ContinueRecovery();
             FocusCurrentAuthenticationStep();
         }
@@ -542,6 +551,11 @@ public sealed partial class MainPage : Page
                 return;
             }
             if (version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
+            var deviceFlow = App.Services.GetRequiredService<AppFlowCoordinator>();
+            if (!await dialogs.ConfirmAsync("New vault protection", deviceFlow.DeviceAvailable
+                ? "TPM protection will bind this vault to this device. Keep the Recovery Key separate from your vault files."
+                : "Standard protection will be used. TPM protection is unavailable on this device or build.", "Continue")
+                || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             recoveryKey = await ConfirmRecoveryKeyAsync(isOnboarding: true);
             if (recoveryKey is null || version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             await ViewModel.CompleteAuthenticatorSetupAsync(

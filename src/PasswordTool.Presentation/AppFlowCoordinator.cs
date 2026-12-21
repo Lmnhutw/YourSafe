@@ -320,12 +320,33 @@ public sealed partial class AppFlowCoordinator
             totpService.CreateOtpAuthUri(secret, "YourSafe", Environment.UserName));
     }
 
+    public Task EnableDeviceAsync(string password, string otp, string key) =>
+        RunUnlockedVaultAsync(() => { vaultService.EnableDeviceProtection(password, otp, key, true); return true; }, default);
+
+    public Task<int> CountOtpOnlyAsync() => RunUnlockedVaultAsync(() => vaultService.CountOtpOnly(), default);
+
+    public Task ExportCsvAsync(string path, string password, bool includeTotp)
+    {
+        var version = LifecycleVersion;
+        return RunUnlockedVaultAsync(() =>
+        {
+            vaultService.ExportCsv(path, password, includeTotp, () => IsCurrentNormalUnlock(version));
+            return true;
+        }, default);
+    }
+
+    public bool DeviceAvailable => vaultService.DeviceAvailable;
+    public bool DeviceProtected => vaultService.DeviceProtected;
+    private string? standardConsent;
+    public void ConfirmStandardRecovery(string path) => standardConsent = path;
+    public static bool IsPair(string path) => string.Equals(Path.GetFileName(path), ".config", StringComparison.OrdinalIgnoreCase);
+
     public Task<VaultBackupInspection> InspectRecoveryBackupAsync(
         string backupPath,
         string passphrase,
         CancellationToken cancellationToken = default) =>
         operations.RunAsync(
-            () => vaultService.InspectBackupJson(ReadBoundedBackupFile(backupPath), passphrase),
+            () => IsPair(backupPath) ? vaultService.InspectPair(backupPath, passphrase) : vaultService.InspectBackupJson(ReadBoundedBackupFile(backupPath), passphrase),
             cancellationToken);
 
     public async Task CompleteNewVaultAsync(
@@ -365,16 +386,23 @@ public sealed partial class AppFlowCoordinator
         await operations.RunAsync(() =>
         {
             EnsureCurrentFlow(version, AppFlowState.SetupAuthenticator);
-            vaultService.RecoverFromBackup(new VaultRecoveryRequest
+            var request = new VaultRecoveryRequest
             {
-                BackupJson = ReadBoundedBackupFile(backupPath),
+                BackupJson = IsPair(backupPath) ? string.Empty : ReadBoundedBackupFile(backupPath),
                 BackupPassphrase = backupPassphrase,
                 NewMasterPassword = masterPassword,
                 NewTotpSecretBase32 = setup.SecretBase32,
                 TotpConfirmationCode = confirmationCode,
                 RecoveryKey = recoveryKey,
                 RecoveryKeySaved = recoveryKeySaved
-            });
+            };
+            if (IsPair(backupPath))
+            {
+                var consent = Interlocked.Exchange(ref standardConsent, null) == backupPath;
+                vaultService.RecoverPair(request, backupPath, consent, () => version == LifecycleVersion &&
+                    FlowState == AppFlowState.SetupAuthenticator && !cancellationToken.IsCancellationRequested);
+            }
+            else vaultService.RecoverFromBackup(request);
         }, cancellationToken).ConfigureAwait(false);
         EnsureCurrentFlow(version, AppFlowState.SetupAuthenticator);
         if (!vaultService.IsVaultUnlocked) throw new OperationCanceledException();

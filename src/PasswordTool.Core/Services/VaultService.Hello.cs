@@ -29,7 +29,7 @@ public sealed partial class VaultService
     {
         EnsureOpen();
         var config = storageService.LoadConfig();
-        if (hello is not null || config.Version != 4 || config.RecoveryKeySlot is null ||
+        if (hello is not null || config.Version is not (4 or 5) || config.RecoveryKeySlot is null ||
             !TryVerifyCurrentMasterPassword(password, config, out var verification)) return null;
         try
         {
@@ -41,7 +41,7 @@ public sealed partial class VaultService
     }
 
     private static bool SameCredentials(AppConfig previous, AppConfig current) =>
-        current.Version == 4 && previous.CredentialRevision == current.CredentialRevision &&
+        current.Version is 4 or 5 && Identity(previous) == Identity(current) && previous.CredentialRevision == current.CredentialRevision &&
         previous.MasterKeySlot is { } a && current.MasterKeySlot is { } b &&
         a.Version == b.Version && a.WrapAlgorithm == b.WrapAlgorithm && a.SaltBase64 == b.SaltBase64 &&
         a.KdfAlgorithm == b.KdfAlgorithm && a.KdfIterations == b.KdfIterations &&

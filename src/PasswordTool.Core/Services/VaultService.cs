@@ -45,7 +45,7 @@ public sealed partial class VaultService : IDisposable
         EncryptionService encryptionService,
         TotpService totpService,
         Func<DateTimeOffset>? utcNow = null,
-        VaultCsvImportService? csvImportService = null)
+        VaultCsvImportService? csvImportService = null, IDeviceKeyProvider? device = null)
     {
         this.storageService = storageService;
         this.encryptionService = encryptionService;
@@ -55,7 +55,8 @@ public sealed partial class VaultService : IDisposable
         passwordGeneratorService = new PasswordGeneratorService();
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         deadlineNow = utcNow ?? CreateDeadlineClock();
-        masterPasswordService = new MasterPasswordService(encryptionService);
+        this.device = device;
+        masterPasswordService = new MasterPasswordService(encryptionService, device);
     }
 
     public bool IsInitialized => storageService.IsInitialized;
@@ -103,7 +104,10 @@ public sealed partial class VaultService : IDisposable
         vaultExpiresAt = signInSessionExpiresAt is { } login && login < deadline ? login : deadline;
     }
 
-    public void SaveRecoveryKey(string masterPassword, string recoveryKey, bool saved)
+    public void SaveRecoveryKey(string masterPassword, string recoveryKey, bool saved) =>
+        SaveRecoveryKeyCore(masterPassword, recoveryKey, saved, null);
+
+    private void SaveRecoveryKeyCore(string masterPassword, string recoveryKey, bool saved, string? deviceOtp)
     {
         EnsureOpen(allowRecoverySetup: true);
         if (recoveryKeyRequired && !masterPasswordAuthenticated)
@@ -123,11 +127,18 @@ public sealed partial class VaultService : IDisposable
             var payload = storageService.LoadVaultPayload();
             var key = encryptionKey!;
             RejectReusedRecoveryKey(recoveryKey, config.RecoveryKeySlot);
-            if (config.Version < 3)
+            if (deviceOtp is not null && (config.Version != 4 || device is null || !MatchesSession(config) ||
+                !VerifyCurrentAuthenticatorCode(deviceOtp))) throw new UnauthorizedAccessException();
+            if (config.Version < 3 || deviceOtp is not null)
             {
                 migratedKey = RandomNumberGenerator.GetBytes(32);
                 var migrated = masterPasswordService.CreateEnvelopeConfig(masterPassword, totpSecretBase32!, migratedKey);
                 migrated.CreatedAt = config.CreatedAt;
+                if (deviceOtp is not null)
+                {
+                    migrated.VaultOpenDurationMinutes = config.VaultOpenDurationMinutes;
+                    AttachDevice(migrated, masterPassword, migratedKey);
+                }
                 migrated.LastExternalBackupAt = config.LastExternalBackupAt;
                 migrated.LastVerifiedBackupAt = config.LastVerifiedBackupAt;
                 migrated.CredentialRevision = config.CredentialRevision;
@@ -143,7 +154,7 @@ public sealed partial class VaultService : IDisposable
             }
             config.RecoveryKeySlot = recoveryKeys.Wrap(recoveryKey, key);
             if (config.Version < 4) config.VaultOpenDurationMinutes = 1;
-            config.Version = 4;
+            config.Version = Math.Max(4, config.Version);
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             EnsureOpen(allowRecoverySetup: true);
@@ -176,7 +187,7 @@ public sealed partial class VaultService : IDisposable
     {
         ThrowIfDisposed();
         var config = storageService.LoadConfig();
-        if (config.Version != 4) throw new NotSupportedException("Unsupported Recovery Key configuration.");
+        if (config.Version is not (4 or 5) || (config.Version == 5) != (config.DeviceSlot is not null)) throw new NotSupportedException("Unsupported Recovery Key configuration.");
         var key = recoveryKeys.Unwrap(recoveryKey, config.RecoveryKeySlot
             ?? throw new InvalidOperationException("This vault has no Recovery Key."));
         try { _ = encryptionService.DecryptObject<VaultData>(storageService.LoadVaultPayload(), key, MasterPasswordService.VaultContext); }
@@ -193,7 +204,7 @@ public sealed partial class VaultService : IDisposable
             || !totpService.VerifyCode(request.NewTotpSecretBase32, request.TotpConfirmationCode))
             throw new AuthenticatorVerificationException();
         var config = storageService.LoadConfig();
-        if (config.Version != 4) throw new NotSupportedException("Unsupported Recovery Key configuration.");
+        if (config.Version is not (4 or 5) || (config.Version == 5) != (config.DeviceSlot is not null)) throw new NotSupportedException("Unsupported Recovery Key configuration.");
         var key = recoveryKeys.Unwrap(request.RecoveryKey, config.RecoveryKeySlot
             ?? throw new InvalidOperationException("This vault has no Recovery Key."));
         try
@@ -221,10 +232,11 @@ public sealed partial class VaultService : IDisposable
             }
             var payload = storageService.LoadVaultPayload();
             _ = encryptionService.DecryptObject<VaultData>(payload, key, MasterPasswordService.VaultContext);
-            masterPasswordService.RewrapVaultKey(request.NewMasterPassword, config, key);
+            if (config.Version == 5) AttachDevice(config, request.NewMasterPassword, key);
+            else masterPasswordService.RewrapVaultKey(request.NewMasterPassword, config, key);
             config.RecoveryKeySlot = recoveryKeys.Wrap(request.NewRecoveryKey, key);
             config.EncryptedTotpSecret = encryptionService.EncryptString(request.NewTotpSecretBase32, key, MasterPasswordService.TotpSecretContext);
-            config.Version = 4;
+
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             SaveRecoveryState(config, payload, request.NewMasterPassword, request.NewRecoveryKey, key, request.NewTotpSecretBase32, canCommit: canCommit);
@@ -234,7 +246,7 @@ public sealed partial class VaultService : IDisposable
     }
 
     private void SaveRecoveryState(AppConfig config, string payload, string password, string recoveryKey, byte[] key,
-        string expectedTotpSecret, bool requireOpen = false, Func<bool>? canCommit = null)
+        string expectedTotpSecret, bool requireOpen = false, Func<bool>? canCommit = null, bool createOnly = false)
     {
         Interlocked.Increment(ref mutationVersion);
         storageService.SaveStateVerified(config, payload, (staged, ciphertext) =>
@@ -256,7 +268,7 @@ public sealed partial class VaultService : IDisposable
         {
             if (canCommit is not null && !canCommit()) throw new OperationCanceledException();
             if (requireOpen) EnsureOpen(allowRecoverySetup: true);
-        });
+        }, createOnly);
     }
 
     private void RejectReusedRecoveryKey(string candidate, RecoveryKeySlot? previous)
@@ -349,11 +361,12 @@ public sealed partial class VaultService : IDisposable
         {
             var config = masterPasswordService.CreateEnvelopeConfig(masterPassword, totpSecretBase32, vaultKey);
             config.Version = 4;
+            if (device is not null) AttachDevice(config, masterPassword, vaultKey);
             config.CredentialRevision = 1;
             config.RecoveryKeySlot = recoveryKeys.Wrap(recoveryKey, vaultKey);
             var data = new VaultData();
             var payload = encryptionService.EncryptObject(data, vaultKey, MasterPasswordService.VaultContext);
-            SaveRecoveryState(config, payload, masterPassword, recoveryKey, vaultKey, totpSecretBase32);
+            SaveRecoveryState(config, payload, masterPassword, recoveryKey, vaultKey, totpSecretBase32, createOnly: true);
 
             ClearSession();
             encryptionKey = vaultKey;
@@ -410,7 +423,12 @@ public sealed partial class VaultService : IDisposable
         }
     }
 
-    public void RecoverFromBackup(VaultRecoveryRequest request)
+    public void RecoverFromBackup(VaultRecoveryRequest request) => Recover(request, null, false, null);
+
+    public void RecoverPair(VaultRecoveryRequest request, string path, bool allowStandard, Func<bool>? canCommit = null)
+        => Recover(request, path, allowStandard, canCommit);
+
+    private void Recover(VaultRecoveryRequest request, string? path, bool allowStandard, Func<bool>? canCommit)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(request);
@@ -425,23 +443,28 @@ public sealed partial class VaultService : IDisposable
         if (!totpService.VerifyCode(request.NewTotpSecretBase32, request.TotpConfirmationCode))
             throw new AuthenticatorVerificationException();
 
-        var recoveredItems = backupService.ReadBackup(request.BackupJson, request.BackupPassphrase);
+        if (path is not null && device is null && !allowStandard)
+            throw new InvalidOperationException("Confirm standard protection first.");
+        var recoveredVault = path is null
+            ? new VaultData { Items = backupService.ReadBackup(request.BackupJson, request.BackupPassphrase).Select(item => Clone(item, includePassword: true)).ToList() }
+            : ReadPair(path, request.BackupPassphrase, request.RecoveryKey);
         var now = utcNow();
-        NormalizeItems(recoveredItems, now);
+        NormalizeItems(recoveredVault.Items, now);
         var vaultKey = RandomNumberGenerator.GetBytes(MasterPasswordService.DefaultKeySizeBytes);
         try
         {
             var config = masterPasswordService.CreateEnvelopeConfig(request.NewMasterPassword, request.NewTotpSecretBase32, vaultKey);
             config.Version = 4;
+            if (device is not null) AttachDevice(config, request.NewMasterPassword, vaultKey);
             config.CredentialRevision = 1;
             config.RecoveryKeySlot = recoveryKeys.Wrap(request.RecoveryKey, vaultKey);
             config.CreatedAt = now;
             config.UpdatedAt = now;
-            config.LastVerifiedBackupAt = now;
-            var recoveredVault = new VaultData { Items = recoveredItems.Select(item => Clone(item, includePassword: true)).ToList() };
+            if (path is null) config.LastVerifiedBackupAt = now;
             NormalizeGroups(recoveredVault, now);
             var payload = encryptionService.EncryptObject(recoveredVault, vaultKey, MasterPasswordService.VaultContext);
-            SaveRecoveryState(config, payload, request.NewMasterPassword, request.RecoveryKey, vaultKey, request.NewTotpSecretBase32);
+            SaveRecoveryState(config, payload, request.NewMasterPassword, request.RecoveryKey, vaultKey,
+                request.NewTotpSecretBase32, canCommit: canCommit, createOnly: true);
 
             ClearSession();
             encryptionKey = vaultKey;
@@ -481,6 +504,8 @@ public sealed partial class VaultService : IDisposable
             var config = storageService.LoadConfig();
             if (signedIn && !MatchesSession(config))
                 return new VaultUnlockResult(VaultUnlockStatus.Failed, "Vault credentials changed. Sign in again.");
+            if (config.Version == 5 && device is null)
+                return new VaultUnlockResult(VaultUnlockStatus.Failed, "TPM protection unavailable. Use a compatible build or recover on another device.");
             if (!masterPasswordService.TryUnlockConfig(masterPassword, config, out unlockedKey, out var decryptedTotpSecret))
                 return new VaultUnlockResult(VaultUnlockStatus.Failed, "The Master Password is incorrect. Please try again.");
 
@@ -850,6 +875,8 @@ public sealed partial class VaultService : IDisposable
 
             storageService.RestoreSnapshot(snapshotId, (stagedConfig, stagedPayload) =>
             {
+                if (config.Version == 5 && (stagedConfig.Version != 5 || stagedConfig.DeviceSlot != config.DeviceSlot))
+                    throw new CryptographicException("Snapshot device protection differs.");
                 byte[] snapshotKey = [];
                 try
                 {

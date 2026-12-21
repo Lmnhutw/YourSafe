@@ -3,6 +3,7 @@ namespace PasswordTool.Core.Models;
 public sealed class AppConfig
 {
     public int Version { get; set; } = 3;
+    public string? DeviceSlot { get; set; }
     public MasterKeySlot? MasterKeySlot { get; set; }
     public RecoveryKeySlot? RecoveryKeySlot { get; set; }
     public long CredentialRevision { get; set; }

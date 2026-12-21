@@ -19,7 +19,7 @@ public sealed partial class VaultService
     }
 
     private static string Identity(AppConfig config) => Convert.ToHexString(SHA256.HashData(
-        JsonSerializer.SerializeToUtf8Bytes(new { config.Version, config.CredentialRevision, config.MasterKeySlot,
+        JsonSerializer.SerializeToUtf8Bytes(new { config.Version, config.DeviceSlot, config.CredentialRevision, config.MasterKeySlot,
             config.RecoveryKeySlot, config.SaltBase64, config.KdfAlgorithm, config.KdfIterations,
             config.KdfMemorySizeKb, config.KdfParallelism, config.KeySizeBytes, config.EncryptedTotpSecret })));
 

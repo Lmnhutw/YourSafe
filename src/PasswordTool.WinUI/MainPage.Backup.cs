@@ -14,6 +14,59 @@ namespace PasswordTool_WinUI;
 
 public sealed partial class MainPage
 {
+    private async void DeviceEnable_Click(object sender, RoutedEventArgs e)
+    {
+        var version = ViewModel.LifecycleVersion;
+        if (!IsCurrentSettings(version)) return;
+        try
+        {
+            if (!await dialogs.ConfirmAsync("Enable TPM protection?",
+                "Save a verified encrypted backup first. A new Recovery Key will replace your current key. Older snapshots cannot be restored directly and retain their previous protection.",
+                "Continue") || !IsCurrentSettings(version)) return;
+            var password = await dialogs.PromptMasterPasswordAsync("Enable TPM protection", "Continue");
+            if (password is null || !IsCurrentSettings(version)) return;
+            var key = await ConfirmRecoveryKeyAsync();
+            if (key is null || !IsCurrentSettings(version)) return;
+            var otp = await dialogs.PromptTotpAsync("Verify Authenticator", "Enter a fresh code.", CancellationToken.None);
+            if (otp is null || !IsCurrentSettings(version)) return;
+            await App.Services.GetRequiredService<AppFlowCoordinator>().EnableDeviceAsync(password, otp, key);
+            UpdateHelloControls();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { if (IsCurrentSettings(version)) await dialogs.ShowErrorAsync("TPM protection failed", "Check your credentials and device. Keep your existing Recovery Key."); }
+    }
+
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        var version = ViewModel.LifecycleVersion;
+        bool Current() => ViewModel.CurrentRoute == AppRoute.Backup && ViewModel.IsCurrentNormalUnlock(version);
+        if (!Current()) return;
+        try
+        {
+            var flow = App.Services.GetRequiredService<AppFlowCoordinator>();
+            var omitted = await flow.CountOtpOnlyAsync();
+            if (!Current()) return;
+            var include = new CheckBox { Content = "Include TOTP secrets", IsChecked = false };
+            var content = new StackPanel { Spacing = 10 };
+            content.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap,
+                Text = $"Anyone with this file can read passwords and notes. Do not open in spreadsheets, which can execute formulas. Without TOTP, {omitted} TOTP-only entries will be skipped. History, recovery codes and trash are excluded." });
+            content.Children.Add(include);
+            var dialog = new AppContentDialog { Title = "Export unencrypted logins?", Content = content,
+                PrimaryButtonText = "Continue", CloseButtonText = "Cancel" };
+            if (await App.Services.GetRequiredService<DialogLifetime>().ShowAsync(dialog, CancellationToken.None, Current)
+                != ContentDialogResult.Primary || !Current()) return;
+            var secrets = include.IsChecked == true;
+            if (secrets && (!await dialogs.ConfirmAsync("Include TOTP secrets?", "Anyone with the file can generate login codes.", "Include secrets") || !Current())) return;
+            var path = await App.Services.GetRequiredService<IFilePickerService>().PickSavePathAsync("YourSafe-logins.csv");
+            if (path is null || !Current()) return;
+            var password = await dialogs.PromptMasterPasswordAsync("Export unencrypted CSV", "Export");
+            if (password is null || !Current()) return;
+            await flow.ExportCsvAsync(path, password, secrets);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { if (Current()) await dialogs.ShowErrorAsync("CSV export failed", "Check your Master Password and choose a new CSV filename."); }
+    }
+
     public static Visibility BackupTextVisibility(string text) => BoolToVisibility(!string.IsNullOrWhiteSpace(text));
     public static string BackupFileLabel(string fileName, string placeholder) =>
         string.IsNullOrEmpty(fileName) ? placeholder : fileName;

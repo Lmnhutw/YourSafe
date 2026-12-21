@@ -303,12 +303,12 @@
 											</StackPanel>
 										</StackPanel>
 									</Grid>
-									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="YourSafe encrypted backup (.json)" />
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="YourSafe encrypted backup (.yoursafe or .json), or .config beside .storage" />
 								</StackPanel>
 								<StackPanel Spacing="7">
 									<PasswordBox x:Name="RecoveryPassphraseInput" MinHeight="40" CornerRadius="8"
-									             AutomationProperties.AutomationId="TxtRecoveryBackupPassword" AutomationProperties.Name="Backup Master Password"
-									             Header="2. Backup Master Password" PlaceholderText="Enter the password used for this backup" />
+									             AutomationProperties.AutomationId="TxtRecoveryBackupPassword" AutomationProperties.Name="Backup password or Recovery Key"
+									             Header="2. Backup password or Recovery Key" PlaceholderText="Use Recovery Key for .config" />
 									<TextBlock x:Name="TxtRecoveryPasswordError" AutomationProperties.AutomationId="TxtRecoveryPasswordError"
 									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
 									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Your backup is decrypted on this device." />
@@ -1937,7 +1937,7 @@
 												<ColumnDefinition Width="Auto" />
 												<ColumnDefinition Width="*" />
 											</Grid.ColumnDefinitions>
-											<TextBlock FontWeight="SemiBold" Text="Existing backup (.json)" VerticalAlignment="Center" />
+											<TextBlock FontWeight="SemiBold" Text="Existing backup (.yoursafe or .json)" VerticalAlignment="Center" />
 											<TextBlock Grid.Column="1" Style="{StaticResource PasswordToolHintStyle}" TextAlignment="Right" VerticalAlignment="Center"
 											           Text="Step 1: Select file → Step 2: Preview and enter password → Step 3: Import" />
 										</Grid>
@@ -1981,6 +1981,7 @@
 										<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
 											<TextBlock AutomationProperties.AutomationId="TxtCsvImportTitle" Style="{StaticResource BackupSectionTitleStyle}" Text="CSV import" />
 											<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Import logins from browsers and password managers. Preview shows which logins are new." />
+											<Button Content="Export plaintext CSV…" Click="ExportCsv_Click" />
 										</StackPanel>
 									</Grid>
 									<Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
@@ -2435,6 +2436,10 @@
 											           Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." />
 										</StackPanel>
 									</Border>
+                                    <StackPanel Spacing="8">
+                                        <TextBlock x:Name="DeviceStatus" TextWrapping="Wrap" />
+                                        <Button x:Name="DeviceEnable" Visibility="Collapsed" Content="Enable TPM device protection…" Click="DeviceEnable_Click" />
+                                    </StackPanel>
 									<Border x:Name="HelloSettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardStyle}">
 										<StackPanel Spacing="12">
 											<TextBlock Text="Windows Hello" Style="{StaticResource SettingsSectionTitleStyle}" />

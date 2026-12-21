@@ -318,7 +318,7 @@ public sealed class BackupViewModelTests : IDisposable
         public Task<string?> PickSavePathAsync(string suggestedFileName, CancellationToken cancellationToken = default)
         {
             SaveCalls++;
-            Assert.EndsWith(".json", suggestedFileName);
+            Assert.EndsWith(".yoursafe", suggestedFileName);
             return Pending?.Task ?? Task.FromResult(Path);
         }
         public Task<string?> PickOpenPathAsync(CancellationToken cancellationToken = default)

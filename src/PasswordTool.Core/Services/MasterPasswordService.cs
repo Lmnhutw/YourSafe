@@ -22,7 +22,29 @@ public sealed class MasterPasswordService
 
     private readonly EncryptionService encryptionService;
     public MasterPasswordService() : this(new EncryptionService()) { }
-    public MasterPasswordService(EncryptionService encryptionService) => this.encryptionService = encryptionService;
+    private readonly IDeviceKeyProvider? device;
+    public MasterPasswordService(EncryptionService encryptionService, IDeviceKeyProvider? device = null)
+    {
+        this.encryptionService = encryptionService;
+        this.device = device;
+    }
+
+    private void BindDevice(AppConfig config, byte[] kek)
+    {
+        if (config.Version != 5 && config.DeviceSlot is null) return;
+        if (config.Version != 5 || config.DeviceSlot is null || device is null)
+            throw new CryptographicException("Device protection is unavailable.");
+        var share = device.Unseal(config.DeviceSlot);
+        try
+        {
+            if (share.Length != 32) throw new CryptographicException();
+            Span<byte> bound = stackalloc byte[32];
+            HKDF.DeriveKey(HashAlgorithmName.SHA256, kek, bound, share, "YourSafe/device/v5"u8);
+            bound.CopyTo(kek);
+            CryptographicOperations.ZeroMemory(bound);
+        }
+        finally { CryptographicOperations.ZeroMemory(share); }
+    }
 
     // Retained to read and construct the legacy v2 format during migration tests.
     public AppConfig CreateConfig(string masterPassword, string totpSecretBase32)
@@ -80,6 +102,7 @@ public sealed class MasterPasswordService
         var kek = DeriveKey(newMasterPassword, slot);
         try
         {
+            BindDevice(config, kek);
             slot.WrappedVaultKey = encryptionService.EncryptKey(vaultKey, kek, MasterKeyContext);
             config.Version = Math.Max(3, config.Version);
             config.MasterKeySlot = slot;
@@ -182,11 +205,12 @@ public sealed class MasterPasswordService
         byte[]? kek = null;
         try
         {
-            if (config.Version is < 1 or > 4) throw new NotSupportedException("Unsupported vault configuration version.");
+            if (config.Version is < 1 or > 5 || (config.Version == 5) != (config.DeviceSlot is not null)) throw new NotSupportedException("Unsupported vault configuration version.");
             if (config.Version >= 3)
             {
                 var slot = config.MasterKeySlot ?? throw new InvalidOperationException("The Master Password key slot is missing.");
                 kek = DeriveKey(masterPassword, slot);
+                BindDevice(config, kek);
                 encryptionKey = encryptionService.DecryptKey(slot.WrappedVaultKey, kek, MasterKeyContext);
                 if (encryptionKey.Length != DefaultKeySizeBytes) throw new CryptographicException("The wrapped vault key is invalid.");
                 if (readSeed && !string.IsNullOrWhiteSpace(config.EncryptedTotpSecret))

@@ -18,7 +18,8 @@ internal static class ServiceRegistration
             services.AddSingleton(new VaultService(new VaultStorageService(testDirectory), new EncryptionService(), new TotpService()));
         else
 #endif
-            services.AddSingleton<VaultService>();
+            services.AddSingleton(_ => new VaultService(new VaultStorageService(), new EncryptionService(), new TotpService(),
+                device: PlatformDeviceKey.TryCreate()));
         services.AddSingleton<TotpService>();
         services.AddSingleton<PasswordGeneratorService>();
         services.AddSingleton<DialogLifetime>();
