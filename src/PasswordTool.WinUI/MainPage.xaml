@@ -2435,7 +2435,7 @@
 											           Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." />
 										</StackPanel>
 									</Border>
-									<Border Style="{StaticResource SettingsCardStyle}">
+									<Border x:Name="HelloSettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardStyle}">
 										<StackPanel Spacing="12">
 											<TextBlock Text="Windows Hello" Style="{StaticResource SettingsSectionTitleStyle}" />
 											<TextBlock Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"

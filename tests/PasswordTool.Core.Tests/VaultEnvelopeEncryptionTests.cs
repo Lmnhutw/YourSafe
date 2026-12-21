@@ -130,7 +130,7 @@ public sealed class VaultEnvelopeEncryptionTests : IDisposable
         Assert.True(vault.TryRestoreSnapshot(snapshot.Id, password, out var restoreError), restoreError);
         var remigration = vault.UnlockWithMasterPassword(password);
         Assert.Equal(VaultUnlockStatus.UnlockedMigrationDeferred, remigration.Status);
-        Assert.True(vault.VerifyTotpForSession(ComputeTotp(secret)));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(30)).Code));
         vault.SaveRecoveryKey(password, RecoveryKeyService.Generate(), true);
         Assert.Equal(4, storage.LoadConfig().Version);
     }

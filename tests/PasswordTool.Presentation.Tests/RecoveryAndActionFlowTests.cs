@@ -7,6 +7,19 @@ namespace PasswordTool.Presentation.Tests;
 public sealed class RecoveryAndActionFlowTests
 {
     [Fact]
+    public async Task Login_code_cannot_be_replayed_for_Hello_or_after_logout()
+    {
+        using var context = new Context(helloProvider: new HelloDevice());
+        await context.Flow.LogoutAsync();
+        var code = context.Code;
+        Assert.True((await context.Flow.UnlockAsync(Context.Password, code)).Success);
+        Assert.False(await context.Flow.EnableHelloAsync(Context.Password, code));
+        await context.Flow.LogoutAsync();
+        Assert.False((await context.Flow.UnlockAsync(Context.Password, code)).Success);
+        Assert.False(context.Flow.IsSignedIn);
+    }
+
+    [Fact]
     public async Task Hello_is_opt_in_and_checks_both_factors_before_creating_keys()
     {
         var device = new HelloDevice();
@@ -64,7 +77,7 @@ public sealed class RecoveryAndActionFlowTests
     {
         var device = new HelloDevice();
         using var context = new Context(helloProvider: device);
-        Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Code));
+        Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Totp.GetCurrentCode(context.Secret, DateTimeOffset.UtcNow.AddSeconds(-30)).Code));
         var password = Context.Password;
         if (reason == "recovery")
         {
@@ -1193,6 +1206,18 @@ public sealed class RecoveryAndActionFlowTests
         await deletion;
         Assert.Single(context.Vault.GetDeletedItems());
         Assert.False(context.Shell.Trash.IsErrorOpen);
+    }
+
+    [Fact]
+    public async Task ReplacingVaultWhileLockedEndsSessionEvenWithSamePassword()
+    {
+        using var first = new Context();
+        using var second = new Context();
+        await first.Flow.LockAsync();
+        foreach (var file in new[] { ".config", ".storage" })
+            File.Copy(Path.Combine(second.Directory, file), Path.Combine(first.Directory, file), true);
+        Assert.False((await first.Flow.UnlockAsync(Context.Password, "")).Success);
+        Assert.False(first.Flow.IsSignedIn);
     }
 
     private sealed class Context : IDisposable

@@ -35,7 +35,7 @@ public sealed partial class VaultService
         {
             if (!VerifyCurrentAuthenticatorCode(otp)) return null;
             EnsureOpen();
-            return new HelloAuthorization(config, utcNow().AddMinutes(1));
+            return new HelloAuthorization(config, deadlineNow().AddMinutes(1));
         }
         finally { CryptographicOperations.ZeroMemory(verification); }
     }
@@ -54,7 +54,7 @@ public sealed partial class VaultService
     internal bool EnableHello(HelloAuthorization authorized, IWindowsHelloSession device, byte[] wrappingKey)
     {
         EnsureOpen();
-        if (hello is not null || wrappingKey.Length != 32 || utcNow() >= authorized.Deadline ||
+        if (hello is not null || wrappingKey.Length != 32 || deadlineNow() >= authorized.Deadline ||
             !SameCredentials(authorized.Config, storageService.LoadConfig())) return false;
         var wrapped = encryptionService.EncryptKey(encryptionKey!, wrappingKey, HelloContext);
         EnsureOpen();
@@ -79,7 +79,7 @@ public sealed partial class VaultService
     {
         if (!ReferenceEquals(GetLockedHelloDevice(), device) || hello is not { } binding) return false;
         var config = storageService.LoadConfig();
-        if (!SameCredentials(binding.Config, config))
+        if (!MatchesSession(config) || !SameCredentials(binding.Config, config))
         {
             DisableHello();
             return false;

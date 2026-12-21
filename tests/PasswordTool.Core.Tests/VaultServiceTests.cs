@@ -51,7 +51,7 @@ public sealed class VaultServiceTests : IDisposable
         var item = vault.AddItem(new VaultItem { Title = "Preserved", Password = "secret", GroupId = group.Id });
         vault.ClearSession();
         Assert.True(vault.TryUnlockMasterPassword(password, out var error), error);
-        Assert.True(vault.VerifyTotpForSession(ComputeTotp(secret)));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(-30)).Code));
         Assert.Equal(original.Name, Assert.Single(vault.GetGroups(), candidate => candidate.Id == group.Id).Name);
         Assert.Equal(original.AccentColor, Assert.Single(vault.GetGroups(), candidate => candidate.Id == group.Id).AccentColor);
 
@@ -67,7 +67,7 @@ public sealed class VaultServiceTests : IDisposable
 
         vault.ClearSession();
         Assert.True(vault.TryUnlockMasterPassword(password, out error), error);
-        Assert.True(vault.VerifyTotpForSession(ComputeTotp(secret)));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(30)).Code));
         Assert.Equal(2, vault.GetGroups().Count);
         Assert.All(vault.GetGroups(), loaded => Assert.Null(loaded.AccentColor));
         Assert.Equal(item.Id, Assert.Single(vault.GetItems()).Id);

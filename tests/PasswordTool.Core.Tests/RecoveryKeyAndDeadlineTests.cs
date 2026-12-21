@@ -389,7 +389,7 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         var active = vault.AddItem(new VaultItem { Title = "Active", Password = "kept secret" });
         now = now.AddDays(1);
         Assert.True(vault.UnlockWithMasterPassword(Password).Success);
-        Assert.True(vault.VerifyTotpForSession(totp.GetCurrentCode(secret).Code));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(-30)).Code));
         var recent = vault.AddItem(new VaultItem { Title = "Recent", Password = "recent secret" });
         vault.DeleteItem(recent.Id);
         now = now.AddDays(29);
@@ -414,7 +414,7 @@ public sealed class RecoveryKeyAndDeadlineTests : IDisposable
         Assert.NotEqual(payload, File.ReadAllText(storage.VaultPath));
         vault.ClearSession();
         Assert.True(vault.UnlockWithMasterPassword(Password).Success);
-        Assert.True(vault.VerifyTotpForSession(totp.GetCurrentCode(secret).Code));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(30)).Code));
         Assert.Equal(recent.Id, Assert.Single(vault.GetDeletedItems()).Id);
     }
 

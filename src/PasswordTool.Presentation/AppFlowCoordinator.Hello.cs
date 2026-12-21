@@ -8,6 +8,7 @@ public sealed partial class AppFlowCoordinator
     private readonly IWindowsHelloProvider? helloProvider;
     private CancellationTokenSource? pendingHello;
     public bool HelloEnabled => vaultService.HelloEnabled;
+    public bool HelloAvailable => helloProvider is not null;
 
     private void CancelHello()
     {

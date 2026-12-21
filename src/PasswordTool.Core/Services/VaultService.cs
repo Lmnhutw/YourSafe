@@ -16,6 +16,7 @@ public sealed partial class VaultService : IDisposable
     private readonly PasswordGeneratorService passwordGeneratorService;
     private readonly VaultStorageService storageService;
     private readonly Func<DateTimeOffset> utcNow;
+    private readonly Func<DateTimeOffset> deadlineNow;
 
     private sealed record PendingLogin(byte[] Key, string Secret, AppConfig Config, DateTimeOffset ExpiresAt);
     private PendingLogin? pendingLogin;
@@ -53,6 +54,7 @@ public sealed partial class VaultService : IDisposable
         this.csvImportService = csvImportService ?? new VaultCsvImportService(totpService);
         passwordGeneratorService = new PasswordGeneratorService();
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        deadlineNow = utcNow ?? CreateDeadlineClock();
         masterPasswordService = new MasterPasswordService(encryptionService);
     }
 
@@ -67,7 +69,7 @@ public sealed partial class VaultService : IDisposable
     public string VaultPath => storageService.VaultPath;
 
 
-    public bool IsSignInSessionActive => signInSessionExpiresAt is { } expiresAt && expiresAt > utcNow();
+    public bool IsSignInSessionActive => signInSessionExpiresAt is { } expiresAt && expiresAt > deadlineNow();
     public DateTimeOffset? LoginExpiresAt => signInSessionExpiresAt;
     public DateTimeOffset? VaultExpiresAt => vaultExpiresAt;
     public TimeSpan? VaultLockRemaining
@@ -75,18 +77,18 @@ public sealed partial class VaultService : IDisposable
         get
         {
             if (vaultExpiresAt is not { } deadline) return null;
-            var remaining = deadline - utcNow();
+            var remaining = deadline - deadlineNow();
             return remaining > TimeSpan.Zero ? remaining : null;
         }
     }
     public bool HasActiveVaultSession => IsSignInSessionActive && isVaultOpen && encryptionKey is not null
-        && vaultExpiresAt > utcNow();
+        && vaultExpiresAt > deadlineNow();
     public bool IsVaultUnlocked => HasActiveVaultSession && !recoveryKeyRequired;
     public bool NeedsRecoveryKey => storageService.LoadConfig().RecoveryKeySlot is null;
 
     public void CheckExpiration()
     {
-        var now = utcNow();
+        var now = deadlineNow();
         if (signInSessionExpiresAt is { } login && now >= login) ClearSession();
         else if ((vaultExpiresAt is { } vault && now >= vault) ||
                  (pendingLogin is { } pending && now >= pending.ExpiresAt))
@@ -97,7 +99,7 @@ public sealed partial class VaultService : IDisposable
     {
         applicationVaultDurationMinutes ??= SecuritySettings.VaultOpenDurationMinutes;
         var duration = applicationVaultDurationMinutes.Value;
-        var deadline = utcNow().AddMinutes(duration);
+        var deadline = deadlineNow().AddMinutes(duration);
         vaultExpiresAt = signInSessionExpiresAt is { } login && login < deadline ? login : deadline;
     }
 
@@ -146,6 +148,7 @@ public sealed partial class VaultService : IDisposable
             config.UpdatedAt = utcNow();
             EnsureOpen(allowRecoverySetup: true);
             SaveRecoveryState(config, payload, masterPassword, recoveryKey, key, totpSecretBase32!, requireOpen: true);
+            sessionIdentity = Identity(config);
             DisableHello();
             if (migratedKey.Length > 0)
             {
@@ -359,7 +362,8 @@ public sealed partial class VaultService : IDisposable
             this.totpSecretBase32 = totpSecretBase32;
             vaultData = data;
             isVaultOpen = true;
-            signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
+            sessionIdentity = Identity(config);
+            signInSessionExpiresAt = deadlineNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
             BeginVaultDeadline();
         }
         finally { if (vaultKey.Length > 0) CryptographicOperations.ZeroMemory(vaultKey); }
@@ -446,7 +450,8 @@ public sealed partial class VaultService : IDisposable
             totpSecretBase32 = request.NewTotpSecretBase32;
             vaultData = recoveredVault;
             isVaultOpen = true;
-            signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
+            sessionIdentity = Identity(config);
+            signInSessionExpiresAt = deadlineNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
             BeginVaultDeadline();
         }
         finally { if (vaultKey.Length > 0) CryptographicOperations.ZeroMemory(vaultKey); }
@@ -474,6 +479,8 @@ public sealed partial class VaultService : IDisposable
         try
         {
             var config = storageService.LoadConfig();
+            if (signedIn && !MatchesSession(config))
+                return new VaultUnlockResult(VaultUnlockStatus.Failed, "Vault credentials changed. Sign in again.");
             if (!masterPasswordService.TryUnlockConfig(masterPassword, config, out unlockedKey, out var decryptedTotpSecret))
                 return new VaultUnlockResult(VaultUnlockStatus.Failed, "The Master Password is incorrect. Please try again.");
 
@@ -491,7 +498,7 @@ public sealed partial class VaultService : IDisposable
             if (!signedIn)
             {
                 // Desktop submits both factors in one serialized operation. Never cache vault data here.
-                pendingLogin = new PendingLogin(unlockedKey, decryptedTotpSecret, config, utcNow().AddMinutes(1));
+                pendingLogin = new PendingLogin(unlockedKey, decryptedTotpSecret, config, deadlineNow().AddMinutes(1));
                 unlockedKey = null;
             }
             else
@@ -535,19 +542,22 @@ public sealed partial class VaultService : IDisposable
         var completed = false;
         try
         {
-            if (!totpService.VerifyCode(pending.Secret, code) || utcNow() >= pending.ExpiresAt)
+            if (deadlineNow() >= pending.ExpiresAt)
                 return false;
 
             cancellationToken.ThrowIfCancellationRequested();
             var current = storageService.LoadConfig();
-            if (current.Version != pending.Config.Version ||
-                current.CredentialRevision != pending.Config.CredentialRevision ||
-                current.MasterKeySlot?.WrappedVaultKey != pending.Config.MasterKeySlot?.WrappedVaultKey ||
-                current.EncryptedTotpSecret != pending.Config.EncryptedTotpSecret)
+            if (Identity(current) != Identity(pending.Config))
                 return false;
 
             cancellationToken.ThrowIfCancellationRequested();
-            OpenAuthenticatedVault(current, pending.Key, pending.Secret, newLogin: true);
+            if (!ConsumeCode(pending.Secret, code, out var reservation)) return false;
+            try { OpenAuthenticatedVault(current, pending.Key, pending.Secret, newLogin: true); }
+            catch
+            {
+                lock (usedCodes) usedCodes.Remove(reservation);
+                throw;
+            }
             completed = true;
             return true;
         }
@@ -577,7 +587,7 @@ public sealed partial class VaultService : IDisposable
             ClearSession();
             throw new InvalidOperationException("The sign-in session expired. Sign in again.");
         }
-
+        if (newLogin) sessionIdentity = Identity(config);
         encryptionKey = key;
         encryptionUsesEnvelope = config.Version >= 3;
         masterPasswordAuthenticated = !viaHello;
@@ -586,7 +596,7 @@ public sealed partial class VaultService : IDisposable
         vaultData = data;
         isVaultOpen = true;
         if (newLogin)
-            signInSessionExpiresAt = utcNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
+            signInSessionExpiresAt = deadlineNow().AddMinutes(VaultSecuritySettings.MaximumSessionDurationMinutes);
         BeginVaultDeadline();
         CheckExpiration();
         EnsureMasterPasswordUnlocked();
@@ -609,7 +619,7 @@ public sealed partial class VaultService : IDisposable
     internal bool VerifyCurrentAuthenticatorCode(string code)
     {
         EnsureOpen();
-        return totpSecretBase32 is not null && totpService.VerifyCode(totpSecretBase32, code);
+        return totpSecretBase32 is not null && ConsumeCode(totpSecretBase32, code);
     }
 
     internal long ReadCredentialRevision()
@@ -1467,6 +1477,7 @@ public sealed partial class VaultService : IDisposable
     {
         LockVault();
         signInSessionExpiresAt = null;
+        sessionIdentity = null;
         DisableHello();
     }
 
@@ -1552,7 +1563,9 @@ public sealed partial class VaultService : IDisposable
     {
         Interlocked.Increment(ref mutationVersion);
         EnsureOpen();
+        if (!MatchesSession(storageService.LoadConfig())) throw new OperationCanceledException();
         storageService.SaveStateVerified(config, storageService.LoadVaultPayload(), (_, _) => EnsureOpen(), () => EnsureOpen());
+        sessionIdentity = Identity(config);
     }
 
     private static string ReadBoundedBackupFile(string backupPath)

@@ -12,6 +12,7 @@ public sealed partial class MainPage
     private void UpdateHelloControls()
     {
         var enabled = ViewModel.HelloEnabled;
+        HelloSettingsCard.Visibility = BoolToVisibility(App.Services.GetRequiredService<AppFlowCoordinator>().HelloAvailable);
         HelloUnlockButton.Visibility = BoolToVisibility(enabled && ViewModel.FlowState == AppFlowState.Unlock);
         HelloTableUnlockButton.Visibility = BoolToVisibility(enabled && ViewModel.IsTableLocked);
         HelloUnlockButton.IsEnabled = HelloTableUnlockButton.IsEnabled = !helloUnlockPending;

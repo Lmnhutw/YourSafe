@@ -95,7 +95,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Authenticator_setup_is_revoked_by_cancel_or_credential_change()
     {
-        var authorized = await model.AuthorizeAuthenticatorChangeAsync(Password, CurrentCode());
+        var authorized = await model.AuthorizeAuthenticatorChangeAsync(Password, totp.GetCurrentCode(currentSecret, DateTimeOffset.UtcNow.AddSeconds(-30)).Code);
         var firstSetup = Assert.IsType<AuthenticatorSetup>(authorized.Setup);
         model.CancelAuthenticatorChange();
         Assert.Null(await model.RefreshAuthenticatorChangeAsync(firstSetup));
@@ -103,7 +103,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         authorized = await model.AuthorizeAuthenticatorChangeAsync(Password, CurrentCode());
         var secondSetup = Assert.IsType<AuthenticatorSetup>(authorized.Setup);
-        Assert.True((await model.ChangeMasterPasswordAsync(Password, Replacement, CurrentCode())).Success);
+        Assert.True((await model.ChangeMasterPasswordAsync(Password, Replacement, totp.GetCurrentCode(currentSecret, DateTimeOffset.UtcNow.AddSeconds(30)).Code)).Success);
         Assert.False(await model.ResetAuthenticatorAsync(secondSetup, totp.GetCurrentCode(secondSetup.SecretBase32).Code));
     }
 

@@ -705,6 +705,8 @@ public sealed partial class AppFlowCoordinator
         RunVaultAsync(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!vaultService.ValidateMasterPassword(currentMasterPassword))
+                return new OperationResult(false, "The Master Password is incorrect.");
             if (!vaultService.VerifyCurrentAuthenticatorCode(currentCode))
                 return new OperationResult(false, "Enter a valid code from your current Authenticator.");
             var success = vaultService.TryChangeMasterPassword(currentMasterPassword, newMasterPassword, out var message);
@@ -736,11 +738,11 @@ public sealed partial class AppFlowCoordinator
 
         return RunUnlockedVaultAsync<(OperationResult, AuthenticatorSetup?)>(() =>
         {
-            if (!vaultService.VerifyCurrentAuthenticatorCode(currentCode))
-                return (new(false, "Enter a valid code from your current Authenticator."), null);
             var revision = vaultService.ReadCredentialRevision();
             if (!vaultService.ValidateMasterPassword(masterPassword))
                 return (new(false, "The Master Password is incorrect."), null);
+            if (!vaultService.VerifyCurrentAuthenticatorCode(currentCode))
+                return (new(false, "Enter a valid code from your current Authenticator."), null);
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsCurrentNormalUnlock(version) || generation != Volatile.Read(ref authenticatorChangeGeneration))
                 throw new OperationCanceledException();

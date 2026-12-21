@@ -89,7 +89,7 @@ public sealed class VaultGroupMigrationTests : IDisposable
         var migratedPayload = storage.LoadVaultPayload();
         vault.ClearSession();
         Assert.True(vault.TryUnlockMasterPassword(Password, out _));
-        Assert.True(vault.VerifyTotpForSession(Code(secret)));
+        Assert.True(vault.VerifyTotpForSession(new TotpService().GetCurrentCode(secret, DateTimeOffset.UtcNow.AddSeconds(30)).Code));
         Assert.Contains(vault.GetGroups(), group => group.Id == ordinary.Id);
         Assert.Equal(migratedPayload, storage.LoadVaultPayload());
         Assert.Equal(JsonSerializer.Serialize(expected.Items), JsonSerializer.Serialize(ReadData(storage).Items));
