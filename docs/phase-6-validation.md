@@ -15,6 +15,8 @@ Release excludes session Hello and device enrollment by default. Define YOURSAFE
 
 ## Device and recovery
 
+Run the two hardware tests separately from a disposable Windows profile. Use a Debug build of the Presentation tests. Set YOURSAFE_TEST_TPM=1 only for DeviceKeyReopensWithHardwareProtection. It checks the provider flags, non-exportability and OAEP round trip, then creates a uniquely named test key, reopens it and attempts deletion in finally. Check for an orphaned YourSafe.Test key after an interrupted run. Set YOURSAFE_TEST_INTERACTIVE_HELLO=1 only for Hardware_requires_fresh_consent_and_returns_the_same_session_key_twice and respond to the two Windows prompts. Unset both variables after testing. Neither test qualifies cross-machine recovery or restart behavior by itself.
+
 - Test two Windows machines with distinct TPMs and a third without a usable TPM. Verify the platform provider, persistent non-exportable RSA key, OAEP SHA-256 and reopening after restart. Test key loss on a disposable machine. Never clear a real user's TPM.
 - Verify new protected enrollment, explicit v4 upgrade, password change, recovery reset, fresh authentication, snapshot rejection and cancellation. Verify an old snapshot still has its original protection. TPM binding cannot defend a running unlocked process against malware with equivalent access.
 - Copy only .config and .storage to the second machine. Password login must fail. On an empty installation select the source .config next to .storage, enter the original Recovery Key and set up new credentials. Require explicit consent for standard protection. Compare both source files byte for byte after success, wrong key, missing or mismatched file, interrupted write and cancellation. Retry launch after interruption.

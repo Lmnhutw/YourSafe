@@ -355,7 +355,8 @@ public sealed partial class ShellViewModel : ObservableObject
         string backupPassphrase,
         string confirmationCode,
         string recoveryKey,
-        bool recoveryKeySaved)
+        bool recoveryKeySaved,
+        bool allowStandard = false)
     {
         if (PendingAuthenticatorSetup is null) return;
         try
@@ -369,7 +370,7 @@ public sealed partial class ShellViewModel : ObservableObject
                     PendingAuthenticatorSetup,
                     confirmationCode,
                     recoveryKey,
-                    recoveryKeySaved);
+                    recoveryKeySaved, allowStandard: allowStandard);
             }
             else
             {

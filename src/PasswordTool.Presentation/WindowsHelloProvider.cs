@@ -22,6 +22,15 @@ public sealed class WindowsHelloProvider : IWindowsHelloProvider
     private const int Cancelled = unchecked((int)0x80090036);
     private const int ShareSize = 32;
 
+    public static void VerifyPlatformKey(CngKey key)
+    {
+        using var provider = key.ProviderHandle;
+        if (key.Provider != Platform || key.ExportPolicy != CngExportPolicies.None ||
+            NCryptGetProperty(provider, "Impl Type", out var flags, sizeof(int), out var size, 0) != 0 ||
+            size != sizeof(int) || (flags & (Hardware | Software)) != Hardware)
+            throw new CryptographicException("Hardware key protection could not be verified.");
+    }
+
     public IWindowsHelloSession CreateSession(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -32,11 +41,8 @@ public sealed class WindowsHelloProvider : IWindowsHelloProvider
         CngKey? hello = null;
         try
         {
-            using var provider = tpm.ProviderHandle;
-            if (!tpm.IsEphemeral || tpm.ExportPolicy != CngExportPolicies.None ||
-                NCryptGetProperty(provider, "Impl Type", out var flags, sizeof(int), out var size, 0) != 0 ||
-                size != sizeof(int) || (flags & (Hardware | Software)) != Hardware)
-                throw new CryptographicException();
+            VerifyPlatformKey(tpm);
+            if (!tpm.IsEphemeral) throw new CryptographicException();
 
             cancellationToken.ThrowIfCancellationRequested();
             var parameters = Parameters(Passport);

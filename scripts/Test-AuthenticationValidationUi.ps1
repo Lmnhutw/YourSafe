@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][int]$ProcessId,
     [Parameter(Mandatory)][string]$TestDirectory,
     [Parameter(Mandatory)][ValidateSet('Setup', 'Recovery')][string]$Scenario,
-    [string]$WinAppPath = 'winapp'
+    [string]$WinAppPath = 'winapp',
+    [switch]$CaptureScreenshots
 )
 
 # Setup needs an empty marked Debug vault; Recovery needs Create_opt_in_disposable_ui_vault.
@@ -34,6 +35,7 @@ function Ui {
 }
 
 function Capture([string]$Name) {
+    if (-not $CaptureScreenshots) { return }
     $path = Join-Path $outputDirectory "authentication-$Scenario-$Name.png"
     Ui screenshot -o $path | Out-Null
     $captures.Add($path)
@@ -96,6 +98,8 @@ try {
         $code = $totp.ComputeTotp([DateTime]::UtcNow)
         for ($index = 0; $index -lt 6; $index++) { Ui set-value "Digit $($index + 1) of 6" $code[$index].ToString() | Out-Null }
         Ui invoke BtnCompleteAuthenticator | Out-Null
+        Ui wait-for PrimaryButton -p Name --value 'Continue' -t 10000 | Out-Null
+        Ui invoke PrimaryButton | Out-Null
         Ui wait-for BtnFinishOnboardingRecovery -t 10000 | Out-Null
         Ui invoke BtnBackOnboardingRecovery | Out-Null
         Ui wait-for BtnCompleteAuthenticator -p IsEnabled --value true -t 10000 | Out-Null
@@ -156,7 +160,7 @@ finally {
     @{
         scenario = $Scenario; passed = $passed; failure = $failure; screenshots = @($captures)
         processId = $ProcessId; testDirectory = $testRoot
-        residualLimitations = 'Uses only synthetic credentials; no Windows lock/suspend injection or successful recovery commit. Review screenshots.'
+        residualLimitations = 'Synthetic credentials only. No Windows lock/suspend injection or successful recovery commit.'
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outputDirectory "authentication-$Scenario-ui.json") -Encoding utf8
 }
 if (-not $passed) { exit 1 }

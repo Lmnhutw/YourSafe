@@ -4,6 +4,24 @@ namespace PasswordTool.Presentation.Tests;
 
 public sealed class WindowsHelloHardwareTests
 {
+#if DEBUG
+    private sealed class TpmFactAttribute : FactAttribute
+    {
+        public TpmFactAttribute()
+        {
+            if (!OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("YOURSAFE_TEST_TPM") != "1")
+                Skip = "Requires explicit TPM opt-in in a disposable Windows profile.";
+        }
+    }
+
+    [TpmFact]
+    public void DeviceKeyReopensWithHardwareProtection()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Assert.NotNull(PasswordTool_WinUI.PlatformDeviceKey.TryCreate());
+        PasswordTool_WinUI.PlatformDeviceKey.VerifyIsolatedDevice();
+    }
+#endif
     // Explicit opt-in only. This test creates a unique Passport key and displays real Hello prompts.
     private sealed class InteractiveHelloFactAttribute : FactAttribute
     {

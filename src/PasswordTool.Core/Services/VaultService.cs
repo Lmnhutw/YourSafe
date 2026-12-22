@@ -107,7 +107,7 @@ public sealed partial class VaultService : IDisposable
     public void SaveRecoveryKey(string masterPassword, string recoveryKey, bool saved) =>
         SaveRecoveryKeyCore(masterPassword, recoveryKey, saved, null);
 
-    private void SaveRecoveryKeyCore(string masterPassword, string recoveryKey, bool saved, string? deviceOtp)
+    private void SaveRecoveryKeyCore(string masterPassword, string recoveryKey, bool saved, string? deviceOtp, Func<bool>? canCommit = null)
     {
         EnsureOpen(allowRecoverySetup: true);
         if (recoveryKeyRequired && !masterPasswordAuthenticated)
@@ -158,7 +158,7 @@ public sealed partial class VaultService : IDisposable
             config.CredentialRevision++;
             config.UpdatedAt = utcNow();
             EnsureOpen(allowRecoverySetup: true);
-            SaveRecoveryState(config, payload, masterPassword, recoveryKey, key, totpSecretBase32!, requireOpen: true);
+            SaveRecoveryState(config, payload, masterPassword, recoveryKey, key, totpSecretBase32!, requireOpen: true, canCommit: canCommit);
             sessionIdentity = Identity(config);
             DisableHello();
             if (migratedKey.Length > 0)

@@ -450,15 +450,6 @@ public sealed partial class MainPage : Page
                 return;
             }
 
-            var flow = App.Services.GetRequiredService<AppFlowCoordinator>();
-            var source = ViewModel.RecoveryPath;
-            if (AppFlowCoordinator.IsPair(source) && !flow.DeviceAvailable)
-            {
-                if (!await dialogs.ConfirmAsync("Recover with standard protection?",
-                    "This device or build cannot use TPM protection. The new vault will rely on the Master Password for file protection. The source files will stay unchanged.",
-                    "Create standard vault") || ViewModel.FlowState != AppFlowState.Recover || ViewModel.RecoveryPath != source) return;
-                flow.ConfirmStandardRecovery(source);
-            }
             ViewModel.ContinueRecovery();
             FocusCurrentAuthenticationStep();
         }
@@ -552,18 +543,23 @@ public sealed partial class MainPage : Page
             }
             if (version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             var deviceFlow = App.Services.GetRequiredService<AppFlowCoordinator>();
-            if (!await dialogs.ConfirmAsync("New vault protection", deviceFlow.DeviceAvailable
+            var source = ViewModel.RecoveryPath;
+            var standardRecovery = ViewModel.IsRecovering && AppFlowCoordinator.IsPair(source) && !deviceFlow.DeviceAvailable;
+            if (!await dialogs.ConfirmAsync(standardRecovery ? "Recover without TPM protection?" : "New vault protection", deviceFlow.DeviceAvailable
                 ? "TPM protection will bind this vault to this device. Keep the Recovery Key separate from your vault files."
-                : "Standard protection will be used. TPM protection is unavailable on this device or build.", "Continue")
-                || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
+                : standardRecovery
+                    ? "This vault copy will rely on your new Master Password for file protection. The source files will stay unchanged. Save a new Recovery Key next."
+                    : "Standard protection will be used. TPM protection is unavailable on this device or build.",
+                standardRecovery ? "Use standard protection" : "Continue")
+                || version != ViewModel.LifecycleVersion || source != ViewModel.RecoveryPath || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             recoveryKey = await ConfirmRecoveryKeyAsync(isOnboarding: true);
-            if (recoveryKey is null || version != ViewModel.LifecycleVersion || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
+            if (recoveryKey is null || version != ViewModel.LifecycleVersion || source != ViewModel.RecoveryPath || ViewModel.FlowState != AppFlowState.SetupAuthenticator) return;
             await ViewModel.CompleteAuthenticatorSetupAsync(
                 NewMasterPasswordInput.Password,
                 RecoveryPassphraseInput.Password,
                 confirmationCode,
                 recoveryKey,
-                true);
+                true, allowStandard: standardRecovery);
         }
         catch (OperationCanceledException) { }
         finally

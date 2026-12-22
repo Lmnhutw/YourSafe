@@ -278,12 +278,12 @@
 						<StackPanel x:Name="RecoveryPanel" Visibility="Collapsed">
 							<StackPanel Padding="28,24,28,24" Spacing="16">
 								<StackPanel Spacing="4">
-									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" Text="Restore from backup" AutomationProperties.HeadingLevel="Level1" />
+									<TextBlock Style="{StaticResource AuthenticationTitleStyle}" Text="Recover your vault" AutomationProperties.HeadingLevel="Level1" />
 									<TextBlock Style="{StaticResource AuthenticationDescriptionStyle}"
-									           Text="Verify your encrypted backup before setting a new Master Password and Authenticator on this device." />
+									           Text="Use your backup password for .yoursafe or .json. For a vault copy, select .config beside .storage and enter your Recovery Key." />
 								</StackPanel>
 								<StackPanel Spacing="7">
-									<TextBlock Text="1. Backup file" FontSize="13" FontWeight="SemiBold" />
+									<TextBlock Text="1. Backup or vault file" FontSize="13" FontWeight="SemiBold" />
 									<Grid Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="8" AllowDrop="True"
 									      DragOver="RecoveryFile_DragOver" Drop="RecoveryFile_Drop">
 										<Rectangle Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="2" StrokeDashArray="4,3"
@@ -303,7 +303,6 @@
 											</StackPanel>
 										</StackPanel>
 									</Grid>
-									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="YourSafe encrypted backup (.yoursafe or .json), or .config beside .storage" />
 								</StackPanel>
 								<StackPanel Spacing="7">
 									<PasswordBox x:Name="RecoveryPassphraseInput" MinHeight="40" CornerRadius="8"
@@ -311,7 +310,7 @@
 									             Header="2. Backup password or Recovery Key" PlaceholderText="Use Recovery Key for .config" />
 									<TextBlock x:Name="TxtRecoveryPasswordError" AutomationProperties.AutomationId="TxtRecoveryPasswordError"
 									           AutomationProperties.LiveSetting="Polite" Style="{StaticResource InputFieldErrorStyle}" />
-									<TextBlock Style="{StaticResource PasswordToolHintStyle}" Text="Your backup is decrypted on this device." />
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" Text="Verification runs on this device. Your source files stay unchanged." />
 								</StackPanel>
 							</StackPanel>
 							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
@@ -2436,10 +2435,15 @@
 											           Text="Your vault locks after this time, starting when you unlock it. Restart YourSafe to apply changes." />
 										</StackPanel>
 									</Border>
-                                    <StackPanel Spacing="8">
-                                        <TextBlock x:Name="DeviceStatus" TextWrapping="Wrap" />
-                                        <Button x:Name="DeviceEnable" Visibility="Collapsed" Content="Enable TPM device protection…" Click="DeviceEnable_Click" />
-                                    </StackPanel>
+									<Border Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="12">
+											<TextBlock Text="Device protection" Style="{StaticResource SettingsSectionTitleStyle}" />
+											<TextBlock x:Name="DeviceStatus" AutomationProperties.AutomationId="TxtDeviceProtection"
+											           AutomationProperties.LiveSetting="Polite" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" />
+											<Button x:Name="DeviceEnable" Visibility="Collapsed" AutomationProperties.AutomationId="BtnEnableDeviceProtection"
+											        Content="Enable TPM device protection…" Click="DeviceEnable_Click" />
+										</StackPanel>
+									</Border>
 									<Border x:Name="HelloSettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardStyle}">
 										<StackPanel Spacing="12">
 											<TextBlock Text="Windows Hello" Style="{StaticResource SettingsSectionTitleStyle}" />

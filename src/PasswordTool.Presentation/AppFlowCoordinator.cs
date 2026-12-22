@@ -320,8 +320,16 @@ public sealed partial class AppFlowCoordinator
             totpService.CreateOtpAuthUri(secret, "YourSafe", Environment.UserName));
     }
 
-    public Task EnableDeviceAsync(string password, string otp, string key) =>
-        RunUnlockedVaultAsync(() => { vaultService.EnableDeviceProtection(password, otp, key, true); return true; }, default);
+    public Task EnableDeviceAsync(string password, string otp, string key, CancellationToken token = default)
+    {
+        var version = LifecycleVersion;
+        return RunUnlockedVaultAsync(() =>
+        {
+            vaultService.EnableDeviceProtection(password, otp, key, true,
+                () => !token.IsCancellationRequested && IsCurrentNormalUnlock(version));
+            return true;
+        }, token);
+    }
 
     public Task<int> CountOtpOnlyAsync() => RunUnlockedVaultAsync(() => vaultService.CountOtpOnly(), default);
 
@@ -337,8 +345,6 @@ public sealed partial class AppFlowCoordinator
 
     public bool DeviceAvailable => vaultService.DeviceAvailable;
     public bool DeviceProtected => vaultService.DeviceProtected;
-    private string? standardConsent;
-    public void ConfirmStandardRecovery(string path) => standardConsent = path;
     public static bool IsPair(string path) => string.Equals(Path.GetFileName(path), ".config", StringComparison.OrdinalIgnoreCase);
 
     public Task<VaultBackupInspection> InspectRecoveryBackupAsync(
@@ -379,7 +385,8 @@ public sealed partial class AppFlowCoordinator
         string confirmationCode,
         string recoveryKey,
         bool recoveryKeySaved,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool allowStandard = false)
     {
         RequireFlowState(AppFlowState.SetupAuthenticator);
         var version = LifecycleVersion;
@@ -398,8 +405,7 @@ public sealed partial class AppFlowCoordinator
             };
             if (IsPair(backupPath))
             {
-                var consent = Interlocked.Exchange(ref standardConsent, null) == backupPath;
-                vaultService.RecoverPair(request, backupPath, consent, () => version == LifecycleVersion &&
+                vaultService.RecoverPair(request, backupPath, allowStandard, () => version == LifecycleVersion &&
                     FlowState == AppFlowState.SetupAuthenticator && !cancellationToken.IsCancellationRequested);
             }
             else vaultService.RecoverFromBackup(request);

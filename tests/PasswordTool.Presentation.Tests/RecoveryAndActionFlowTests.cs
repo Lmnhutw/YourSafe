@@ -709,6 +709,32 @@ public sealed class RecoveryAndActionFlowTests
     }
 
     [Fact]
+    public async Task StandardPairRecoveryRequiresConsentOnEachAttempt()
+    {
+        using var folder = new Context();
+        var totp = new TotpService();
+        var key = RecoveryKeyService.Generate();
+        var secret = totp.GenerateSecret();
+        using var source = new VaultService(new VaultStorageService(Path.Combine(folder.Directory, "source")), new EncryptionService(), totp);
+        source.InitializeNewVault(Context.Password, secret, totp.GetCurrentCode(secret).Code, key, true);
+        using var target = new VaultService(new VaultStorageService(Path.Combine(folder.Directory, "target")), new EncryptionService(), totp);
+        using var runner = new VaultOperationRunner();
+        var flow = new AppFlowCoordinator(target, runner, totp);
+        flow.BeginRecovery();
+        await flow.InspectRecoveryBackupAsync(source.ConfigPath, key);
+        flow.BeginNewVault();
+        var setup = flow.PrepareAuthenticator(Context.Password, Context.Password);
+        var next = RecoveryKeyService.Generate();
+        Task Restore(bool consent = false) => flow.CompleteRecoveryAsync(source.ConfigPath, key, Context.Password,
+            setup, totp.GetCurrentCode(setup.SecretBase32).Code, next, true, allowStandard: consent);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Restore());
+        Assert.False(File.Exists(target.ConfigPath));
+        await Restore(true);
+        Assert.Equal(AppFlowState.Unlocked, flow.FlowState);
+        Assert.False(flow.DeviceProtected);
+    }
+
+    [Fact]
     public async Task New_setup_requires_saved_recovery_key_before_creating_storage()
     {
         var directory = Path.Combine(Path.GetTempPath(), "PasswordTool.Presentation.Tests", Guid.NewGuid().ToString("N"));

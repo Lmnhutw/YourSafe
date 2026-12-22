@@ -17,23 +17,37 @@ public sealed partial class MainPage
     private async void DeviceEnable_Click(object sender, RoutedEventArgs e)
     {
         var version = ViewModel.LifecycleVersion;
-        if (!IsCurrentSettings(version)) return;
+        if (settingsSecurityDialog is not null || ViewModel.Settings.IsBusy ||
+            !IsCurrentSettings(version) || !ViewModel.IsCurrentNormalUnlock(version)) return;
+        using var request = settingsSecurityDialog = new CancellationTokenSource();
+        DeviceEnable.IsEnabled = false;
         try
         {
             if (!await dialogs.ConfirmAsync("Enable TPM protection?",
                 "Save a verified encrypted backup first. A new Recovery Key will replace your current key. Older snapshots cannot be restored directly and retain their previous protection.",
-                "Continue") || !IsCurrentSettings(version)) return;
-            var password = await dialogs.PromptMasterPasswordAsync("Enable TPM protection", "Continue");
-            if (password is null || !IsCurrentSettings(version)) return;
+                "Continue", request.Token) || !IsCurrentSettings(version)) return;
+            var password = await dialogs.PromptMasterPasswordAsync("Enable TPM protection", "Continue", request.Token);
+            if (password is null || !IsCurrentSettings(version) || request.IsCancellationRequested) return;
+            if (!await ViewModel.ValidateMasterPasswordAsync(password))
+            {
+                if (IsCurrentSettings(version)) await dialogs.ShowErrorAsync("Device protection", "The Master Password is incorrect.");
+                return;
+            }
+            if (!IsCurrentSettings(version) || request.IsCancellationRequested) return;
             var key = await ConfirmRecoveryKeyAsync();
             if (key is null || !IsCurrentSettings(version)) return;
-            var otp = await dialogs.PromptTotpAsync("Verify Authenticator", "Enter a fresh code.", CancellationToken.None);
+            var otp = await dialogs.PromptTotpAsync("Verify Authenticator", "Enter a fresh code.", request.Token);
             if (otp is null || !IsCurrentSettings(version)) return;
-            await App.Services.GetRequiredService<AppFlowCoordinator>().EnableDeviceAsync(password, otp, key);
-            UpdateHelloControls();
+            await App.Services.GetRequiredService<AppFlowCoordinator>().EnableDeviceAsync(password, otp, key, request.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception) { if (IsCurrentSettings(version)) await dialogs.ShowErrorAsync("TPM protection failed", "Check your credentials and device. Keep your existing Recovery Key."); }
+        finally
+        {
+            settingsSecurityDialog = null;
+            DeviceEnable.IsEnabled = true;
+            UpdateHelloControls();
+        }
     }
 
     private async void ExportCsv_Click(object sender, RoutedEventArgs e)

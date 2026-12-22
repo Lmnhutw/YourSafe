@@ -15,11 +15,11 @@ public sealed partial class VaultService
     public bool DeviceAvailable => device is not null;
     public bool DeviceProtected => storageService.HasConfig && storageService.LoadConfig().Version == 5;
 
-    public void EnableDeviceProtection(string password, string otp, string recoveryKey, bool saved)
+    public void EnableDeviceProtection(string password, string otp, string recoveryKey, bool saved, Func<bool>? canCommit = null)
     {
         EnsureOpen();
         ArgumentException.ThrowIfNullOrWhiteSpace(otp);
-        SaveRecoveryKeyCore(password, recoveryKey, saved, otp);
+        SaveRecoveryKeyCore(password, recoveryKey, saved, otp, canCommit);
     }
 
     private void AttachDevice(AppConfig config, string password, byte[] key)
