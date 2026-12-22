@@ -68,7 +68,7 @@ const copy = element('totp-copy', HTMLButtonElement);
 const back = element('totp-close', HTMLButtonElement);
 
 const errors: Record<string, string> = {
-  locked: 'Your vault is locked. Open YourSafe, unlock it, then reopen this popup. If it stays open, use Refresh.',
+  locked: 'Open YourSafe and unlock your vault. Return to this tab and reopen the popup if it closed.',
   desktopUnavailable: 'Could not connect to YourSafe. Make sure the Windows app is running. If it is running, update both YourSafe and this extension, then try again.',
   integrationDisabled: 'Browser integration is off. Enable it in YourSafe Settings, then click Refresh.',
   integrationLocked: 'Unlock your vault before enabling browser integration.',
@@ -99,7 +99,7 @@ type Screen =
   | { kind: 'error'; reason: string; detail: string }
   | { kind: 'pending' | 'timeout' | 'filled' | 'copied' | 'code'; selection: Selection };
 type Request =
-  | { action: 'resume' | 'discover' | 'showApp' | 'connectionStatus' }
+  | { action: 'resume' | 'discover' | 'continueAfterUnlock' | 'showApp' | 'connectionStatus' }
   | { action: 'cancel' | 'getSiteIcon'; token: string }
   | { action: SecretAction | 'closeTotp'; token: string; id: string };
 type Connection = 'checking' | 'connected' | 'disconnected';
@@ -458,14 +458,14 @@ async function perform(selection: Selection): Promise<void> {
   } catch (error) { if (currentEpoch === epoch) failure(error, true); }
 }
 
-async function discover(focusAccountId?: string): Promise<void> {
+async function discover(focusAccountId?: string, afterUnlock = false): Promise<void> {
   const currentEpoch = ++epoch;
   releaseSiteIcon();
   origin.textContent = '';
   accounts.replaceChildren();
   present({ kind: 'loading' });
   try {
-    const result = await request({ action: 'discover' });
+    const result = await request({ action: afterUnlock ? 'continueAfterUnlock' : 'discover' });
     if (currentEpoch !== epoch) return;
     const data = renderAccounts(result);
     setConnection('connected');
@@ -520,11 +520,15 @@ port.onDisconnect.addListener(() => {
 
 async function probeConnection(): Promise<void> {
   if (!portOpen) return;
+  const currentEpoch = epoch;
   try {
     const result = await request({ action: 'connectionStatus' });
     if (portOpen && isStatus(result)) {
       setConnection('connected');
-      if (screen.kind === 'error' && screen.reason === 'desktopUnavailable')
+      if (epoch !== currentEpoch || screen.kind !== 'error') return;
+      if (result.unlocked && (screen.reason === 'locked' || screen.reason === 'integrationLocked'))
+        void discover(undefined, true);
+      else if (screen.reason === 'desktopUnavailable')
         void discover();
     }
   } catch (error) {
@@ -550,7 +554,7 @@ async function openYourSafe(): Promise<void> {
         : screen.kind === 'empty' ? 'Add a login or update its website URL in YourSafe, then use Refresh.'
           : status.dataset.state === 'off-locked' ? 'Unlock your vault first, then enable Browser integration in Settings.'
             : !integrationOff.hidden ? 'Enable Browser integration in Settings, then click Refresh here.'
-              : status.dataset.state === 'locked' ? 'Unlock your vault in YourSafe, then reopen this popup or use Refresh.'
+              : status.dataset.state === 'locked' ? 'Unlock your vault in YourSafe, then return to this tab.'
                 : 'YourSafe is open.'
       : 'YourSafe could not open its window. Open it from the taskbar.';
   } catch (error) {

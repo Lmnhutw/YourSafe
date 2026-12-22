@@ -41,11 +41,13 @@ public sealed class DeviceProtectionTests : IDisposable
         var target = new VaultStorageService(Path.Combine(root, "target"));
         using var restored = new VaultService(target, new EncryptionService(), totp);
         Assert.ThrowsAny<Exception>(() => restored.InspectPair(source.ConfigPath, RecoveryKeyService.Generate()));
-        Assert.Equal(1, restored.InspectPair(source.ConfigPath, key).TotalItemCount);
+        var preview = restored.InspectPair(source.ConfigPath, key);
+        Assert.Equal(1, preview.TotalItemCount);
         var next = totp.GenerateSecret();
         var request = new VaultRecoveryRequest
         {
             BackupJson = "", BackupPassphrase = key, NewMasterPassword = Password + "2",
+            PreviewSourceId = preview.SourceId,
             NewTotpSecretBase32 = next, TotpConfirmationCode = totp.GetCurrentCode(next).Code,
             RecoveryKey = RecoveryKeyService.Generate(), RecoveryKeySaved = true
         };
@@ -84,6 +86,11 @@ public sealed class DeviceProtectionTests : IDisposable
         var csv = Path.Combine(root, "login.csv");
         Assert.Throws<OperationCanceledException>(() => vault.ExportCsv(csv, Password, true, () => false));
         Assert.False(File.Exists(csv));
+        vault.AddItem(new VaultItem { Title = "Second", Password = "canary" });
+        var checks = 0;
+        Assert.Throws<OperationCanceledException>(() => vault.ExportCsv(csv, Password, true, () => ++checks < 4));
+        Assert.False(File.Exists(csv));
+        Assert.Empty(Directory.GetFiles(root, "login.csv.*.tmp"));
         vault.ExportCsv(csv, Password);
         Assert.DoesNotContain(website, File.ReadAllText(csv));
         Assert.Throws<IOException>(() => vault.ExportCsv(csv, Password, true));
@@ -91,7 +98,7 @@ public sealed class DeviceProtectionTests : IDisposable
         vault.ExportCsv(full, Password, true);
         var text = File.ReadAllText(full);
         Assert.DoesNotContain(secret, text);
-        var login = Assert.Single(new VaultCsvImportService(totp).Parse(text));
+        var login = Assert.Single(new VaultCsvImportService(totp).Parse(text), i => i.Title == "Example, site");
         Assert.Equal(website, login.TotpSecretBase32);
         Assert.Equal(60, login.TotpPeriod);
         Assert.Equal(8, login.TotpDigits);

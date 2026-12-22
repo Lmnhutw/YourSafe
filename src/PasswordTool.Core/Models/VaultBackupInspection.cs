@@ -8,4 +8,7 @@ public sealed record VaultBackupInspection(
     int PasswordItemCount,
     int RecoveryCodeItemCount,
     int ActiveItemCount,
-    int TrashItemCount);
+    int TrashItemCount)
+{
+    public string SourceId { get; init; } = string.Empty;
+}

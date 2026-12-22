@@ -6,15 +6,50 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  regression:
     runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify vault, presentation and CSV interruption
+        shell: pwsh
+        run: |
+          foreach ($configuration in 'Debug', 'Release') {
+            foreach ($suite in 'PasswordTool.Core.Tests', 'PasswordTool.Presentation.Tests') {
+              dotnet test "./tests/$suite" -c $configuration
+              if ($LASTEXITCODE -ne 0) { throw "$suite failed in $configuration." }
+            }
+          }
+          dotnet run --file scripts/CsvCrashSmoke.cs
+          if ($LASTEXITCODE -ne 0) { throw 'CSV interruption test failed.' }
+          dotnet run --file scripts/RecoveryCrashSmoke.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Recovery interruption test failed.' }
+      - name: Check browser extension
+        working-directory: browser-extension
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts && npm audit --audit-level=high && npm run typecheck && npm test && npm run test:e2e:self-check
+
+  release:
+    needs: regression
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    runs-on: windows-2025
+    environment: ${{ endsWith(github.ref_name, '-test') && 'windows-test' || 'windows-production' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -24,8 +59,10 @@ jobs:
       CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID || 'lnlgmfdopjjjnjlepnpoohdfgfboheoh' }}
       EDGE_EXTENSION_ID: ${{ vars.EDGE_EXTENSION_ID }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
 
@@ -67,16 +104,90 @@ jobs:
           & ./artifacts/autofill-publish-smoke/PasswordTool.Autofill.PublishSmoke.exe
           if ($LASTEXITCODE -ne 0) { throw 'Published autofill peer verification failed.' }
 
-      - name: Build and qualify installer
+      - name: Audit direct and transitive NuGet dependencies
         if: ${{ !endsWith(github.ref_name, '-test') }}
         run: |
-          & ./scripts/Publish-WindowsRelease.ps1 -Version $env:RELEASE_VERSION -ChromeExtensionId $env:CHROME_EXTENSION_ID -EdgeExtensionId $env:EDGE_EXTENSION_ID -SigningMode Disabled
+          foreach ($project in 'PasswordTool.WinUI', 'PasswordTool.NativeHost') {
+            dotnet restore "./src/$project/$project.csproj" -r win-x64 -p:NuGetAudit=true -p:NuGetAuditMode=all '-warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905'
+            if ($LASTEXITCODE -ne 0) { throw 'NuGet audit failed.' }
+          }
+
+      - name: Build and qualify installer
+        if: ${{ !endsWith(github.ref_name, '-test') }}
+        env:
+          PASSWORDTOOL_SIGN_CERT_THUMBPRINT: ${{ vars.PASSWORDTOOL_SIGN_CERT_THUMBPRINT }}
+          PASSWORDTOOL_SIGN_TIMESTAMP_URL: ${{ vars.PASSWORDTOOL_SIGN_TIMESTAMP_URL }}
+          SIGN_PFX: ${{ secrets.PASSWORDTOOL_SIGN_PFX_BASE64 }}
+          SIGN_PASSWORD: ${{ secrets.PASSWORDTOOL_SIGN_CERT_PASSWORD }}
+        run: |
+          if ($env:PASSWORDTOOL_SIGN_CERT_THUMBPRINT -notmatch '^[a-fA-F0-9]{40}$') { throw 'Configure the approved publisher certificate.' }
+          $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            [Convert]::FromBase64String($env:SIGN_PFX), $env:SIGN_PASSWORD,
+            [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::PersistKeySet)
+          $env:SIGN_PFX = $env:SIGN_PASSWORD = $null
+          if (!$cert.HasPrivateKey -or $cert.Thumbprint -ne $env:PASSWORDTOOL_SIGN_CERT_THUMBPRINT) { throw 'Unexpected signing certificate.' }
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('My','CurrentUser')
+          $store.Open('ReadWrite')
+          try {
+            $store.Add($cert)
+            $env:PASSWORDTOOL_SIGN_TOOL_PATH = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            & ./scripts/Publish-WindowsRelease.ps1 -Version $env:RELEASE_VERSION -ChromeExtensionId $env:CHROME_EXTENSION_ID -EdgeExtensionId $env:EDGE_EXTENSION_ID -SigningMode Required
+          } finally {
+            $store.Remove($cert)
+            $store.Dispose()
+            $cert.Dispose()
+          }
           $releaseDirectory = Join-Path 'artifacts/releases' $env:RELEASE_VERSION
           $installer = Join-Path $releaseDirectory 'installer/YourSafe-setup.exe'
           if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
             throw 'The required installer EXE was not produced.'
           }
-          & ./scripts/Invoke-ReleaseQualification.ps1 -ReleaseDirectory $releaseDirectory
+          foreach ($file in $installer, "$releaseDirectory/publish/YourSafe.exe", "$releaseDirectory/publish/YourSafe.NativeHost.exe") {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:PASSWORDTOOL_SIGN_CERT_THUMBPRINT) { throw 'Invalid signature or publisher.' }
+          }
+          & ./scripts/Invoke-ReleaseQualification.ps1 -ReleaseDirectory $releaseDirectory -SignToolPath $env:PASSWORDTOOL_SIGN_TOOL_PATH
+          & ./scripts/New-ReleaseSbom.ps1 -Version $env:RELEASE_VERSION -Destination "$releaseDirectory/sbom.cdx.json"
+
+      - name: Smoke test upgrade, repair, downgrade rejection and removal on the disposable runner
+        if: ${{ !endsWith(github.ref_name, '-test') }}
+        run: |
+          $installer = "artifacts/releases/$env:RELEASE_VERSION/installer/YourSafe-setup.exe"
+          $directory = Join-Path $env:LOCALAPPDATA 'Programs/YourSafe'
+          if (Test-Path -LiteralPath $directory) { throw 'Expected a clean runner.' }
+          $options = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8DFF6D6D-6678-4455-9B24-CEB32A1D854A}_is1'
+          if (Test-Path $registration) { throw 'Unexpected existing installation.' }
+          if ([version]$env:RELEASE_VERSION -le [version]'0.0.0') { throw 'Production version must exceed the smoke baseline.' }
+          # Exercise installer version handling without downloading a previous release.
+          $baseline = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'YourSafe-baseline')
+          $payload = (Resolve-Path "artifacts/releases/$env:RELEASE_VERSION/publish").Path
+          ISCC.exe /DAppVersion=0.0.0 "/DSourceDir=$payload" "/DOutputDir=$($baseline.FullName)" ./installer/PasswordTool.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline compilation failed.' }
+          $older = Join-Path $baseline.FullName 'YourSafe-setup.exe'
+          $result = Start-Process -FilePath $older -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($result.ExitCode -ne 0 -or (Get-ItemPropertyValue $registration DisplayVersion) -ne '0.0.0') { throw 'Baseline setup failed.' }
+          foreach ($attempt in 1..2) {
+            $result = Start-Process -FilePath $installer -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+            if ($result.ExitCode -ne 0 -or !(Test-Path "$directory/YourSafe.exe")) { throw 'Installation failed.' }
+            if ((Get-ItemPropertyValue $registration DisplayVersion) -ne $env:RELEASE_VERSION) { throw 'Incorrect installed version.' }
+          }
+          $result = Start-Process -FilePath $older -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($result.ExitCode -eq 0 -or (Get-ItemPropertyValue $registration DisplayVersion) -ne $env:RELEASE_VERSION) { throw 'Downgrade was not rejected.' }
+          foreach ($name in 'YourSafe.exe', 'YourSafe.NativeHost.exe') {
+            if ((Get-FileHash "$directory/$name").Hash -ne (Get-FileHash "$payload/$name").Hash) { throw 'Installed binary changed.' }
+          }
+          $result = Start-Process -FilePath "$directory/unins000.exe" -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+          if ($result.ExitCode -ne 0 -or (Test-Path "$directory/YourSafe.exe")) { throw 'Uninstall failed.' }
+
+      - name: Attest production artifacts
+        if: ${{ !endsWith(github.ref_name, '-test') }}
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        with:
+          subject-path: |
+            artifacts/releases/*/installer/YourSafe-setup.exe
+            artifacts/releases/*/*.zip
+            artifacts/releases/*/sbom.cdx.json
 
       - name: Publish GitHub Release
         if: ${{ !endsWith(github.ref_name, '-test') }}
@@ -98,9 +209,10 @@ jobs:
             (Join-Path $releaseDirectory "YourSafe-$env:RELEASE_VERSION-win-x64.zip"),
             (Join-Path $releaseDirectory 'checksums.sha256'),
             (Join-Path $releaseDirectory 'release-manifest.json'),
+            (Join-Path $releaseDirectory 'sbom.cdx.json'),
             (Join-Path $releaseDirectory 'release-status.txt')
           )
-          gh release create $env:RELEASE_TAG @assets --verify-tag --title "YourSafe $env:RELEASE_TAG" --generate-notes --notes 'Windows x64: download the .exe installer, or extract the portable ZIP. This build is unsigned. Install/upgrade/uninstall smoke testing is not performed by this workflow.'
+          gh release create $env:RELEASE_TAG @assets --verify-tag --title "YourSafe $env:RELEASE_TAG" --generate-notes --notes 'Windows x64. Verify the signed installer or portable binaries before use. The SBOM lists resolved NuGet dependencies.'
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release publication failed.' }
 
       - name: Build and publish test prerelease

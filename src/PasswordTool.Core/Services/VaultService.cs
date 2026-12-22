@@ -384,7 +384,7 @@ public sealed partial class VaultService : IDisposable
     public VaultBackupInspection InspectBackupJson(string backupJson, string passphrase)
     {
         ThrowIfDisposed();
-        return backupService.InspectBackup(backupJson, passphrase);
+        return backupService.InspectBackup(backupJson, passphrase) with { SourceId = Fingerprint(backupJson) };
     }
 
     public VaultBackupInspection VerifyBackupJson(string backupJson, string passphrase)
@@ -407,7 +407,7 @@ public sealed partial class VaultService : IDisposable
         EnsureOpen();
         RequireSensitiveTotp(totpCode);
 
-        var backupJson = backupService.CreateBackup(vaultData!.Items, passphrase, utcNow());
+        var backupJson = backupService.CreateBackup(vaultData!.Items, passphrase, utcNow(), vaultData.Groups);
         EnsureOpen();
         WriteExternalBackupFile(destinationPath, backupJson,
             path => backupService.InspectBackup(ReadBoundedBackupFile(path), passphrase));
@@ -423,7 +423,7 @@ public sealed partial class VaultService : IDisposable
         }
     }
 
-    public void RecoverFromBackup(VaultRecoveryRequest request) => Recover(request, null, false, null);
+    public void RecoverFromBackup(VaultRecoveryRequest request, Func<bool>? canCommit = null) => Recover(request, null, false, canCommit);
 
     public void RecoverPair(VaultRecoveryRequest request, string path, bool allowStandard, Func<bool>? canCommit = null)
         => Recover(request, path, allowStandard, canCommit);
@@ -445,9 +445,11 @@ public sealed partial class VaultService : IDisposable
 
         if (path is not null && device is null && !allowStandard)
             throw new InvalidOperationException("Confirm standard protection first.");
+        if (path is null && request.PreviewSourceId is not null)
+            CheckPreview(request.PreviewSourceId, Fingerprint(request.BackupJson));
         var recoveredVault = path is null
-            ? new VaultData { Items = backupService.ReadBackup(request.BackupJson, request.BackupPassphrase).Select(item => Clone(item, includePassword: true)).ToList() }
-            : ReadPair(path, request.BackupPassphrase, request.RecoveryKey);
+            ? backupService.ReadVault(request.BackupJson, request.BackupPassphrase)
+            : ReadPair(path, request.BackupPassphrase, request.RecoveryKey, request.PreviewSourceId, out _);
         var now = utcNow();
         NormalizeItems(recoveredVault.Items, now);
         var vaultKey = RandomNumberGenerator.GetBytes(MasterPasswordService.DefaultKeySizeBytes);
@@ -1272,7 +1274,7 @@ public sealed partial class VaultService : IDisposable
         ThrowIfDisposed();
         EnsureOpen();
         RequireSensitiveTotp(totpCode);
-        var backup = backupService.CreateBackup(vaultData!.Items, passphrase, utcNow());
+        var backup = backupService.CreateBackup(vaultData!.Items, passphrase, utcNow(), vaultData.Groups);
         EnsureOpen();
         return backup;
     }
@@ -1295,7 +1297,8 @@ public sealed partial class VaultService : IDisposable
         EnsureOpen();
         RequireSensitiveTotp(totpCode);
 
-        var importedItems = backupService.ReadBackup(backupJson, passphrase);
+        var imported = backupService.ReadVault(backupJson, passphrase);
+        var importedItems = imported.Items;
         NormalizeItems(importedItems, utcNow());
         var plan = backupService.CreateImportPlan(importedItems, vaultData!.Items);
         var newIds = plan.Items
@@ -1315,8 +1318,28 @@ public sealed partial class VaultService : IDisposable
 
         EnsureOpen();
         var data = vaultData!;
-        foreach (var item in newItems.Where(item => item.GroupId is not null && !data.Groups.Any(group => group.Id == item.GroupId))) item.GroupId = null;
+        var byName = data.Groups.ToDictionary(g => g.Name, StringComparer.CurrentCultureIgnoreCase);
+        var ids = data.Groups.Select(g => g.Id).ToHashSet();
+        var mapping = new Dictionary<Guid, Guid>();
+        var additions = new List<VaultGroup>();
+        var referenced = newItems.Select(i => i.GroupId).ToHashSet();
+        foreach (var group in imported.Groups.Where(g => referenced.Contains(g.Id)))
+        {
+            var sourceId = group.Id;
+            if (!byName.TryGetValue(group.Name, out var target))
+            {
+                if (!ids.Add(group.Id)) group.Id = Guid.NewGuid();
+                target = group;
+                additions.Add(group);
+                byName.Add(group.Name, group);
+            }
+            mapping.Add(sourceId, target.Id);
+        }
+        foreach (var item in newItems)
+            if (item.GroupId is Guid id)
+                item.GroupId = mapping.TryGetValue(id, out var mapped) ? mapped : ids.Contains(id) ? id : null;
 
+        data.Groups.AddRange(additions);
         data.Items.AddRange(newItems);
         try
         {
@@ -1326,7 +1349,10 @@ public sealed partial class VaultService : IDisposable
         catch
         {
             if (ReferenceEquals(data, vaultData))
+            {
+                data.Groups.RemoveRange(data.Groups.Count - additions.Count, additions.Count);
                 foreach (var newItem in newItems) data.Items.Remove(newItem);
+            }
 
             throw;
         }

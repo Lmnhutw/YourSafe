@@ -281,7 +281,7 @@ async function filled(expectedEvents = 4) {
   if (state.username !== undefined) assert.equal(state.username, syntheticUsername);
   assert.equal(state.events.input + state.events.change, expectedEvents, 'Must fill each input exactly once');
   assert.equal(state.events.submit, 0);
-  await page.screenshot({ path: join(evidence, `${caseId}.png`) });
+  if (process.env.YOURSAFE_E2E_SCREENSHOTS === '1') await page.screenshot({ path: join(evidence, `${caseId}.png`) });
 }
 const server = createServer((request, response) => {
   const mode = request.url?.slice(1).split(/[?#]/)[0] ?? 'normal';
@@ -349,11 +349,16 @@ try {
     await desktop('lock');
     await page.bringToFront();
     const popup = await openPopup();
-    assert.match(await popup.locator('#status').innerText(), /locked|Unlock Vault/i);
+    assert.match(await popup.locator('#status').innerText(), /locked|unlock your vault/i);
     assert.equal(await popup.locator('input[type=password]').count(), 0);
-    await popup.close();
     await emptyPassword();
     await desktop('unlock');
+    await page.bringToFront();
+    if (!popup.isClosed()) await popup.close().catch(() => {});
+    const returned = await openPopup();
+    await returned.locator('.account').first().waitFor({ timeout: 12000 });
+    await emptyPassword();
+    await returned.close();
   });
   for (const mode of ['normal', 'password-only', 'dynamic']) {
     await record(`E03-fill-${mode}`, async () => {
@@ -389,13 +394,14 @@ try {
   });
   await record('E04-desktop-approval-deadline', async () => {
     await load();
-    const popup = await choose();
+    await choose();
     await desktop('waitApprovalDeadline', 85000);
-    if (!popup.isClosed()) await popup.waitForFunction(() => document.getElementById('status')?.dataset.state === 'error', undefined, { timeout: 10000 });
+    // Desktop focus may suspend the original action popup. Check the resumed interaction.
     await page.bringToFront();
     await emptyPassword();
     const reopened = await openPopup();
-    assert.doesNotMatch(await reopened.locator('#status').innerText(), /^Login details filled/);
+    assert.equal(await reopened.locator('#status').getAttribute('data-state'), 'timeout');
+    await emptyPassword();
     await reopened.close();
   });
   await record('E05-TOTP-only-separate-view', async () => {
@@ -409,7 +415,7 @@ try {
     await page.bringToFront();
     const view = await openPopup();
     assert.match(await view.locator('#totp-code').innerText(), /^\d{4} \d{4}$/);
-    await view.screenshot({ path: join(evidence, `${caseId}.png`) });
+    if (process.env.YOURSAFE_E2E_SCREENSHOTS === '1') await view.screenshot({ path: join(evidence, `${caseId}.png`) });
     await view.close();
     await emptyPassword();
   });

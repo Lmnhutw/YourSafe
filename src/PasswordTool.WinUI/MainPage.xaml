@@ -163,7 +163,7 @@
 			<InfoBar.RenderTransform>
 				<TranslateTransform x:Name="UpdateBannerTransform" />
 			</InfoBar.RenderTransform>
-			<Grid HorizontalAlignment="Stretch" RowSpacing="4" MinWidth="250">
+			<Grid HorizontalAlignment="Stretch" RowSpacing="6" Margin="0,12,14,12">
 				<Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 				<TextBlock Text="New version available" FontWeight="SemiBold" TextWrapping="Wrap" />
 				<TextBlock x:Name="UpdateNoticeMessage" Grid.Row="1" TextWrapping="Wrap" FontSize="12" />
@@ -1993,7 +1993,7 @@
 											<FontIcon Style="{StaticResource WarningIconStyle}" FontSize="17" VerticalAlignment="Top" />
 											<StackPanel Grid.Column="1" Spacing="3">
 												<TextBlock Text="Plaintext CSV" Foreground="{ThemeResource WarningTextBrush}" FontWeight="SemiBold" />
-												<TextBlock Text="CSV files contain unencrypted data. Keep them safe and delete them when you’re done." Foreground="{ThemeResource WarningTextBrush}" FontSize="12" TextWrapping="Wrap" />
+												<TextBlock Text="CSV files expose passwords. Choose a private local folder outside cloud sync. After an interruption, check for leftover files." Foreground="{ThemeResource WarningTextBrush}" FontSize="12" TextWrapping="Wrap" />
 											</StackPanel>
 										</Grid>
 									</Border>
@@ -2090,7 +2090,9 @@
 										<ColumnDefinition Width="Auto" />
 									</Grid.ColumnDefinitions>
 									<StackPanel Spacing="6">
-										<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Local Security Check" />
+										<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Security Center" />
+										<TextBlock AutomationProperties.AutomationId="VaultProtectionSummary" TextWrapping="Wrap"
+											Text="{x:Bind ViewModel.SecurityCheck.ProtectionSummary, Mode=OneWay}" />
 										<TextBlock MaxWidth="500" HorizontalAlignment="Left" Style="{StaticResource PasswordToolHintStyle}"
 												   Text="Passwords are checked on this device. Results show findings without exposing passwords." />
 									</StackPanel>

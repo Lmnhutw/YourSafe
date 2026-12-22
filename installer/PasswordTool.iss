@@ -16,6 +16,7 @@
 AppId={{8DFF6D6D-6678-4455-9B24-CEB32A1D854A}
 AppName=YourSafe
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
 AppPublisher=Lmnhutw
 DefaultDirName={localappdata}\Programs\YourSafe
 DefaultGroupName=YourSafe
@@ -62,6 +63,21 @@ const
 var
   PreviousExecutable: String;
   PreviousUninstaller: String;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Installed: String;
+  CurrentVersion, RequestedVersion: Int64;
+begin
+  Result := '';
+  if not RegKeyExists(HKCU64, UninstallKey) then Exit;
+  if not RegQueryStringValue(HKCU64, UninstallKey, 'DisplayVersion', Installed) or
+     not StrToVersion(Installed, CurrentVersion) or
+     not StrToVersion('{#AppVersion}', RequestedVersion) then
+    Result := 'Cannot verify the installed YourSafe version.'
+  else if ComparePackedVersion(CurrentVersion, RequestedVersion) > 0 then
+    Result := 'A newer YourSafe version is installed. Downgrades are blocked.';
+end;
 
 procedure DeletePreviousFile(const Path: String);
 begin

@@ -20,7 +20,8 @@ public sealed class EncryptionService
 
     public string EncryptObject<T>(T value, byte[] key) => EncryptObjectCore(value, key, null, MaxPlaintextBytes);
     public string EncryptObject<T>(T value, byte[] key, string context) => EncryptObjectCore(value, key, ValidateContext(context), MaxPlaintextBytes);
-    internal string EncryptObject<T>(T value, byte[] key, int maximumPlaintextBytes) => EncryptObjectCore(value, key, null, maximumPlaintextBytes);
+    internal string EncryptObject<T>(T value, byte[] key, int maximumPlaintextBytes, string? context = null) =>
+        EncryptObjectCore(value, key, context is null ? null : ValidateContext(context), maximumPlaintextBytes);
 
     public T DecryptObject<T>(string encryptedPayloadJson, byte[] key) =>
         DecryptObjectCore<T>(encryptedPayloadJson, key, null, 1);

@@ -13,6 +13,7 @@ public sealed partial class SecurityCheckViewModel(
         nameof(MissingCount), nameof(PassingCount), nameof(ReuseSummary), nameof(AllFilter), nameof(ReusedFilter),
         nameof(WeakFilter), nameof(MissingFilter), nameof(OldFilter))]
     public partial VaultSecurityReport? Report { get; private set; }
+    [ObservableProperty] public partial string ProtectionSummary { get; private set; } = string.Empty;
     [ObservableProperty] public partial IReadOnlyList<VaultSecurityFinding> VisibleFindings { get; private set; } = [];
     [ObservableProperty] public partial VaultSecurityFinding? SelectedFinding { get; set; }
     [ObservableProperty] public partial string SearchQuery { get; set; } = string.Empty;
@@ -71,8 +72,9 @@ public sealed partial class SecurityCheckViewModel(
         IsErrorOpen = false;
         try
         {
-            var report = await flow.GetSecurityReportAsync();
+            var (report, protection) = await flow.GetSecurityCenterAsync();
             if (!flow.IsCurrentUnlock(version)) return;
+            ProtectionSummary = protection;
             Report = report;
         }
         catch (Exception exception)
@@ -117,6 +119,7 @@ public sealed partial class SecurityCheckViewModel(
     public void Clear()
     {
         Report = null;
+        ProtectionSummary = string.Empty;
         SearchQuery = string.Empty;
         SelectedType = null;
         SelectedFinding = null;

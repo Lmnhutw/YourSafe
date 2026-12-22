@@ -14,8 +14,10 @@ public sealed class VaultRecoveryTests : IDisposable
         "PasswordTool.Core.Tests",
         Guid.NewGuid().ToString("N"));
 
-    [Fact]
-    public void New_machine_recovery_preserves_supported_fields_and_creates_fresh_configuration()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void New_machine_recovery_preserves_supported_fields_and_creates_fresh_configuration(int version)
     {
         var now = new DateTimeOffset(2026, 9, 17, 9, 0, 0, TimeSpan.Zero);
         var encryption = new EncryptionService();
@@ -36,23 +38,45 @@ public sealed class VaultRecoveryTests : IDisposable
             CreatedAt = now.AddYears(-1),
             UpdatedAt = now.AddDays(-1)
         };
+        VaultGroup[] groups = [
+            new() { Name = "Personal", AccentColor = "#ABC123", CreatedAt = now, UpdatedAt = now, SortOrder = 2 },
+            new() { Name = "Empty canary", SortOrder = 0 },
+            new() { Name = "Archive", SortOrder = 1 }
+        ];
+        if (version == 2)
+        {
+            item.LegacyFolder = recoveryCodes.LegacyFolder = null;
+            item.GroupId = groups[0].Id;
+            recoveryCodes.GroupId = groups[2].Id;
+        }
         var backupJson = new VaultBackupService(encryption).CreateBackup(
-            [item, recoveryCodes], BackupPassphrase, now.AddHours(-1));
+            [item, recoveryCodes], BackupPassphrase, now.AddHours(-1), version == 2 ? groups : null);
+        Assert.DoesNotContain("Empty canary", backupJson);
         var storage = new VaultStorageService(tempDirectory);
         var secret = totp.GenerateSecret();
         var code = ComputeTotp(secret);
 
         using var vault = new VaultService(storage, encryption, totp, utcNow: () => now);
-        vault.RecoverFromBackup(new VaultRecoveryRequest
+        var preview = vault.InspectBackupJson(backupJson, BackupPassphrase);
+        Assert.Equal(version, preview.Version);
+        VaultRecoveryRequest Request(string json) => new()
         {
-            BackupJson = backupJson,
+            BackupJson = json,
+            PreviewSourceId = preview.SourceId,
             BackupPassphrase = BackupPassphrase,
             NewMasterPassword = NewMasterPassword,
             NewTotpSecretBase32 = secret,
             TotpConfirmationCode = code,
             RecoveryKey = RecoveryKeyService.Generate(), RecoveryKeySaved = true
-        });
-
+        };
+        Assert.Throws<BackupOperationException>(() => vault.RecoverFromBackup(Request(backupJson + " ")));
+        Assert.False(storage.HasConfig || storage.HasVault);
+        vault.RecoverFromBackup(Request(backupJson));
+        if (version == 2)
+        {
+            Assert.Equal(JsonSerializer.Serialize(groups.OrderBy(g => g.SortOrder)), JsonSerializer.Serialize(vault.GetGroups()));
+            Assert.Equal(groups[2].Id, Assert.Single(vault.GetDeletedItems()).GroupId);
+        }
         Assert.True(vault.IsInitialized);
         var config = storage.LoadConfig();
         Assert.Equal(4, config.Version);

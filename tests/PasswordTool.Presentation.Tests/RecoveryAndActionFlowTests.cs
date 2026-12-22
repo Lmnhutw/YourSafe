@@ -709,6 +709,22 @@ public sealed class RecoveryAndActionFlowTests
     }
 
     [Fact]
+    public async Task Security_center_shows_only_status_and_clears_on_lock()
+    {
+        using var context = new Context();
+        var center = context.Shell.SecurityCheck;
+        await center.RunAsync();
+        Assert.Contains("Backup verified: never", center.ProtectionSummary);
+        Assert.Contains("Recovery Key: configured", center.ProtectionSummary);
+        Assert.DoesNotContain(context.Secret, center.ProtectionSummary);
+        Assert.DoesNotContain(context.RecoveryKey, center.ProtectionSummary);
+        Assert.DoesNotContain(Context.Password, center.ProtectionSummary);
+        await context.Shell.LockCommand.ExecuteAsync(null);
+        Assert.Empty(center.ProtectionSummary);
+        Assert.Null(center.Report);
+    }
+
+    [Fact]
     public async Task StandardPairRecoveryRequiresConsentOnEachAttempt()
     {
         using var folder = new Context();
@@ -721,13 +737,16 @@ public sealed class RecoveryAndActionFlowTests
         using var runner = new VaultOperationRunner();
         var flow = new AppFlowCoordinator(target, runner, totp);
         flow.BeginRecovery();
-        await flow.InspectRecoveryBackupAsync(source.ConfigPath, key);
+        var preview = await flow.InspectRecoveryBackupAsync(source.ConfigPath, key);
         flow.BeginNewVault();
         var setup = flow.PrepareAuthenticator(Context.Password, Context.Password);
         var next = RecoveryKeyService.Generate();
-        Task Restore(bool consent = false) => flow.CompleteRecoveryAsync(source.ConfigPath, key, Context.Password,
+        Task Restore(bool consent = false) => flow.CompleteRecoveryAsync(source.ConfigPath, preview.SourceId, key, Context.Password,
             setup, totp.GetCurrentCode(setup.SecretBase32).Code, next, true, allowStandard: consent);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Restore());
+        source.AddItem(new VaultItem { Title = "Changed", Password = "synthetic" });
+        await Assert.ThrowsAsync<BackupOperationException>(() => Restore(true));
+        preview = await flow.InspectRecoveryBackupAsync(source.ConfigPath, key);
         Assert.False(File.Exists(target.ConfigPath));
         await Restore(true);
         Assert.Equal(AppFlowState.Unlocked, flow.FlowState);

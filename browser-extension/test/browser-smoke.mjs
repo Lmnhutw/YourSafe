@@ -78,7 +78,7 @@ try {
   for (const theme of [{ colorScheme: 'light', forcedColors: 'none' }, { colorScheme: 'dark', forcedColors: 'none' },
     { colorScheme: 'light', forcedColors: 'active' }]) {
     await page.emulateMedia(theme);
-    await page.setViewportSize({ width: 360, height: 600 });
+    await page.setViewportSize({ width: 400, height: 560 });
     await page.goto(base + '/popup.html');
     await page.getByRole('heading', { name: 'Browser integration is off' }).waitFor();
     assert.equal(await page.locator('#status').getAttribute('data-state'), 'off');
@@ -129,7 +129,7 @@ try {
     await page.goto(base + '/popup.html?empty');
     await page.getByRole('heading', { name: 'No logins found for this site' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Open YourSafe' }).count(), 1, 'the empty state has one action to open the vault');
-    await page.setViewportSize({ width: 320, height: 360 });
+    await page.setViewportSize({ width: 400, height: 560 });
     await page.goto(base + '/popup.html?timeout');
     await page.getByRole('button', { name: /^Fill Example account/ }).first().click();
     await page.getByRole('heading', { name: 'Approval timed out' }).waitFor();

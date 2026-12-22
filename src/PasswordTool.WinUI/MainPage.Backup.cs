@@ -63,7 +63,7 @@ public sealed partial class MainPage
             var include = new CheckBox { Content = "Include TOTP secrets", IsChecked = false };
             var content = new StackPanel { Spacing = 10 };
             content.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap,
-                Text = $"Anyone with this file can read passwords and notes. Do not open in spreadsheets, which can execute formulas. Without TOTP, {omitted} TOTP-only entries will be skipped. History, recovery codes and trash are excluded." });
+                Text = $"Anyone with this file can read passwords and notes. Choose a private folder outside cloud sync. An interruption can leave a temporary copy there. Do not open in spreadsheets, which can execute formulas. Without TOTP, {omitted} TOTP-only entries will be skipped. History, recovery codes and trash are excluded." });
             content.Children.Add(include);
             var dialog = new AppContentDialog { Title = "Export unencrypted logins?", Content = content,
                 PrimaryButtonText = "Continue", CloseButtonText = "Cancel" };

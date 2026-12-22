@@ -5,6 +5,7 @@ param(
     [string]$WinAppPath = 'winapp',
     [string]$CaptureLabel = 'current',
     [switch]$LayoutsOnly,
+    [switch]$SecurityCenterOnly,
     [switch]$GridOnly,
     [ValidateRange(900, 4096)][int]$ExpectedLogicalWidth,
     [switch]$RequireHighContrast,
@@ -16,11 +17,8 @@ param(
 # The DEBUG title-bar marker must match TestDirectory before any UI interaction.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if ($GridOnly -and ($LayoutsOnly -or $VerifyGridPreferencesAfterRelaunch)) {
-    throw 'Use GridOnly, LayoutsOnly and VerifyGridPreferencesAfterRelaunch in separate runs.'
-}
-if ($GridOnly -and ($LayoutsOnly -or $VerifyGridPreferencesAfterRelaunch)) {
-    throw 'Use GridOnly, LayoutsOnly and VerifyGridPreferencesAfterRelaunch in separate runs.'
+if (@($GridOnly, $LayoutsOnly, $VerifyGridPreferencesAfterRelaunch, $SecurityCenterOnly | Where-Object { $_ }).Count -gt 1) {
+    throw 'Choose only one appearance test mode.'
 }
 $testRoot = [System.IO.Path]::TrimEndingDirectorySeparator((Resolve-Path -LiteralPath $TestDirectory).Path)
 $testProcess = Get-Process -Id $ProcessId
@@ -271,6 +269,26 @@ try {
             CloseColumns
             if ([Math]::Abs((GridTitleWidth) - $baseline.gridLayout.titleWidthDip) -gt 2) {
                 throw 'The visible Title grip did not return to its saved width.'
+            }
+        }
+    }
+    elseif ($SecurityCenterOnly) {
+        $themes = if ($RequireHighContrast) { @('System') } else { @('Light', 'Dark') }
+        foreach ($theme in $themes) {
+            Test "$theme Security Center shows protection status without secrets" {
+                Ui invoke NavSettings | Out-Null
+                SelectCombo CmbAppTheme $theme
+                Ui invoke NavSecurityCheck | Out-Null
+                Ui focus BtnRunSecurityCheck | Out-Null
+                Ui invoke BtnRunSecurityCheck | Out-Null
+                Ui wait-for BtnRunSecurityCheck -p IsEnabled --value True -t 10000 | Out-Null
+                $summary = (Ui get-property VaultProtectionSummary -p Name).properties.Name
+                foreach ($label in 'Vault:', 'Master Password:', 'Sign-in OTP:', 'Recovery Key:', 'Hello:', 'Session ends at', 'Backup verified:') {
+                    if (!$summary.Contains($label)) { throw "Missing status field $label" }
+                }
+                if ($summary -match 'JBSWY3DPEHPK3PXP|synthetic-test-password|correct horse battery staple') {
+                    throw 'Synthetic secret found in the security summary.'
+                }
             }
         }
     }

@@ -158,11 +158,20 @@ assert.equal(timedOut.elements['state-title'].textContent, 'Login details filled
 assert.equal(timedOut.requests.filter(request => request.action === 'select').length, 2, 'Retry creates a new explicit request');
 const locked = await scenario({ ok: false, error: 'locked' });
 assert.equal(locked.elements.status.dataset.state, 'locked');
-assert.match(locked.elements.status.textContent, /unlock it, then reopen this popup.*use Refresh/);
+assert.match(locked.elements.status.textContent, /unlock your vault.*return to this tab/i);
 locked.elements['show-app'].click();
 await settle();
 assert.equal(locked.elements.status.dataset.state, 'locked', 'Opening the app alone does not change vault status');
 assert.deepEqual(locked.requests.map(request => request.action), ['resume', 'discover', 'showApp']);
+const waiting = await scenario({ ok: false, error: 'locked' });
+waiting.setReply(message => message.action === 'connectionStatus'
+  ? { ok: true, result: { unlocked: true, integrationEnabled: true } }
+  : message.action === 'continueAfterUnlock' ? discovery([account]) : undefined);
+await waiting.pulseConnection();
+assert.equal(waiting.elements.status.dataset.state, 'ready');
+await waiting.pulseConnection();
+assert.equal(waiting.requests.filter(request => request.action === 'continueAfterUnlock').length, 1);
+assert.equal(waiting.requests.some(request => request.action === 'select'), false);
 const reopenedAfterUnlock = await scenario(discovery([account]));
 assert.deepEqual(reopenedAfterUnlock.requests.map(request => request.action), ['resume', 'discover', 'getSiteIcon'], 'reopening after unlock discovers without Refresh');
 assert.equal(reopenedAfterUnlock.elements.status.dataset.state, 'ready');

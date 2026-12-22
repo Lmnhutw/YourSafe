@@ -59,7 +59,9 @@ function Ui {
         $output = & $WinAppPath ui @args -a $ProcessId --json 2>&1
         try { return Read-WinAppResult $args[0] $LASTEXITCODE @($output) }
         catch {
-            if ($attempt -eq 0 -and $args[0] -in 'wait-for', 'search', 'get-property', 'get-value' -and $_.Exception.Data['WinAppCode'] -ceq 'stale_element') { continue }
+            if ($attempt -eq 0 -and $args[0] -in 'wait-for', 'search', 'get-property', 'get-value' -and
+                ($_.Exception.Data['WinAppCode'] -ceq 'stale_element' -or
+                 $_.Exception.Data['WinAppCode'] -ceq 'internal_error' -and $_.Exception.Message -match 'Element \w+ is stale')) { continue }
             throw "WinApp $($args[0]) [$($args[1])]: $($_.Exception.Message)"
         }
     }
@@ -139,8 +141,11 @@ function UnlockTable {
 
 function SyntheticRow([string]$Title, [string]$Button) {
     Ui invoke NavVault | Out-Null
+    Start-Sleep -Milliseconds 350
     Ui wait-for TxtVaultSearch -t 5000 | Out-Null
-    Ui set-value TxtVaultSearch $Title | Out-Null
+    $search = @((Ui search TxtVaultSearch).matches | Where-Object { -not $_.isOffscreen })
+    if ($search.Count -ne 1) { throw 'Expected one visible vault search field.' }
+    Ui set-value $search[0].selector $Title | Out-Null
     Ui wait-for $Title -t 5000 | Out-Null
     $matches = @((Ui search $Button).matches | Where-Object { -not $_.isOffscreen -and $_.automationId -like ($Button + '_*') })
     if ($matches.Count -ne 1) { throw 'The synthetic item must identify exactly one row action.' }
@@ -320,6 +325,7 @@ try {
         }
         { $_ -in 'enable', 'disable' } {
             Ui invoke NavSettings | Out-Null
+            Start-Sleep -Milliseconds 350
             Ui wait-for TglBrowserIntegration -t 5000 | Out-Null
             Ui scroll-into-view TglBrowserIntegration | Out-Null
             $expected = if ($Action -eq 'enable') { 'On' } else { 'Off' }

@@ -122,10 +122,11 @@ internal sealed class NavigationDialogService(ISensitiveClipboardService clipboa
             Content = content,
             PrimaryButtonText = "Unlock Vault",
             IsPrimaryButtonEnabled = false,
-            CloseButtonText = "Back",
             DefaultButton = ContentDialogButton.Primary
         };
         AutomationProperties.SetName(dialog, "Two-Factor Verification");
+        content.DismissButton.Visibility = Visibility.Visible;
+        content.DismissButton.Click += (_, _) => dialog.Hide();
         return PromptTotpDialogAsync(dialog, content.Input, content.Error, CancellationToken.None, submit);
     }
 

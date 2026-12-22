@@ -219,7 +219,9 @@ Recovery Key reset, local snapshot restore, fresh-installation recovery, and imp
 
 Use **Backup & Recovery Center** to export a backup with a separate passphrase of at least 12 characters. Store it away from the PC and use the authenticated verification action to check it. The app records successful external backup and verification times and warns when no backup is recorded or the latest is older than 30 days.
 
-Backups include entry data such as passwords, website TOTP, recovery codes, notes, favorites, password history, and Trash state. Legacy Tags fields and CSV columns are ignored. They exclude the Master Password configuration, vault sign-in Authenticator, vault key, appearance settings, and group definitions such as names, colors, and order. Do not rely on a backup to preserve group organization.
+New desktop backups use v2. The encrypted payload includes passwords, website TOTP, recovery codes, notes, favorites, password history, Trash and the group catalog. Full recovery preserves empty groups, names, colors, order and membership. Import into an existing vault adds groups referenced by new entries and reuses local groups with matching names. The Master Password configuration, sign-in Authenticator, vault key and appearance settings stay outside the backup.
+
+Use a v2-capable desktop for recovery. It also reads v1 backups, which lack group definitions. Keep older backups until you verify recovery. If the backup or either vault file changes after preview, verify the source again before restoring.
 
 Vault data version 3 removes the old built-in Ungrouped group once after successful authentication. Its entries, including Trash entries, keep their contents and timestamps and become unassigned. Renamed groups are preserved. Use the updated desktop with migrated vaults: older apps can assign unassigned items to a group again.
 
@@ -338,7 +340,7 @@ The pipe-peer test requires Windows. These commands do not build or test the Typ
 
 ## Windows releases
 
-Version tags trigger the Windows release workflow; ordinary branch pushes, including README changes, do not publish a new application release. The current automated workflow produces unsigned installer and portable packages, plus checksums and signing status. Signed releases require controlled signing configuration and separate qualification.
+Version tags trigger the Windows release workflow. Production tags require a configured signing identity and qualification. Only tags ending in `-test` publish unsigned prereleases. See [release operations](docs/release-operations.md) for configuration and manual checks.
 
 Production Chrome/Edge extension IDs are optional inputs to desktop publishing. Supplied IDs must be valid store IDs; omitted IDs skip the corresponding Native Messaging manifest and installer registration. The portable ZIP does not register browser integration automatically. The extension is built separately from the .NET solution.
 

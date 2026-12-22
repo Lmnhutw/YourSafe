@@ -17,7 +17,9 @@ Use a new version for each release. The Windows runner installs .NET 10 and Inno
 
 Pushing a matching version tag triggers this automatic distribution flow. Ordinary branch pushes do not publish a Windows release. Inno Setup is installed on the disposable GitHub runner; the controlled-machine instructions below still apply to local releases. The workflow uses the built-in `GITHUB_TOKEN` with `contents: write`; no personal token is required. Repository or organization policy must permit Actions to create releases.
 
-These builds are explicitly unsigned. The workflow does not establish signed production readiness or perform interactive install/upgrade/uninstall smoke tests. Existing controlled-machine signing and manual qualification requirements remain documented below.
+Protect the `windows-production` environment with required reviewers and restricted release tags. Keep signing inputs out of `windows-test`. Production requires environment variables configured as Actions variables `PASSWORDTOOL_SIGN_CERT_THUMBPRINT` and `PASSWORDTOOL_SIGN_TIMESTAMP_URL`, plus environment secrets `PASSWORDTOOL_SIGN_PFX_BASE64` and `PASSWORDTOOL_SIGN_CERT_PASSWORD`. Use this path only if the issuer permits an exportable signing key on a disposable hosted runner. Hardware-backed or managed signing needs a separate integration. Missing configuration blocks production publication.
+
+The workflow audits NuGet dependencies, verifies the approved signer, generates a CycloneDX inventory of resolved NuGet packages and attests the installer, ZIP and inventory. The inventory excludes native tools and browser packages. Silent setup, same-version repair and removal run on the disposable runner. A real upgrade from an earlier version, downgrade rejection, interactive checks and hardware validation still need separate evidence.
 
 ## Release boundary
 
@@ -146,7 +148,7 @@ It may contain only the release version, distribution artifact names and SHA-256
 
 The Windows app reads its version from the assembly version stamped by the release build. **Settings → YourSafe updates** checks GitHub's latest published release on demand. Users can opt in to daily checks while the app is open. The check makes a request for public release metadata, compares versions locally, and offers only a newer version with a published Windows package. It never downloads or runs an installer in the app.
 
-Users can open the GitHub release page, review `release-status.txt`, verify the installer or portable ZIP, and install it manually. Current automated builds are unsigned developer/test releases. A signed release requires the controlled signing and verification steps above. Normal installer upgrades keep `%LocalAppData%\PasswordTool` intact.
+Users can open the GitHub release page, review `release-status.txt`, verify the installer or portable ZIP, and install it manually. Normal installer upgrades keep `%LocalAppData%\PasswordTool` intact. The installer checks the registered per-user version. Manual ZIP extraction cannot enforce this check.
 
 ## Controlled-machine manual smoke checklist
 

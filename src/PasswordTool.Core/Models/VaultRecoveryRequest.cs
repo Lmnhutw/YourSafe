@@ -3,6 +3,7 @@ namespace PasswordTool.Core.Models;
 public sealed class VaultRecoveryRequest
 {
     public required string BackupJson { get; init; }
+    public string? PreviewSourceId { get; init; }
 
     public required string BackupPassphrase { get; init; }
 

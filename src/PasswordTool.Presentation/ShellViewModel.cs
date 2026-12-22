@@ -280,8 +280,11 @@ public sealed partial class ShellViewModel : ObservableObject
         ClearAuthenticationStatus();
     }
 
+    private string recoverySourceId = string.Empty;
+
     public void InvalidateRecoveryPreview()
     {
+        recoverySourceId = string.Empty;
         recoveryPreviewVersion++;
         RecoverySummary = string.Empty;
     }
@@ -314,6 +317,7 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             var inspection = await flow.InspectRecoveryBackupAsync(path, passphrase);
             if (!IsCurrent()) return;
+            recoverySourceId = inspection.SourceId;
             RecoverySummary = FormatInspection(inspection);
             ClearAuthenticationStatus();
         }
@@ -365,6 +369,7 @@ public sealed partial class ShellViewModel : ObservableObject
             {
                 await flow.CompleteRecoveryAsync(
                     RecoveryPath,
+                    recoverySourceId,
                     backupPassphrase,
                     masterPassword,
                     PendingAuthenticatorSetup,
@@ -382,6 +387,13 @@ public sealed partial class ShellViewModel : ObservableObject
             RecoveryPath = string.Empty;
             RecoverySummary = string.Empty;
             await CompleteUnlockAsync(new VaultUnlockResult(VaultUnlockStatus.Unlocked));
+        }
+        catch (BackupOperationException exception) when (IsRecovering)
+        {
+            PendingAuthenticatorSetup = null;
+            InvalidateRecoveryPreview();
+            BeginRecovery();
+            RecoveryPasswordError = exception.Message;
         }
         catch (Exception exception)
         {

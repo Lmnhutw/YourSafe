@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][int]$ProcessId,
     [Parameter(Mandatory)][string]$TestDirectory,
-    [string]$WinAppPath = 'winapp'
+    [string]$WinAppPath = 'winapp',
+    [switch]$SkipScreenshots
 )
 
 # Start the disposable Debug app with a one-minute vault duration, then sign in.
@@ -49,6 +50,7 @@ function Test([string]$Name, [scriptblock]$Action) {
 }
 
 function Capture([string]$Name) {
+    if ($SkipScreenshots) { return }
     if (-not @((Ui list-windows) | Where-Object isForeground).Count) {
         $skippedCaptures.Add($Name)
         return

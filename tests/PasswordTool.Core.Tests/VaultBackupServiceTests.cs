@@ -8,6 +8,19 @@ namespace PasswordTool.Core.Tests;
 
 public sealed class VaultBackupServiceTests
 {
+    [Fact]
+    public void Group_backups_reject_downgrade_and_invalid_links()
+    {
+        var service = new VaultBackupService();
+        var item = new VaultItem { Title = "Example", Password = "fixture", GroupId = Guid.NewGuid() };
+        Assert.Throws<InvalidDataException>(() => service.CreateBackup([item], BackupPassphrase, DateTimeOffset.UtcNow, []));
+        var group = new VaultGroup { Name = "Test", Id = item.GroupId.Value };
+        Assert.Throws<InvalidDataException>(() => service.CreateBackup([item], BackupPassphrase, DateTimeOffset.UtcNow, [group, group]));
+        var json = JsonNode.Parse(service.CreateBackup([item], BackupPassphrase, DateTimeOffset.UtcNow, [group]))!.AsObject();
+        json["Version"] = 1;
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => service.ReadBackup(json.ToJsonString(), BackupPassphrase));
+    }
+
     private const string BackupPassphrase = "correct backup horse battery staple";
 
     [Fact]

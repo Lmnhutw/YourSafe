@@ -115,6 +115,16 @@ for (const state of [{ integrationEnabled: false, unlocked: false, error: 'integ
   assert.equal((await send({ action: 'showApp' })).result.shown, true, 'control requests remain available while OFF or locked');
 }
 integrationEnabled = unlocked = true;
+assert.equal((await send({ action: 'continueAfterUnlock' })).ok, true, 'unlock resumes discovery on the original document');
+unlocked = false;
+assert.equal((await send({ action: 'discover' })).error, 'locked');
+unlocked = true;
+const originalDocument = documentId;
+documentId = 'replacement-document';
+const beforeRejectedResume = nativeActions.length;
+assert.equal((await send({ action: 'continueAfterUnlock' })).error, 'targetChanged');
+assert.equal(nativeActions.length, beforeRejectedResume, 'a replacement document never triggers vault discovery');
+documentId = originalDocument;
 const beforeReady = nativeActions.length;
 let discovery = await send({ action: 'discover' });
 assert.equal(discovery.ok, true);

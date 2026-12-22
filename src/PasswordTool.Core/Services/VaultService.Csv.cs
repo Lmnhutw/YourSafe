@@ -1,4 +1,8 @@
 using System.Security.Cryptography;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Text;
 using PasswordTool.Core.Models;
 
@@ -40,11 +44,17 @@ public sealed partial class VaultService
         }
 
         Check();
-        var temporary = Path.GetFullPath(path) + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        path = Path.GetFullPath(path);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var stream = CreatePrivateCsv(temporary);
+        var published = false;
         try
         {
-            using (var writer = new StreamWriter(new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None), new UTF8Encoding(false)))
+            using (stream)
             {
+                // Keep the temporary file pending deletion until all rows and the final session check pass.
+                if (OperatingSystem.IsWindows()) SetCsvDeletion(stream.SafeFileHandle, true);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
                 writer.WriteLine("name,username,password,url,notes,totp");
                 foreach (var item in vaultData!.Items)
                 {
@@ -54,10 +64,44 @@ public sealed partial class VaultService
                     if (item.Password.Length == 0 && otp.Length == 0) continue;
                     writer.WriteLine(string.Join(",", new[] { item.Title, item.Username, item.Password, item.Url, item.Notes, otp }.Select(Quote)));
                 }
+                writer.Flush();
+                Check();
+                if (OperatingSystem.IsWindows()) SetCsvDeletion(stream.SafeFileHandle, false);
             }
             Check();
             File.Move(temporary, path);
+            published = true;
         }
-        finally { File.Delete(temporary); }
+        finally { if (!published) File.Delete(temporary); }
     }
+
+    private static FileStream CreatePrivateCsv(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return new FileStream(path, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+            });
+
+        using var identity = WindowsIdentity.GetCurrent();
+        var acl = new FileSecurity();
+        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        acl.AddAccessRule(new FileSystemAccessRule(identity.User ?? throw new UnauthorizedAccessException(),
+            FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write | FileSystemRights.Delete, FileShare.None, 4096,
+            FileOptions.None, acl);
+    }
+
+    private static void SetCsvDeletion(SafeFileHandle handle, bool delete)
+    {
+        const int fileDispositionInfo = 4;
+        byte disposition = delete ? (byte)1 : (byte)0;
+        if (!SetFileInformationByHandle(handle, fileDispositionInfo, ref disposition, sizeof(byte)))
+            throw new IOException("Cannot protect the temporary CSV file.", Marshal.GetLastWin32Error());
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, ref byte info, uint size);
 }

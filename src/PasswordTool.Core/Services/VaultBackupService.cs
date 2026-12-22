@@ -14,7 +14,8 @@ public sealed class VaultBackupService
 
     private const string BackupFormat = "PasswordToolBackup";
     private const string KdfAlgorithm = "PBKDF2-SHA256";
-    private const int BackupVersion = 1;
+    private const int BackupVersion = 2;
+    private const string BackupContext = "PasswordToolBackup:v2";
     private const int KdfIterations = 600_000;
     private const int SaltSizeBytes = 16;
     private const int KeySizeBytes = 32;
@@ -45,14 +46,17 @@ public sealed class VaultBackupService
         this.encryptionService = encryptionService ?? new EncryptionService();
     }
 
-    public string CreateBackup(IReadOnlyList<VaultItem> items, string passphrase, DateTimeOffset createdAtUtc)
+    public string CreateBackup(IReadOnlyList<VaultItem> items, string passphrase, DateTimeOffset createdAtUtc,
+        IReadOnlyList<VaultGroup>? groups = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ValidatePassphrase(passphrase);
         ValidateItems(items);
 
+        if (groups is not null) ValidateGroups(groups, items);
         var payload = new BackupPayload
         {
+            Groups = groups?.ToList(),
             CreatedAtUtc = createdAtUtc.ToUniversalTime(),
             Items = items.Select(Clone).ToList()
         };
@@ -61,12 +65,13 @@ public sealed class VaultBackupService
         var key = DeriveKey(passphrase, salt, KdfIterations);
         try
         {
-            var encryptedPayloadJson = encryptionService.EncryptObject(payload, key, MaxBackupJsonCharacters / 4 * 3);
+            var encryptedPayloadJson = encryptionService.EncryptObject(payload, key, MaxBackupJsonCharacters / 4 * 3,
+                groups is null ? null : BackupContext);
             using var encryptedPayload = JsonDocument.Parse(encryptedPayloadJson);
             var envelope = new BackupEnvelope
             {
                 Format = BackupFormat,
-                Version = BackupVersion,
+                Version = groups is null ? 1 : BackupVersion,
                 KdfAlgorithm = KdfAlgorithm,
                 KdfIterations = KdfIterations,
                 SaltBase64 = Convert.ToBase64String(salt),
@@ -87,6 +92,29 @@ public sealed class VaultBackupService
     public IReadOnlyList<VaultItem> ReadBackup(string backupJson, string passphrase)
     {
         return ReadAndValidateBackup(backupJson, passphrase).Payload.Items.Select(Clone).ToList();
+    }
+
+    internal VaultData ReadVault(string json, string passphrase)
+    {
+        var payload = ReadAndValidateBackup(json, passphrase).Payload;
+        return new VaultData { Items = payload.Items, Groups = payload.Groups ?? [] };
+    }
+
+    private static void ValidateGroups(IReadOnlyList<VaultGroup> groups, IReadOnlyList<VaultItem> items)
+    {
+        var ids = new HashSet<Guid>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (groups.Count > MaxItems) throw new InvalidDataException("Too many backup groups.");
+        foreach (var group in groups)
+        {
+            if (group is null || group.Id == Guid.Empty || !ids.Add(group.Id) ||
+                string.IsNullOrWhiteSpace(group.Name) || group.Name.Length > 100 ||
+                group.Name != group.Name.Trim() || !names.Add(group.Name) ||
+                (group.AccentColor is { } color && (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(Uri.IsHexDigit))))
+                throw new InvalidDataException("Invalid backup group metadata.");
+        }
+        if (items.Any(i => i.GroupId is Guid id && !ids.Contains(id) || !string.IsNullOrEmpty(i.LegacyFolder)))
+            throw new InvalidDataException("Invalid backup group reference.");
     }
 
     public VaultBackupInspection InspectBackup(string backupJson, string passphrase)
@@ -133,15 +161,21 @@ public sealed class VaultBackupService
             BackupPayload payload;
             try
             {
-                payload = encryptionService.DecryptObject<BackupPayload>(envelope.EncryptedPayload.GetRawText(), key);
+                var encrypted = envelope.EncryptedPayload.GetRawText();
+                payload = envelope.Version == BackupVersion
+                    ? encryptionService.DecryptObject<BackupPayload>(encrypted, key, BackupContext)
+                    : encryptionService.DecryptObject<BackupPayload>(encrypted, key);
             }
             catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException)
             {
                 throw new CryptographicException("The backup password is incorrect, or the backup file was modified.", ex);
             }
 
-            payload.Items ??= [];
+            if (payload.Items is null) throw new InvalidDataException("Missing backup items.");
             ValidateItems(payload.Items);
+            if (envelope.Version == BackupVersion)
+                ValidateGroups(payload.Groups ?? throw new InvalidDataException("Missing backup groups."), payload.Items);
+            else payload.Groups = null;
             return new BackupContents(envelope, payload);
         }
         finally
@@ -269,7 +303,7 @@ public sealed class VaultBackupService
     private static void ValidateEnvelope(BackupEnvelope envelope)
     {
         if (!string.Equals(envelope.Format, BackupFormat, StringComparison.Ordinal)
-            || envelope.Version != BackupVersion
+            || envelope.Version is not (1 or BackupVersion)
             || !string.Equals(envelope.KdfAlgorithm, KdfAlgorithm, StringComparison.Ordinal)
             || envelope.KdfIterations != KdfIterations
             || envelope.EncryptedPayload.ValueKind != JsonValueKind.Object)
@@ -407,6 +441,9 @@ public sealed class VaultBackupService
     {
         public DateTimeOffset CreatedAtUtc { get; set; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<VaultGroup>? Groups { get; set; }
+        [JsonRequired]
         public List<VaultItem> Items { get; set; } = [];
     }
 

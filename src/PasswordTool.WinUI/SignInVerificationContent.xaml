@@ -4,7 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:PasswordTool_WinUI">
     <StackPanel Spacing="10">
-        <StackPanel Margin="0,0,0,10" Spacing="6">
+        <Grid Margin="0,0,0,10">
+        <StackPanel Spacing="6">
             <Border Style="{StaticResource AuthenticationBadgeStyle}" HorizontalAlignment="Center" Margin="0,0,0,4">
                 <Path Style="{StaticResource AuthenticationLineIconStyle}" Width="20" Height="22" StrokeThickness="1.8"
                       Stroke="{ThemeResource AuthenticationLinkBrush}"
@@ -15,6 +16,14 @@
             <TextBlock x:Name="Instructions" Text="Enter the 6-digit code from your Authenticator app to finish unlocking your local vault."
                        TextAlignment="Center" Style="{StaticResource AuthenticationDescriptionStyle}" />
         </StackPanel>
+            <Button x:Name="DismissButton" x:FieldModifier="internal" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-16,-16,0"
+                    Style="{StaticResource SubtleButtonStyle}" MinWidth="32" MinHeight="32" Padding="6"
+                    AutomationProperties.AutomationId="CloseButton" AutomationProperties.Name="Close verification"
+                    ToolTipService.ToolTip="Close verification">
+                <FontIcon Glyph="&#xE711;" FontSize="12" />
+            </Button>
+        </Grid>
         <Grid x:Name="QrPanel" Visibility="Collapsed" Margin="0,0,0,6">
             <Border HorizontalAlignment="Center" Padding="10" CornerRadius="12" BorderThickness="1"
                     Background="{ThemeResource PasswordToolCardBackgroundBrush}" BorderBrush="{ThemeResource PasswordToolDividerBrush}">

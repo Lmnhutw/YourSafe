@@ -2,7 +2,7 @@ import { canonicalOrigin, isDiscovery, isSecret, isSiteIcon, isStatus, isTotp, r
 import { nativeSession } from './native';
 import { isPopup, sameTarget, type Target } from './context';
 
-type Popup = { port: chrome.runtime.Port };
+type Popup = { port: chrome.runtime.Port; lockedTarget?: Target };
 type CancellationNotice = {
   reason: 'approvalDeclined' | 'tabChanged';
   windowId: number;
@@ -34,6 +34,7 @@ function notify(message: unknown): void {
   catch { if (popup === session) popup = undefined; session.port.disconnect(); }
 }
 function invalidate(error?: string, tabChangeWindow?: number): void {
+  if (popup) delete popup.lockedTarget;
   const active = interaction;
   if (active?.busy && (error === 'approvalDeclined' || error === 'tabChanged')) {
     // Retain only the outcome for reopening the popup, never its authorization or account data.
@@ -162,17 +163,21 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
       }
       return { resumed: false };
     }
-    case 'discover': {
+    case 'continueAfterUnlock': case 'discover': {
+      const expected = session.lockedTarget;
+      if (message.action === 'continueAfterUnlock' && !expected) throw new Error('targetChanged');
       cancellationNotice = undefined;
       invalidate();
       const epoch = generation;
       const expiresAt = Date.now() + 60000, deadline = performance.now() + 60000;
       const target = await currentTarget(true);
       if (popup !== session || epoch !== generation) throw new Error('targetChanged');
+      if (message.action === 'continueAfterUnlock' && expected && !sameTarget(expected, target)) throw new Error('targetChanged');
       notify({ event: 'origin', origin: target.origin });
       const status = await native().request('getStatus');
       if (popup !== session || epoch !== generation) throw new Error('targetChanged');
       if (!isStatus(status)) throw new Error('invalidRequest');
+      if (!status.unlocked) session.lockedTarget = target;
       if (!status.integrationEnabled) throw new Error(status.unlocked ? 'integrationDisabled' : 'integrationLocked');
       if (!status.unlocked) throw new Error('locked');
       const discovery = await native().request('findCredentials', { origin: target.origin });
@@ -274,8 +279,11 @@ async function popupAction(session: Popup, message: Record<string, unknown>): Pr
         const status = await statusConnection.request('getStatus');
         if (!isStatus(status)) throw new Error('invalidRequest');
         if (active && interaction === active && popup === session) {
-          if (!status.integrationEnabled) invalidate(status.unlocked ? 'integrationDisabled' : 'integrationLocked');
-          else if (!status.unlocked) invalidate('locked');
+          if (!status.unlocked) {
+            invalidate(status.integrationEnabled ? 'locked' : 'integrationLocked');
+            session.lockedTarget = active.target;
+            watchedTarget = active.target;
+          } else if (!status.integrationEnabled) invalidate('integrationDisabled');
         }
         return status;
       } finally { statusConnection.close(); }
@@ -325,7 +333,10 @@ chrome.runtime.onConnect.addListener(port => {
       if (independent) { if (popup === session) notify({ requestId, ok: false, error: code }); return; }
       if (epoch !== generation) return;
       if (optional) { if (popup === session) notify({ requestId, ok: true, result: { pngBase64: null } }); return; }
-      if (popup === session) { invalidate(); notify({ requestId, ok: false, error: code }); }
+      if (popup === session) {
+        if (!(session.lockedTarget && (code === 'locked' || code === 'integrationLocked'))) invalidate();
+        notify({ requestId, ok: false, error: code });
+      }
       else invalidate(code);
     });
   });

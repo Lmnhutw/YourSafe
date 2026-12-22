@@ -379,6 +379,7 @@ public sealed partial class AppFlowCoordinator
 
     public async Task CompleteRecoveryAsync(
         string backupPath,
+        string previewSourceId,
         string backupPassphrase,
         string masterPassword,
         AuthenticatorSetup setup,
@@ -395,6 +396,7 @@ public sealed partial class AppFlowCoordinator
             EnsureCurrentFlow(version, AppFlowState.SetupAuthenticator);
             var request = new VaultRecoveryRequest
             {
+                PreviewSourceId = previewSourceId ?? throw new ArgumentNullException(nameof(previewSourceId)),
                 BackupJson = IsPair(backupPath) ? string.Empty : ReadBoundedBackupFile(backupPath),
                 BackupPassphrase = backupPassphrase,
                 NewMasterPassword = masterPassword,
@@ -403,12 +405,10 @@ public sealed partial class AppFlowCoordinator
                 RecoveryKey = recoveryKey,
                 RecoveryKeySaved = recoveryKeySaved
             };
-            if (IsPair(backupPath))
-            {
-                vaultService.RecoverPair(request, backupPath, allowStandard, () => version == LifecycleVersion &&
-                    FlowState == AppFlowState.SetupAuthenticator && !cancellationToken.IsCancellationRequested);
-            }
-            else vaultService.RecoverFromBackup(request);
+            bool CanCommit() => version == LifecycleVersion && FlowState == AppFlowState.SetupAuthenticator &&
+                !cancellationToken.IsCancellationRequested;
+            if (IsPair(backupPath)) vaultService.RecoverPair(request, backupPath, allowStandard, CanCommit);
+            else vaultService.RecoverFromBackup(request, CanCommit);
         }, cancellationToken).ConfigureAwait(false);
         EnsureCurrentFlow(version, AppFlowState.SetupAuthenticator);
         if (!vaultService.IsVaultUnlocked) throw new OperationCanceledException();
@@ -900,6 +900,26 @@ public sealed partial class AppFlowCoordinator
 
     public Task<VaultSecurityReport> GetSecurityReportAsync(CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.GetSecurityReport(string.Empty), cancellationToken);
+
+    internal Task<(VaultSecurityReport Report, string Summary)> GetSecurityCenterAsync() =>
+        RunVaultAsync(() => (vaultService.GetSecurityReport(string.Empty), ReadProtectionSummary()), CancellationToken.None);
+
+    private string ReadProtectionSummary()
+    {
+        var settings = ReadSettings();
+        var needsKey = vaultService.NeedsRecoveryKey;
+        var priority = needsKey ? "Save a Recovery Key first." :
+            settings.NeedsKdfUpgrade ? "Upgrade password protection in Settings." :
+            settings.LastVerifiedBackupAt is null || settings.LastVerifiedBackupAt < timeProvider.GetUtcNow().AddDays(-30)
+                ? "Create and verify an encrypted backup." :
+            "Keep your Recovery Key separate from backups.";
+        var verified = settings.LastVerifiedBackupAt?.ToLocalTime().ToString("g") ?? "never";
+        var deadline = FlowState == AppFlowState.TableLocked ? "Table locked" : $"Vault locks at {vaultService.VaultExpiresAt?.ToLocalTime():t}";
+        return $"{priority}\nVault: {(DeviceProtected ? "TPM protected" : "standard (TPM off)")} · " +
+            $"Master Password: {(settings.NeedsKdfUpgrade ? "upgrade available" : "current")} · Sign-in OTP: configured · " +
+            $"Recovery Key: {(needsKey ? "missing" : "configured")} · Hello: {(HelloEnabled ? "enabled" : "off")}\n" +
+            $"{deadline} · Session ends at {vaultService.LoginExpiresAt?.ToLocalTime():t} · Backup verified: {verified}";
+    }
 
     public async Task<OperationResult> RestoreSnapshotAsync(
         string snapshotId,

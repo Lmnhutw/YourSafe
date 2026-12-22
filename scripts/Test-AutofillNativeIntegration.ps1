@@ -8,6 +8,7 @@ param(
     [string]$CasePrefix = '',
     [switch]$AllowExistingRegistrationOverride,
     [switch]$NativeHostOnly,
+    [switch]$ChromeOnly,
     [Parameter(Mandatory, ParameterSetName = 'SelfCheck')][switch]$SelfCheck
 )
 
@@ -83,6 +84,12 @@ foreach ($file in @($nativeHost, (Join-Path $desktopDirectory 'YourSafe.exe'))) 
 $keys = @('Software\Google\Chrome\NativeMessagingHosts\com.yoursafe.autofill.dev',
     'Software\Microsoft\Edge\NativeMessagingHosts\com.yoursafe.autofill.dev',
     'Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.yoursafe.autofill.dev')
+if ($ChromeOnly) {
+    if ([IO.Path]::GetFileName($BrowserExecutable) -ine 'chrome.exe' -or $env:YOURSAFE_SECOND_BROWSER_EXECUTABLE) {
+        throw 'ChromeOnly requires chrome.exe and no second browser.'
+    }
+    $keys = @($keys[0])
+}
 $registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Registry32)
 $previous = [System.Collections.Generic.List[object]]::new()
 $registered = [System.Collections.Generic.List[string]]::new()

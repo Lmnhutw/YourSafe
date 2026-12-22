@@ -14,6 +14,30 @@ public sealed class VaultGroupMigrationTests : IDisposable
     private readonly TotpService totp = new();
 
     [Fact]
+    public void Desktop_export_uses_v2_and_import_preserves_local_groups()
+    {
+        var secret = totp.GenerateSecret();
+        using var vault = new VaultService(new VaultStorageService(directory), encryption, totp);
+        vault.InitializeNewVault(Password, secret, Code(secret), RecoveryKeyService.Generate(), true);
+        var work = vault.AddGroup("Work", "#334455");
+        var backup = vault.ExportBackupJson(Password, Code(secret));
+        Assert.Equal(2, vault.InspectBackupJson(backup, Password).Version);
+        var matching = new VaultGroup { Name = "Work" };
+        var conflict = new VaultGroup { Id = work.Id, Name = "Archive" };
+        var json = new VaultBackupService().CreateBackup([
+            new VaultItem { Title = "A", Password = "fixture", GroupId = matching.Id },
+            new VaultItem { Title = "B", Password = "fixture", GroupId = conflict.Id }
+        ], Password, DateTimeOffset.UtcNow, [matching, conflict]);
+        Assert.Equal(2, vault.ImportBackupJson(json, Password, Code(secret)));
+        var archive = Assert.Single(vault.GetGroups(), group => group.Name == "Archive");
+        Assert.NotEqual(work.Id, archive.Id);
+        Assert.Equal(work.Id, Assert.Single(vault.GetItems(), item => item.Title == "A").GroupId);
+        Assert.Equal(archive.Id, Assert.Single(vault.GetItems(), item => item.Title == "B").GroupId);
+        Assert.Equal(0, vault.ImportBackupJson(json, Password, Code(secret)));
+        Assert.Equal(2, vault.GetGroups().Count);
+    }
+
+    [Fact]
     public void New_vault_and_unassigned_entries_stay_without_groups_after_reads_saves_and_reopen()
     {
         var storage = new VaultStorageService(directory);
