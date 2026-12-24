@@ -13,7 +13,6 @@ public sealed partial class MainPage
     private int keyRefresh;
     private PasskeyInfo? SelectedSignInKey => !ViewModel.IsSignedIn && KeySignInMethod.Visibility == Visibility.Visible
         ? (KeySignInMethod.SelectedItem as ComboBoxItem)?.Tag as PasskeyInfo : null;
-    private PasskeyInfo? SelectedManagedKey => (ManagedKey.SelectedItem as ComboBoxItem)?.Tag as PasskeyInfo;
 
     private void InitializePasskeys()
     {
@@ -31,7 +30,7 @@ public sealed partial class MainPage
 #endif
     }
 
-    private async void RefreshPasskeys(Guid? select = null)
+    private async void RefreshPasskeys()
     {
         if (!KeyFlow.PasskeysAvailable) return;
         var refresh = ++keyRefresh;
@@ -40,9 +39,9 @@ public sealed partial class MainPage
         KeySignInMethod.Visibility = KeyProtectionSummary.Visibility = Visibility.Collapsed;
         KeySettingsCard.Visibility = BoolToVisibility(settings);
         KeySignInMethod.Items.Clear();
-        ManagedKey.Items.Clear();
-        KeyLabel.Text = KeySettingsStatus.Text = KeyCapabilities.Text = KeyProtectionSummary.Text = string.Empty;
-        ExternalKey.IsChecked = ReplaceCode.IsChecked = false;
+        KeyRows.Children.Clear();
+        EmptyKeys.Visibility = Visibility.Collapsed;
+        KeySettingsStatus.Text = KeyProtectionSummary.Text = string.Empty;
         MasterPasswordInput.Visibility = Visibility.Visible;
         if (!login && !settings) return;
         try
@@ -60,10 +59,7 @@ public sealed partial class MainPage
                 if (MasterPasswordInput.Visibility == Visibility.Collapsed) UnlockButton.Focus(FocusState.Programmatic);
             }
             if (!settings) return;
-            ManagedKey.Items.Add(new ComboBoxItem { Content = "Add a key" });
-            foreach (var k in keys)
-                ManagedKey.Items.Add(new ComboBoxItem { Content = k.Name + (k.Preferred ? " (preferred)" : ""), Tag = k });
-            ManagedKey.SelectedIndex = Array.FindIndex(keys, k => k.Id == select) + 1;
+            RenderKeys(keys);
             KeyProtectionSummary.Visibility = BoolToVisibility(keys.Length > 0);
             KeyProtectionSummary.Text = keys.Count(k => k.Offline) == 1
                 ? "Only one key supports passwordless sign-in. Keep your password and Authenticator available."
@@ -89,51 +85,218 @@ public sealed partial class MainPage
               (key.ReplacesOtp ? "" : " An Authenticator code is also required.");
     }
 
-    private void ManagedKey_Changed(object sender, SelectionChangedEventArgs args)
+    private static TextBlock KeyText(string text, bool secondary = false)
     {
-        var key = SelectedManagedKey;
-        NewKeyOptions.Visibility = BoolToVisibility(key == null);
-        ExistingKeyOptions.Visibility = BoolToVisibility(key != null);
-        KeyLabel.Text = key?.Name ?? "";
-        KeySettingsStatus.Text = "";
-        if (key == null)
-        {
-            KeyCapabilities.Text = "Verify the new key twice in Windows. Use a name you can recognize before sign-in.";
-            return;
-        }
-        KeyCapabilities.Text = (key.External ? "External security key. " : "Windows passkey. ") +
-            (key.ReplacesOtp ? "Replaces the sign-in code. " : "Authenticator code required. ") +
-            (key.Offline && KeyFlow.OfflineAvailable ? "Passwordless enabled." :
-                KeyFlow.OfflineAvailable ? "Master Password required." : "Passwordless unavailable in this build or on this PC.");
-        KeyPreference.Content = key.Preferred ? "Prefer Master Password" : "Use by default";
-        KeyPreference.Tag = key.Preferred ? "UsePassword" : "Prefer";
-        KeyOtpPolicy.Content = key.ReplacesOtp ? "Require Authenticator code" : "Replace sign-in code with this key";
-        KeyOtpPolicy.Tag = key.ReplacesOtp ? "RequireOtp" : "ReplaceOtp";
-        KeyOffline.Visibility = BoolToVisibility(KeyFlow.OfflineAvailable || key.Offline);
-        KeyOffline.Content = key.Offline ? "Require Master Password" : "Set up passwordless sign-in";
-        KeyOffline.Tag = key.Offline ? "DisableOffline" : "EnableOffline";
+        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = secondary ? 13 : 14 };
+        if (secondary) block.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        else block.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        return block;
     }
 
-    private async void ManageKey_Click(object sender, RoutedEventArgs args)
+    private void RenderKeys(PasskeyInfo[] keys)
+    {
+        KeyRows.Children.Clear();
+        EmptyKeys.Visibility = BoolToVisibility(keys.Length == 0);
+        foreach (var key in keys)
+        {
+            var row = new Grid { Padding = new Thickness(20, 13, 16, 13), ColumnSpacing = 12,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"] };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(7),
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"],
+                Child = new FontIcon { Glyph = key.External ? "\uE8D7" : "\uE7F4", FontSize = 16 } });
+            var info = new StackPanel { Spacing = 3 };
+            info.Children.Add(KeyText(key.Name + (key.Preferred ? " (preferred)" : "")));
+            var access = key.Offline && KeyFlow.OfflineAvailable ? "Passwordless unlock enabled" : "Master Password required";
+            var policy = key.ReplacesOtp ? "Replaces Authenticator code" : "Authenticator code required";
+            info.Children.Add(KeyText($"{(key.External ? "Security key" : "Windows passkey")} · {access} · {policy}", true));
+            Grid.SetColumn(info, 1);
+            row.Children.Add(info);
+            var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+            void AddAction(string title, string action)
+            {
+                var item = new MenuFlyoutItem { Text = title };
+                if (action == "Remove")
+                    item.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+                item.Click += async (_, _) => await ManageKeyAsync(action, key);
+                menu.Items.Add(item);
+            }
+            AddAction("Test key", "Test");
+            AddAction("Rename", "Rename");
+            AddAction("Sign-in permissions", "Permissions");
+            menu.Items.Add(new MenuFlyoutSeparator());
+            AddAction("Remove key", "Remove");
+            var button = new Button { Flyout = menu, Content = new FontIcon { Glyph = "\uE712", FontSize = 16 },
+                Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Manage {key.Name}");
+            Grid.SetColumn(button, 2);
+            row.Children.Add(button);
+            KeyRows.Children.Add(row);
+        }
+    }
+
+    private async void AddKey_Click(object sender, RoutedEventArgs args) => await ManageKeyAsync("Register", null);
+
+    private async Task ManageKeyAsync(string action, PasskeyInfo? selected)
     {
         var version = ViewModel.LifecycleVersion;
-        if (!IsCurrentSettings(version) || settingsSecurityDialog != null || ViewModel.Settings.IsBusy ||
-            sender is not Button { Tag: string action } button) return;
-        var selected = SelectedManagedKey;
-        var name = KeyLabel.Text.Trim();
-        if ((action is "Rename" or "Register") && name.Length == 0)
-        {
-            KeySettingsStatus.Text = "Enter a name for this key.";
-            KeyLabel.Focus(FocusState.Programmatic);
-            return;
-        }
-
+        if (!IsCurrentSettings(version) || settingsSecurityDialog != null || ViewModel.Settings.IsBusy) return;
         using var request = settingsSecurityDialog = new CancellationTokenSource();
         var token = request.Token;
-        SetKeyActionsEnabled(false);
+        bool registered = false, completed = false;
+        AddKeyButton.IsEnabled = false;
         KeySettingsStatus.Text = "";
         try
         {
+            var lifetime = App.Services.GetRequiredService<DialogLifetime>();
+            async Task<bool> Show(AppContentDialog dialog) =>
+                await lifetime.ShowAsync(dialog, token, () => IsCurrentSettings(version)) == ContentDialogResult.Primary;
+            var name = selected?.Name ?? "";
+            bool external = false, replace = false, offline = false;
+            if (action is "Register" or "Rename")
+            {
+                var add = action == "Register";
+                var box = new TextBox { Header = add ? "2. Key name" : "Key name", Text = name, MaxLength = 48,
+                    PlaceholderText = "e.g., Work laptop or YubiKey Backup" };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(box, "KeyLabel");
+                var body = new StackPanel { Spacing = 10 };
+                RadioButton Choice(string label, string detail) => new()
+                {
+                    GroupName = "PasskeyType", Padding = new Thickness(13, 11, 13, 11),
+                    Style = (Style)Resources["UnlockChoice"],
+                    Content = new StackPanel { Spacing = 3, Children = { KeyText(label), KeyText(detail, true) } },
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+                };
+                var accent = (Microsoft.UI.Xaml.Media.SolidColorBrush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                var stroke = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"];
+                var contrast = new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+                Microsoft.UI.Xaml.Media.Brush Tint(double opacity) => contrast ? accent :
+                    new Microsoft.UI.Xaml.Media.SolidColorBrush(accent.Color) { Opacity = opacity };
+                var outline = Tint(.32);
+                var tint = contrast ? null : Tint(.045);
+                Border Frame(UIElement child, bool active) => new()
+                {
+                    Child = child, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+                    BorderBrush = active ? outline : stroke, Background = active ? tint : null
+                };
+                var local = Choice("This PC (Windows Hello)", "Use your PIN, fingerprint, or face recognition. This key stays on this PC.");
+                var usb = Choice("External security key (USB / NFC)", "Use a physical security key that you can carry and use on other devices.");
+                CheckBox Permission(string label) => new()
+                {
+                    VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0, 0, 0),
+                    Content = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, TextWrapping = TextWrapping.Wrap }
+                };
+                var code = Permission("Allow this key to replace your 6-digit Authenticator code");
+                var unlock = Permission("Allow passwordless unlock if supported by this key");
+                unlock.IsEnabled = KeyFlow.OfflineAvailable;
+                if (add)
+                {
+                    box.Header = KeyText("2. Key name");
+                    box.CornerRadius = new CornerRadius(8);
+                    box.BorderBrush = stroke;
+                    box.Margin = new Thickness(0, 8, 0, 0);
+                    local.IsChecked = true;
+                    body.Children.Add(KeyText("1. Choose key type"));
+                    body.Children.Add(local);
+                    body.Children.Add(usb);
+                }
+                body.Children.Add(box);
+                if (add)
+                {
+                    body.Children.Add(KeyText("Shown when choosing a key at sign-in.", true));
+                    var options = new StackPanel { Children = { code, unlock }, Padding = new Thickness(14, 5, 14, 7) };
+                    var note = KeyText(KeyFlow.OfflineAvailable
+                        ? "Passwordless setup requires a separate verification after registration."
+                        : "Passwordless unlock is unavailable on this PC or build.", true);
+                    note.Visibility = BoolToVisibility(!KeyFlow.OfflineAvailable);
+                    unlock.Checked += (_, _) => note.Visibility = Visibility.Visible;
+                    unlock.Unchecked += (_, _) => note.Visibility = Visibility.Collapsed;
+                    options.Children.Add(note);
+                    const string caption = "Advanced sign-in permissions (optional)";
+                    var symbol = new FontIcon { Glyph = "\uE70E", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+                    var heading = new Button
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                        Padding = new Thickness(14, 9, 14, 9), BorderThickness = new Thickness(0, 0, 0, 1),
+                        BorderBrush = stroke, Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+                        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"],
+                        Content = new Grid { Children = { KeyText(caption), symbol } }
+                    };
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(heading, caption);
+                    heading.Click += (_, _) =>
+                    {
+                        var expanded = options.Visibility != Visibility.Visible;
+                        options.Visibility = BoolToVisibility(expanded);
+                        symbol.Glyph = expanded ? "\uE70E" : "\uE70D";
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(heading, expanded ? "Expanded" : "Collapsed");
+                    };
+                    var permissions = Frame(new StackPanel { Children = { heading, options } }, false);
+                    permissions.Margin = new Thickness(0, 10, 0, 10);
+                    body.Children.Add(permissions);
+                    var hint = Frame(KeyText("Windows will ask you to verify your key twice to link it to this vault.", true), true);
+                    hint.Padding = new Thickness(12);
+                    body.Children.Add(hint);
+                }
+                var form = new AppContentDialog { Title = add ? "Add a passkey or security key" : "Rename key",
+                    KeyRegistration = add, CenterTitle = add,
+                    Content = new ScrollViewer { Content = body, MaxHeight = Math.Max(160, XamlRoot.Size.Height - 240) },
+                    PrimaryButtonText = "Continue", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false };
+                if (add)
+                {
+                    form.Resources["ContentDialogMaxWidth"] = 456d;
+                    form.Resources["ContentDialogPadding"] = new Thickness(24, 14, 24, 22);
+                    form.DefaultButton = ContentDialogButton.Primary;
+                    var close = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 },
+                        Style = (Style)Application.Current.Resources["SubtleButtonStyle"], HorizontalAlignment = HorizontalAlignment.Right };
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(close, "Close");
+                    close.Click += (_, _) => form.Hide();
+                    var title = KeyText("Add a passkey or security key");
+                    title.FontSize = 17;
+                    title.VerticalAlignment = VerticalAlignment.Center;
+                    title.Margin = new Thickness(0, 0, 36, 0);
+                    form.Title = new Grid { Children = { title, close }, BorderBrush = stroke,
+                        BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(24, 0, 18, 12),
+                        Margin = new Thickness(-24, 0, -24, 12) };
+                }
+                box.TextChanged += (_, _) => form.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text) && box.Text.Trim() != selected?.Name;
+                if (!await Show(form)) return;
+                name = box.Text.Trim();
+                external = usb.IsChecked == true;
+                replace = code.IsChecked == true;
+                offline = unlock.IsChecked == true;
+            }
+            if (action == "Remove" && selected != null && !await Show(new AppContentDialog
+            {
+                Title = "Remove key?", PrimaryButtonText = "Remove key", CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                Content = KeyText($"Remove “{name}” from this vault on this PC? The key will stay on the authenticator. Keep your Master Password and Authenticator available.", true)
+            })) return;
+            if (action == "Permissions" && selected != null)
+            {
+                var changes = new StackPanel { Spacing = 8 };
+                changes.Children.Add(KeyText(name));
+                changes.Children.Add(KeyText("Choose one change to verify with your Master Password and a fresh Authenticator code.", true));
+                var permissions = new AppContentDialog { Title = "Sign-in permissions", Content = changes,
+                    PrimaryButtonText = "Continue", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false };
+                void Option(string label, string command, bool enabled = true)
+                {
+                    var option = new RadioButton { Content = KeyText(label, true), IsEnabled = enabled };
+                    option.Checked += (_, _) => { action = command; permissions.IsPrimaryButtonEnabled = true; };
+                    changes.Children.Add(option);
+                }
+                if (selected.ReplacesOtp) Option("Require Authenticator code", "RequireOtp");
+                else Option("Replace sign-in code with this key", "ReplaceOtp");
+                if (selected.Offline) Option("Require Master Password", "DisableOffline");
+                else Option("Set up passwordless sign-in", "EnableOffline", KeyFlow.OfflineAvailable);
+                if (selected.Preferred) Option("Prefer Master Password", "UsePassword");
+                else Option("Prefer this key at sign-in", "Prefer");
+                if (!await Show(permissions)) return;
+            }
+            if (!IsCurrentSettings(version) || token.IsCancellationRequested) return;
             if (action == "Test" && selected != null)
             {
                 if (selected.Offline && !KeyFlow.OfflineAvailable)
@@ -155,40 +318,52 @@ public sealed partial class MainPage
                 "ReplaceOtp" => "Use this verified key instead of an Authenticator code for sign-in only.",
                 _ => "Verify your Master Password and enter a fresh Authenticator code to change sign-in settings."
             };
-            var password = await dialogs.PromptMasterPasswordAsync(button.Content.ToString()!, "Continue", token, explanation);
+            var password = await dialogs.PromptMasterPasswordAsync(action == "Register" ? "Register key" : $"Verify changes to {name}", "Continue", token, explanation);
             if (password == null || !IsCurrentSettings(version)) return;
             var otp = await dialogs.PromptTotpAsync("Verify Authenticator", "Enter a new 6-digit code.", token);
             if (otp == null || !IsCurrentSettings(version)) return;
             if (action == "Register")
-                await KeyFlow.AddPasskeyAsync(name, ExternalKey.IsChecked == true, ReplaceCode.IsChecked == true, password, otp, token);
+            {
+                var id = await KeyFlow.AddPasskeyAsync(name, external, replace, password, otp, token);
+                registered = true;
+                if (!IsCurrentSettings(version)) return;
+                if (offline)
+                {
+                    password = await dialogs.PromptMasterPasswordAsync("Enable passwordless unlock", "Continue", token,
+                        "Key registered. Verify twice more to unlock without your Master Password. Cancel to keep requiring it.");
+                    if (password == null || !IsCurrentSettings(version)) return;
+                    otp = await dialogs.PromptTotpAsync("Verify Authenticator", "Wait for a new 6-digit code.", token);
+                    if (otp == null || !IsCurrentSettings(version)) return;
+                    await KeyFlow.ChangePasskeyAsync(id, PasskeyChange.EnableOffline, "", password, otp, token);
+                }
+            }
             else if (selected != null)
                 await KeyFlow.ChangePasskeyAsync(selected.Id, Enum.Parse<PasskeyChange>(action), name, password, otp, token);
-            if (IsCurrentSettings(version)) RefreshPasskeys(selected?.Id);
+            completed = true;
+            if (IsCurrentSettings(version)) RefreshPasskeys();
         }
         catch (OperationCanceledException)
         {
-            if (IsCurrentSettings(version)) KeySettingsStatus.Text = "Request canceled. No key settings changed.";
+            if (IsCurrentSettings(version)) KeySettingsStatus.Text = registered ? "Key registered. Master Password still required." : "Request canceled.";
         }
         catch (Exception)
         {
             if (IsCurrentSettings(version))
-                KeySettingsStatus.Text = action == "Test"
+                KeySettingsStatus.Text = registered ? "Key registered. Passwordless setup failed. Master Password still required." : action == "Test"
                     ? "Could not verify this key. Check the selected key and try again."
                     : "No change saved. Check your password, use a fresh code and verify that your key supports this action.";
         }
         finally
         {
+            if (registered && !completed && IsCurrentSettings(version))
+            {
+                RefreshPasskeys();
+                KeySettingsStatus.Text = "Key registered. Passwordless unlock was not enabled. Master Password still required.";
+            }
             settingsSecurityDialog = null;
-            SetKeyActionsEnabled(true);
+            AddKeyButton.IsEnabled = true;
             UpdateHelloControls();
         }
-    }
-
-    private void SetKeyActionsEnabled(bool enabled)
-    {
-        foreach (var panel in new[] { KeySettingsActions, NewKeyOptions, ExistingKeyOptions })
-            foreach (var child in panel.Children)
-                if (child is Control control) control.IsEnabled = enabled;
     }
 
     private async Task SignInWithKeyAsync(PasskeyInfo key)

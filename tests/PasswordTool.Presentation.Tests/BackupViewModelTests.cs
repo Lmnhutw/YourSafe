@@ -173,6 +173,22 @@ public sealed class BackupViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Csv_and_encrypted_backup_drop_targets_accept_only_their_own_extensions()
+    {
+        model.SelectDroppedImportSource(true, "logins.CSV");
+        Assert.Equal("logins.CSV", model.CsvImportFileName);
+        model.SelectDroppedImportSource(true, "backup.json");
+        Assert.True(string.IsNullOrEmpty(model.CsvImportFileName));
+        Assert.False(model.CanImportCsv);
+        model.SelectDroppedImportSource(false, "backup.json");
+        Assert.Equal("backup.json", model.BackupImportFileName);
+        model.SelectDroppedImportSource(false, "backup.yoursafe");
+        Assert.Equal("backup.yoursafe", model.BackupImportFileName);
+        model.SelectDroppedImportSource(false, "logins.csv");
+        Assert.True(string.IsNullOrEmpty(model.BackupImportFileName));
+    }
+
+    [Fact]
     public async Task Selecting_an_invalid_csv_invalidates_the_previous_import_preview()
     {
         var validPath = Path.Combine(directory, "valid.csv");

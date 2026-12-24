@@ -89,10 +89,9 @@ public sealed partial class MainPage
     private void BackupSections_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (e.NewSize.Width <= 0) return;
-        var wide = e.NewSize.Width >= 840;
+        var wide = e.NewSize.Width >= 960;
         if (wide == (Grid.GetColumn(CsvImportSection) == 1)) return;
-        BackupSections.ColumnDefinitions[0].Width = new GridLength(wide ? 3 : 1, GridUnitType.Star);
-        BackupSecondaryColumn.Width = wide ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        BackupSecondaryColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         BackupSections.ColumnSpacing = wide ? 18 : 0;
         BackupSections.RowSpacing = wide ? 0 : 16;
         Grid.SetColumn(CsvImportSection, wide ? 1 : 0);

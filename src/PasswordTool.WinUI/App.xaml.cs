@@ -106,7 +106,7 @@ public partial class App : Application
         {
             if (Services is not null)
             {
-                var logout = Services.GetRequiredService<AppFlowCoordinator>().LogoutAsync();
+                var logout = Services.GetRequiredService<AppFlowCoordinator>().EndSessionAsync();
                 try
                 {
                     Services.GetRequiredService<DialogLifetime>().DismissAll();
@@ -129,7 +129,7 @@ public partial class App : Application
         try
         {
             // Invalidate queued secret work before any asynchronous close/clipboard cleanup.
-            var logout = Services.GetRequiredService<AppFlowCoordinator>().LogoutAsync();
+            var logout = Services.GetRequiredService<AppFlowCoordinator>().EndSessionAsync();
             try
             {
                 Services.GetRequiredService<DialogLifetime>().DismissAll();

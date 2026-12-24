@@ -48,7 +48,6 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <Thickness x:Key="AuditScrollGutter">0,0,24,0</Thickness>
     <Style x:Key="AuditMetricCardStyle" TargetType="Border">
         <Setter Property="Padding" Value="14,12" />
         <Setter Property="Background" Value="{ThemeResource PasswordToolCardBackgroundBrush}" />

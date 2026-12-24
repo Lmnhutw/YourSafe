@@ -170,6 +170,44 @@ public sealed partial class RecoveryAndActionFlowTests
         Assert.True((await context.Flow.UnlockAsync(Context.Password, "")).Success);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(30)]
+    [InlineData(0)]
+    public async Task Device_Hello_survives_restart_but_requires_otp_and_respects_deadline(int days)
+    {
+        var device = new FakeDeviceHello();
+        using var context = new Context(helloProvider: device);
+        Assert.True(await context.Flow.EnableHelloAsync(Context.Password, context.Code, days: days));
+        await context.Flow.EndSessionAsync();
+        using var vault = new VaultService(new VaultStorageService(context.Directory), new EncryptionService(),
+            context.Totp, utcNow: () => context.Now);
+        var flow = new AppFlowCoordinator(vault, context.Runner, context.Totp, helloProvider: device);
+        Assert.Equal(days, flow.HelloDays);
+        Assert.False(await flow.UnlockWithHelloAsync(otp: ""));
+        Assert.False(flow.IsSignedIn);
+        Assert.True(await flow.UnlockWithHelloAsync(otp: context.Code));
+        await flow.EndSessionAsync();
+        context.Now = context.Now.AddDays(days == 0 ? 365 : days);
+        Assert.Equal(days == 0, flow.HelloEnabled);
+        await flow.LogoutAsync();
+        Assert.True(device.Removed);
+        Assert.False(flow.HelloEnabled);
+    }
+
+    private sealed class FakeDeviceHello : IDeviceHelloProvider
+    {
+        public bool SupportsPersistence => true;
+        public bool Removed { get; private set; }
+        public string Protect(string value) => value;
+        public string Unprotect(string value) => value;
+        public HelloDescriptor CreateDevice(CancellationToken token) => new(Guid.NewGuid(), new byte[256], new byte[256]);
+        public byte[] UnsealDevice(HelloDescriptor descriptor, CancellationToken token) => new byte[32];
+        public void RemoveDevice(Guid id) => Removed = true;
+        public IWindowsHelloSession CreateSession(CancellationToken token) => throw new NotSupportedException();
+    }
+
     private sealed class HelloDevice : IWindowsHelloProvider, IWindowsHelloSession
     {
         public int Created { get; private set; }
@@ -713,7 +751,16 @@ public sealed partial class RecoveryAndActionFlowTests
     {
         using var context = new Context();
         var center = context.Shell.SecurityCheck;
+        await center.RefreshProtectionAsync();
+        Assert.Null(center.Report);
+        Assert.False(center.ShowResults);
+        Assert.All(new[] { center.Protection.Vault, center.Protection.SignIn, center.Protection.Recovery,
+            center.Protection.Deadline }, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         await center.RunAsync();
+        Assert.True(center.ShowResults);
+        center.PreviewInitial = true;
+        Assert.False(center.ShowResults);
+        Assert.NotNull(center.Report);
         Assert.Equal("Backup verified: never", center.Protection.Backup);
         Assert.True(center.Protection.BackupDue);
         Assert.Equal("Key configured", center.Protection.Recovery);

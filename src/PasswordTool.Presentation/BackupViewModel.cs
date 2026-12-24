@@ -81,7 +81,7 @@ public sealed partial class BackupViewModel(
         if (requestPassword is null && !ValidateBackupPassword()) return;
         await RunAsync(async version =>
         {
-            var path = requestPassword is not null && backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickOpenPathAsync();
+            var path = requestPassword is not null && backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickImportPathAsync(csv: false);
             EnsureCurrent(version);
             if (path is null) return;
             if (requestPassword is not null && backupImportSource.Length == 0) SetImportSource(csv: false, path);
@@ -102,7 +102,7 @@ public sealed partial class BackupViewModel(
 
     public Task BrowseImportSourceAsync(bool csv) => RunAsync(async version =>
     {
-        var path = await filePicker.PickOpenPathAsync();
+        var path = await filePicker.PickImportPathAsync(csv);
         EnsureCurrent(version);
         if (path is not null) SetImportSource(csv, path);
     });
@@ -122,6 +122,22 @@ public sealed partial class BackupViewModel(
     {
         IsStatusOpen = false;
         Summary = string.Empty;
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (csv ? extension != ".csv" : extension is not (".yoursafe" or ".json"))
+        {
+            if (csv)
+            {
+                csvImportSource = CsvImportFileName = SelectedCsvPath = string.Empty;
+                CanImportCsv = false;
+            }
+            else
+            {
+                backupImportSource = BackupImportFileName = SelectedBackupPath = BackupPassword = string.Empty;
+                CanImportBackup = false;
+            }
+            ShowStatus(csv ? "Choose a .csv file." : "Choose a .yoursafe file or an older encrypted .json backup.");
+            return;
+        }
         if (csv)
         {
             csvImportSource = path;
@@ -146,7 +162,7 @@ public sealed partial class BackupViewModel(
         if (requestPassword is null && !ValidateBackupPassword()) return;
         await RunAsync(async version =>
         {
-            var path = backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickOpenPathAsync();
+            var path = backupImportSource.Length > 0 ? backupImportSource : await filePicker.PickImportPathAsync(csv: false);
             EnsureCurrent(version);
             if (path is null) return;
             if (requestPassword is not null) SetImportSource(csv: false, path);
@@ -191,7 +207,7 @@ public sealed partial class BackupViewModel(
     {
         await RunAsync(async version =>
         {
-            var path = csvImportSource.Length > 0 ? csvImportSource : await filePicker.PickOpenPathAsync();
+            var path = csvImportSource.Length > 0 ? csvImportSource : await filePicker.PickImportPathAsync(csv: true);
             EnsureCurrent(version);
             if (path is null) return;
             CsvImportFileName = Path.GetFileName(path);

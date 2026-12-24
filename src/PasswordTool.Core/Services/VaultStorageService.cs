@@ -419,6 +419,9 @@ public sealed class VaultStorageService
         }
     }
 
+    internal string HelloPath => Path.Combine(AppDirectory, ".hello");
+    internal void SaveHello(string contents) => WriteProtectedText(HelloPath, contents);
+
     internal void SavePasskeys(string contents) => WriteProtectedText(Path.Combine(AppDirectory, ".passkeys"), contents);
 
     private static void WriteProtectedText(string path, string contents, bool createOnly = false)

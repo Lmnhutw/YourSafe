@@ -601,7 +601,7 @@ public sealed partial class VaultService : IDisposable
 
     private void OpenAuthenticatedVault(AppConfig config, byte[] key, string secret, UnlockMethod method, bool newLogin)
     {
-        if (newLogin) DisableHello();
+        if (newLogin) ClearSessionHello();
         var payload = storageService.LoadVaultPayload();
         var data = config.Version >= 3
             ? encryptionService.DecryptObject<VaultData>(payload, key, MasterPasswordService.VaultContext)
@@ -1532,7 +1532,7 @@ public sealed partial class VaultService : IDisposable
         LockVault();
         signInSessionExpiresAt = null;
         sessionIdentity = null;
-        DisableHello();
+        ClearSessionHello();
     }
 
     public void LockVault()

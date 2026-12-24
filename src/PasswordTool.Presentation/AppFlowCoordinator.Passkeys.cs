@@ -55,9 +55,11 @@ public sealed partial class AppFlowCoordinator
         finally { Interlocked.CompareExchange(ref keyPrompt, null, prompt); }
     }
 
-    public Task AddPasskeyAsync(string name, bool external, bool replaceOtp, string password, string otp,
-        CancellationToken cancellationToken) =>
-        WithKeyPromptAsync(async (provider, token) =>
+    public async Task<Guid> AddPasskeyAsync(string name, bool external, bool replaceOtp, string password, string otp,
+        CancellationToken cancellationToken)
+    {
+        var id = Guid.Empty;
+        await WithKeyPromptAsync(async (provider, token) =>
         {
             var version = LifecycleVersion;
             var attempt = await operations.RunAsync(() =>
@@ -77,8 +79,11 @@ public sealed partial class AppFlowCoordinator
             {
                 if (!IsCurrentNormalUnlock(version)) throw new OperationCanceledException();
                 vaultService.RegisterKey(provider, attempt, entry, proof, result, token);
+                id = entry.Id;
             }, token).ConfigureAwait(false);
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+        return id;
+    }
 
     public Task ChangePasskeyAsync(Guid id, PasskeyChange change, string name, string password, string otp,
         CancellationToken cancellationToken) =>

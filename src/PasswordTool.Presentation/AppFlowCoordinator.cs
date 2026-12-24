@@ -82,6 +82,7 @@ public sealed partial class AppFlowCoordinator
         IWindowsHelloProvider? helloProvider = null)
     {
         this.helloProvider = helloProvider;
+        if (helloProvider is IDeviceHelloProvider { SupportsPersistence: true } device) vaultService.AttachHello(device);
         this.vaultService = vaultService;
         this.operations = operations;
         this.totpService = totpService;
@@ -423,9 +424,12 @@ public sealed partial class AppFlowCoordinator
         RevokeAccessAsync(keepTable: true, logout: false);
 
     public Task LogoutAsync(CancellationToken cancellationToken = default) =>
+        RevokeAccessAsync(keepTable: false, logout: true, revokeHello: true);
+
+    public Task EndSessionAsync() =>
         RevokeAccessAsync(keepTable: false, logout: true);
 
-    private async Task RevokeAccessAsync(bool keepTable, bool logout)
+    private async Task RevokeAccessAsync(bool keepTable, bool logout, bool revokeHello = false)
     {
         Interlocked.Increment(ref locksInProgress);
         try
@@ -447,6 +451,7 @@ public sealed partial class AppFlowCoordinator
                 {
                     if (logout || !vaultService.IsSignInSessionActive) vaultService.ClearSession();
                     else vaultService.LockVault();
+                    if (revokeHello) vaultService.DisableHello();
                     // A running operation may have repopulated metadata before releasing the gate.
                     if (!keepTable || !vaultService.IsSignInSessionActive) ClearTableCache();
                 }, CancellationToken.None).ConfigureAwait(false);
@@ -904,6 +909,9 @@ public sealed partial class AppFlowCoordinator
 
     internal Task<(VaultSecurityReport Report, ProtectionStatus Protection)> GetSecurityCenterAsync() =>
         RunVaultAsync(() => (vaultService.GetSecurityReport(string.Empty), ReadProtectionSummary()), CancellationToken.None);
+
+    internal Task<ProtectionStatus> GetProtectionAsync() =>
+        RunVaultAsync(ReadProtectionSummary, CancellationToken.None);
 
     private ProtectionStatus ReadProtectionSummary()
     {

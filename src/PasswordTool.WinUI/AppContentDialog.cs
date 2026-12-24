@@ -17,6 +17,7 @@ internal sealed class AppContentDialog : ContentDialog
     private readonly AuthenticationDialogLayout? authenticationLayout;
 
     public bool CompactFooter { get; init; }
+    public bool KeyRegistration { get; init; }
     public bool CenterTitle { get; init; }
 
     public AppContentDialog() { }
@@ -87,6 +88,12 @@ internal sealed class AppContentDialog : ContentDialog
             || GetTemplateChild("CommandSpace") is not Grid commands) return;
 
         // Reverse the native footer without mirroring button text or changing dialog results.
+        if (KeyRegistration)
+        {
+            commands.HorizontalAlignment = HorizontalAlignment.Right;
+            commands.Width = 228;
+            commands.Padding = new Thickness(16, 14, 24, 14);
+        }
         commands.FlowDirection = FlowDirection.RightToLeft;
         foreach (var button in commands.Children.OfType<Button>())
         {

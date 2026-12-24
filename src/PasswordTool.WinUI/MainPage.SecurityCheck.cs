@@ -13,11 +13,10 @@ public sealed partial class MainPage
         VaultSecurityFindingType.MissingAuthenticator, VaultSecurityFindingType.OldPassword
     ];
 
+    public static Visibility AuditInitial(bool showResults, bool busy) => BoolToVisibility(!showResults && !busy);
+
     public static Visibility AuditShowMessage(string message, bool isBusy) =>
         BoolToVisibility(!isBusy && message.Length > 0);
-
-    public static Visibility AuditShowResultsFooter(string message, bool isBusy) =>
-        BoolToVisibility(isBusy || message.Length == 0);
 
     public static string AuditAccountDetail(string username, string domain) =>
         string.IsNullOrWhiteSpace(username) ? domain : username;
@@ -51,14 +50,21 @@ public sealed partial class MainPage
     public static string AuditFindingAction(VaultSecurityFindingType type) => type switch
     {
         VaultSecurityFindingType.MissingAuthenticator => "Add 2FA key",
-        VaultSecurityFindingType.ReusedPassword => "Resolve",
         _ => "Edit password"
     };
 
-    private void SecurityCheckPage_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void AuditLayout_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        // Leave room for the results list and its actions on short windows.
-        AuditOverview.MaxHeight = Math.Max(160, e.NewSize.Height - 200);
+        if (AuditBody == null || AuditActions == null || SecurityCheckPage.ActualHeight <= 0) return;
+        // Bound the virtualized list. On short windows the page scrolls to the full card.
+        var page = SecurityCheckPage.Padding;
+        var inset = HealthCard.Padding;
+        var stroke = HealthCard.BorderThickness;
+        var available = SecurityCheckPage.ActualHeight - page.Top - page.Bottom
+            - AuditIntro.ActualHeight - AuditSections.Spacing
+            - inset.Top - inset.Bottom - stroke.Top - stroke.Bottom
+            - HealthOverview.ActualHeight - AuditActions.ActualHeight;
+        AuditBody.Height = Math.Max(160, Math.Floor(available));
     }
 
     private void AuditMetrics_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -80,10 +86,11 @@ public sealed partial class MainPage
     private void AuditToolbar_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is not Grid grid || e.NewSize.Width <= 0) return;
-        var compact = e.NewSize.Width < 820;
+        var compact = e.NewSize.Width < 922;
+        AuditFilter.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         grid.RowSpacing = compact ? 8 : 0;
         grid.ColumnSpacing = compact ? 0 : 14;
-        grid.ColumnDefinitions[0].Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(220);
+        grid.ColumnDefinitions[0].Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(300);
         grid.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         Grid.SetRow(AuditFilter, compact ? 1 : 0);
         Grid.SetColumn(AuditFilter, compact ? 0 : 1);
@@ -104,7 +111,21 @@ public sealed partial class MainPage
     private void RestoreAuditFilter() =>
         AuditFilter.SelectedItem = AuditFilter.Items[Array.IndexOf(AuditFilterTypes, ViewModel.SecurityCheck.SelectedType)];
 
-    private async void RunSecurityCheckButton_Click(object sender, RoutedEventArgs e) => await ViewModel.SecurityCheck.RunAsync();
+    private async void RunSecurityCheckButton_Click(object sender, RoutedEventArgs e) => await RunAuditAsync();
+
+    private async Task RunAuditAsync()
+    {
+        await ViewModel.SecurityCheck.RunAsync();
+        if (ViewModel.SecurityCheck.ShowResults) AuditPreview.SelectedItem = AuditAfter;
+    }
+
+    private async void AuditPreview_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (sender.Visibility != Visibility.Visible || sender.SelectedItem == null) return;
+        ViewModel.SecurityCheck.PreviewInitial = sender.SelectedItem == AuditBefore;
+        if (sender.SelectedItem == AuditAfter && ViewModel.SecurityCheck.Report == null)
+            await RunAuditAsync();
+    }
 
     private void ReviewReusedPasswords_Click(object sender, RoutedEventArgs e)
     {

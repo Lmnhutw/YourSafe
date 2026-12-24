@@ -31,6 +31,8 @@ public interface IUserDialogService
 public interface IFilePickerService
 {
     Task<string?> PickOpenPathAsync(CancellationToken cancellationToken = default);
+    Task<string?> PickImportPathAsync(bool csv, CancellationToken cancellationToken = default) =>
+        PickOpenPathAsync(cancellationToken);
     Task<string?> PickSavePathAsync(string suggestedFileName, CancellationToken cancellationToken = default);
 }
 

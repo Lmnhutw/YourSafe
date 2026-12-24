@@ -5,11 +5,17 @@ namespace PasswordTool_WinUI;
 
 internal sealed class WinAppFilePickerService : IFilePickerService
 {
-    public async Task<string?> PickOpenPathAsync(CancellationToken cancellationToken = default)
+    public Task<string?> PickOpenPathAsync(CancellationToken cancellationToken = default) =>
+        OpenAsync(["*"], cancellationToken);
+
+    public Task<string?> PickImportPathAsync(bool csv, CancellationToken cancellationToken = default) =>
+        OpenAsync(csv ? [".csv"] : [".yoursafe", ".json"], cancellationToken);
+
+    private static async Task<string?> OpenAsync(string[] extensions, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var picker = new FileOpenPicker(App.Window.AppWindow.Id);
-        picker.FileTypeFilter.Add("*");
+        foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
         var result = await picker.PickSingleFileAsync();
         cancellationToken.ThrowIfCancellationRequested();
         return result?.Path;
@@ -25,7 +31,10 @@ internal sealed class WinAppFilePickerService : IFilePickerService
             SuggestedFileName = suggestedFileName
         };
         var extension = Path.GetExtension(suggestedFileName);
-        picker.FileTypeChoices.Add("YourSafe data", [string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase) ? ".csv" : ".yoursafe"]);
+        if (string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase))
+            picker.FileTypeChoices.Add("CSV logins", [".csv"]);
+        else
+            picker.FileTypeChoices.Add("YourSafe encrypted backup", [".yoursafe"]);
         var result = await picker.PickSaveFileAsync();
         cancellationToken.ThrowIfCancellationRequested();
         return result?.Path;

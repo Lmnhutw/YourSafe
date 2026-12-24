@@ -1269,7 +1269,14 @@ public sealed partial class MainPage : Page
         HashToolPage.Visibility = route == AppRoute.HashTool ? Visibility.Visible : Visibility.Collapsed;
         BackupPage.Visibility = route == AppRoute.Backup ? Visibility.Visible : Visibility.Collapsed;
         SecurityCheckPage.Visibility = route == AppRoute.SecurityCheck ? Visibility.Visible : Visibility.Collapsed;
-        if (route == AppRoute.SecurityCheck) RestoreAuditFilter();
+        if (route == AppRoute.SecurityCheck)
+        {
+            RestoreAuditFilter();
+            _ = ViewModel.SecurityCheck.RefreshProtectionAsync();
+#if DEBUG
+            AuditPreview.Visibility = BoolToVisibility(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PASSWORDTOOL_UI_TEST_DIRECTORY")));
+#endif
+        }
         SettingsPage.Visibility = route == AppRoute.Settings ? Visibility.Visible : Visibility.Collapsed;
         if (returningFromEditor)
             DispatcherQueue.TryEnqueue(RestoreCredentialFocus);

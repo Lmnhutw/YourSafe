@@ -8,8 +8,64 @@ using PasswordTool.Core.Services;
 namespace PasswordTool.Presentation;
 
 [SupportedOSPlatform("windows")]
-public sealed class WindowsHelloProvider : IWindowsHelloProvider
+public sealed class WindowsHelloProvider : IDeviceHelloProvider
 {
+    public Func<string, string>? Seal { get; init; }
+    public Func<string, string>? Restore { get; init; }
+    public bool SupportsPersistence => Seal != null && Restore != null;
+    public string Protect(string value) => Seal!(value);
+    public string Unprotect(string value) => Restore!(value);
+
+    private static string Name(Guid id)
+    {
+        using var user = WindowsIdentity.GetCurrent();
+        var sid = user.User?.Value ?? throw new CryptographicException();
+        return $"{sid}//YourSafe/Device/{id:N}";
+    }
+
+    public HelloDescriptor CreateDevice(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var id = Guid.NewGuid();
+        using var tpm = CngKey.Create(CngAlgorithm.Rsa, $"YourSafe.Device.{id:N}", Parameters(Platform));
+        try
+        {
+            VerifyPlatformKey(tpm);
+            var parameters = Parameters(Passport);
+            parameters.Parameters.Add(Property(CacheType, MandatoryGesture));
+            using var passport = CngKey.Create(CngAlgorithm.Rsa, Name(id), parameters);
+            ValidatePassport(passport);
+            token.ThrowIfCancellationRequested();
+            return new(id, WrapRandomShare(tpm), WrapRandomShare(passport));
+        }
+        catch { RemoveDevice(id); throw; }
+    }
+
+    public byte[] UnsealDevice(HelloDescriptor descriptor, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var tpm = CngKey.Open($"YourSafe.Device.{descriptor.Id:N}", Platform, CngKeyOpenOptions.Silent);
+        VerifyPlatformKey(tpm);
+        var name = Name(descriptor.Id);
+        using var passport = CngKey.Open(name, Passport, CngKeyOpenOptions.Silent);
+        ValidatePassport(passport);
+        using var session = new Session(tpm, passport, name, descriptor.PlatformShare, descriptor.PassportShare, true);
+        return session.Unseal(token);
+    }
+
+    public void RemoveDevice(Guid id)
+    {
+        foreach (var (name, provider) in new[] { ($"YourSafe.Device.{id:N}", Platform), (Name(id), Passport) })
+        {
+            try
+            {
+                using var key = CngKey.Open(name, provider, CngKeyOpenOptions.Silent);
+                key.Delete();
+            }
+            catch (CryptographicException) { System.Diagnostics.Trace.TraceWarning("YourSafe could not remove a device key."); }
+        }
+    }
+
     private static readonly CngProvider Passport = new("Microsoft Passport Key Storage Provider");
     private static readonly CngProvider Platform = new("Microsoft Platform Crypto Provider");
     private const string CacheType = "NgcCacheType";
@@ -88,7 +144,7 @@ public sealed class WindowsHelloProvider : IWindowsHelloProvider
         finally { CryptographicOperations.ZeroMemory(share); }
     }
 
-    private sealed class Session(CngKey tpm, CngKey hello, string name, byte[] platformShare, byte[] passportShare)
+    private sealed class Session(CngKey tpm, CngKey hello, string name, byte[] platformShare, byte[] passportShare, bool borrowed = false)
         : IWindowsHelloSession
     {
         private int disposed;
@@ -131,6 +187,7 @@ public sealed class WindowsHelloProvider : IWindowsHelloProvider
         public void Dispose()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+            if (borrowed) return;
             tpm.Dispose();
             DeletePassport(hello);
         }

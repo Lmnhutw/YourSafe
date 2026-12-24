@@ -18,7 +18,7 @@ public sealed partial class SecurityCheckViewModel(
     [NotifyPropertyChangedFor(nameof(LastCheck), nameof(ScoreText), nameof(ScorePercent), nameof(ScoreStatus), nameof(ScoreDetail),
         nameof(HasPasswordRisk), nameof(HasPassingScore), nameof(HasReusedPasswords), nameof(ReusedCount), nameof(WeakCount),
         nameof(MissingCount), nameof(PassingCount), nameof(ReuseSummary), nameof(AllFilter), nameof(ReusedFilter),
-        nameof(WeakFilter), nameof(MissingFilter), nameof(OldFilter))]
+        nameof(WeakFilter), nameof(MissingFilter), nameof(OldFilter), nameof(ShowResults))]
     public partial VaultSecurityReport? Report { get; private set; }
     [ObservableProperty] public partial ProtectionStatus Protection { get; private set; } = ProtectionStatus.Empty;
     [ObservableProperty] public partial IReadOnlyList<VaultSecurityFinding> VisibleFindings { get; private set; } = [];
@@ -45,7 +45,11 @@ public sealed partial class SecurityCheckViewModel(
         : "Checks for weak, reused and old passwords";
     public string ScoreStatus => Report is null ? "Awaiting check" : !HasPasswordScore ? "No passwords to check"
         : HasPasswordRisk ? "Needs attention" : "Passed password checks";
-    public string LastCheck => Report is null ? "Last check · Not run yet" : $"Last check · {Report.CheckedAt.ToLocalTime():g}";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowResults), nameof(LastCheck))]
+    public partial bool PreviewInitial { get; set; }
+    public bool ShowResults => Report != null && !PreviewInitial;
+    public string LastCheck => Report is null || PreviewInitial ? "Last check · Not run yet" : $"Last check · {Report.CheckedAt.ToLocalTime():g}";
     public string ReusedCount => MetricCount(VaultSecurityFindingType.ReusedPassword);
     public string WeakCount => MetricCount(VaultSecurityFindingType.WeakPassword);
     public string MissingCount => MetricCount(VaultSecurityFindingType.MissingAuthenticator);
@@ -71,6 +75,23 @@ public sealed partial class SecurityCheckViewModel(
     partial void OnSelectedTypeChanged(VaultSecurityFindingType? value) => RefreshVisibleFindings();
     partial void OnReportChanged(VaultSecurityReport? value) => RefreshVisibleFindings();
 
+    public async Task RefreshProtectionAsync()
+    {
+        var version = flow.LifecycleVersion;
+        try
+        {
+            var status = await flow.GetProtectionAsync();
+            if (flow.IsCurrentUnlock(version)) Protection = status;
+        }
+        catch (Exception exception)
+        {
+            if (!flow.IsCurrentUnlock(version) || exception is OperationCanceledException) return;
+            Protection = ProtectionStatus.Empty;
+            ErrorMessage = errorMapper.Map(exception);
+            IsErrorOpen = true;
+        }
+    }
+
     public async Task RunAsync()
     {
         if (IsBusy) return;
@@ -83,6 +104,7 @@ public sealed partial class SecurityCheckViewModel(
             if (!flow.IsCurrentUnlock(version)) return;
             Protection = protection;
             Report = report;
+            PreviewInitial = false;
         }
         catch (Exception exception)
         {
@@ -126,6 +148,7 @@ public sealed partial class SecurityCheckViewModel(
     public void Clear()
     {
         Report = null;
+        PreviewInitial = false;
         Protection = ProtectionStatus.Empty;
         SearchQuery = string.Empty;
         SelectedType = null;

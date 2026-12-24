@@ -97,15 +97,17 @@ public sealed partial class ShellViewModel : ObservableObject
         return IsCurrentNormalUnlock(version);
     }
 
-    public async Task<bool> UnlockWithHelloAsync(CancellationToken token = default)
+    public async Task<bool> UnlockWithHelloAsync(CancellationToken token = default, string otp = "")
     {
         if (submittedUnlock is not null) return false;
-        var unlocking = flow.UnlockWithHelloAsync(token);
+        var fresh = !IsSignedIn;
+        var unlocking = flow.UnlockWithHelloAsync(token, otp);
         var version = LifecycleVersion;
         if (!await unlocking || !IsCurrentNormalUnlock(version)) return false;
         FlowState = flow.FlowState;
         ClearAuthenticationStatus();
-        await Vault.RefreshAsync(token);
+        if (fresh) await CompleteUnlockAsync(new VaultUnlockResult(VaultUnlockStatus.Unlocked));
+        else await Vault.RefreshAsync(token);
         return IsCurrentNormalUnlock(version);
     }
 
@@ -437,11 +439,11 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private Task LockAsync() => LockWorkspaceAsync(logout: false);
 
-    private async Task LockWorkspaceAsync(bool logout)
+    private async Task LockWorkspaceAsync(bool logout, bool explicitLogout = false)
     {
         var discardFreshSignIn = submittedUnlock is { PreserveSignIn: false };
         submittedUnlock = null;
-        var locking = logout || discardFreshSignIn ? flow.LogoutAsync() : flow.LockAsync();
+        var locking = explicitLogout ? flow.LogoutAsync() : logout || discardFreshSignIn ? flow.EndSessionAsync() : flow.LockAsync();
         var version = LifecycleVersion;
         var clearing = ClearClipboardOnLockAsync();
         FlowState = AppFlowState.Unlock;
@@ -481,7 +483,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public async Task LockTableAsync(bool preserveCurrentRoute = false)
     {
-        if (!IsSignedIn || submittedUnlock is { PreserveSignIn: false }) { await LogoutAsync(); return; }
+        if (!IsSignedIn || submittedUnlock is { PreserveSignIn: false }) { await LockWorkspaceAsync(logout: true); return; }
         var locking = flow.LockTableAsync();
         var version = LifecycleVersion;
         var clearing = ClearClipboardOnLockAsync();
@@ -495,7 +497,7 @@ public sealed partial class ShellViewModel : ObservableObject
         FlowState = flow.FlowState;
         await Task.WhenAll(locking, clearing);
         if (version != LifecycleVersion) return;
-        if (!IsSignedIn) { await LogoutAsync(); return; }
+        if (!IsSignedIn) { await LockWorkspaceAsync(logout: true); return; }
         FlowState = flow.FlowState;
         OnPropertyChanged(nameof(IsTableLocked));
     }
@@ -513,7 +515,7 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task LogoutAsync() => LockWorkspaceAsync(logout: true);
+    private Task LogoutAsync() => LockWorkspaceAsync(logout: true, explicitLogout: true);
 
     public void Navigate(AppRoute route)
     {
@@ -530,7 +532,7 @@ public sealed partial class ShellViewModel : ObservableObject
         beginningAddItem = true;
         try
         {
-            if (!IsSignedIn) { await LogoutAsync(); return false; }
+            if (!IsSignedIn) { await LockWorkspaceAsync(logout: true); return false; }
             if (!IsTableLocked && !IsVaultSessionActive)
             {
                 var locking = LockTableAsync(preserveCurrentRoute: true);
@@ -540,7 +542,7 @@ public sealed partial class ShellViewModel : ObservableObject
             }
             if (IsTableLocked && !await UnlockTableAsync())
             {
-                if (!IsSignedIn) await LogoutAsync();
+                if (!IsSignedIn) await LockWorkspaceAsync(logout: true);
                 return false;
             }
             if (!IsCurrentNormalUnlock(LifecycleVersion)) return false;

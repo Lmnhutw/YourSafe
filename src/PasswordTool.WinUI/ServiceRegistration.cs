@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using PasswordTool.Core.Abstractions;
 using PasswordTool.Core.Inspection;
@@ -40,7 +42,17 @@ internal static class ServiceRegistration
         services.AddSingleton<ISystemLockMonitor, SystemLockMonitor>();
         services.AddSingleton<PasswordGeneratorDialogService>();
 #if DEBUG || YOURSAFE_HELLO_VERIFIED
+#if DEBUG || YOURSAFE_PERSISTENT_HELLO_VERIFIED
+        services.AddSingleton<IWindowsHelloProvider>(new WindowsHelloProvider
+        {
+            Seal = value => Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value),
+                "YourSafe/Hello/v1"u8.ToArray(), DataProtectionScope.CurrentUser)),
+            Restore = value => Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(value),
+                "YourSafe/Hello/v1"u8.ToArray(), DataProtectionScope.CurrentUser))
+        });
+#else
         services.AddSingleton<IWindowsHelloProvider, WindowsHelloProvider>();
+#endif
 #endif
         services.AddSingleton<AppFlowCoordinator>();
         services.AddSingleton<VaultWorkspaceViewModel>();
