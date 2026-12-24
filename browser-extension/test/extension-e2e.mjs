@@ -71,16 +71,28 @@ const executablePath = process.env.YOURSAFE_BROWSER_EXECUTABLE;
 const secondExecutablePath = process.env.YOURSAFE_SECOND_BROWSER_EXECUTABLE;
 const packagePath = process.env.YOURSAFE_PLAYWRIGHT_PACKAGE;
 const appPid = Number(process.env.YOURSAFE_APP_PID);
+const selectedCases = (process.env.YOURSAFE_E2E_CASE_PREFIX ?? '').split(',').filter(Boolean);
+if (!selectedCases.length) selectedCases.push(...defaultCasePrefixes);
+const selected = [];
+await runCases(async id => {
+  if (selectedCases.some(prefix => id.startsWith(prefix))) selected.push(id);
+}, true);
+if (process.argv.includes('--list')) {
+  console.log(JSON.stringify(selected));
+  process.exit(0);
+}
+assert(selected.length && selectedCases.every(prefix => selected.some(id => id.startsWith(prefix))), 'Unknown case selection');
+assert(!selected.some(id => id.startsWith('E11')) || selected.length === 1, 'E11 requires a separate fixture');
 assert(testDirectory && executablePath && packagePath && Number.isSafeInteger(appPid) && appPid > 0,
   'Set YOURSAFE_E2E_DIRECTORY, YOURSAFE_BROWSER_EXECUTABLE, YOURSAFE_PLAYWRIGHT_PACKAGE and YOURSAFE_APP_PID.');
 const controlScript = resolve(process.env.YOURSAFE_E2E_CONTROL_SCRIPT ?? '../scripts/AutofillTestControl.ps1');
 const port = Number(process.env.YOURSAFE_E2E_PORT ?? '49173');
 assert(Number.isInteger(port) && port >= 1024 && port <= 65535, 'Invalid fixture port');
 const root = resolve(testDirectory);
-const evidence = join(root, `extension-e2e-results-${randomUUID()}`);
-const selectedCases = (process.env.YOURSAFE_E2E_CASE_PREFIX ?? '').split(',').filter(Boolean);
-if (!selectedCases.length) selectedCases.push(...defaultCasePrefixes);
-const expiryOnly = selectedCases.length > 0 && selectedCases.every(prefix => prefix.startsWith('E11'));
+const runId = process.env.YOURSAFE_CAMPAIGN_RUN ?? randomUUID();
+assert.match(runId, /^[a-f0-9-]{36}$/);
+const evidence = join(root, `extension-e2e-results-${runId}`);
+const expiryOnly = selected[0].startsWith('E11');
 const profile = join(root, `extension-e2e-profile-${randomUUID()}`);
 await mkdir(evidence, { recursive: true });
 await mkdir(profile, { recursive: true });
@@ -145,7 +157,8 @@ function safeFailure(error) {
 }
 async function writeEvidence() {
   const status = evidenceStatus(results, campaignComplete, campaignError);
-  await writeFile(join(evidence, 'results.json'), JSON.stringify({ status, browser: version, secondaryBrowserVersion, sourceHashes, campaignError, results }, null, 2));
+  const notRun = selected.filter(id => !results.some(row => row.id === id));
+  await writeFile(join(evidence, 'results.json'), JSON.stringify({ status, selected, notRun, browser: version, secondaryBrowserVersion, sourceHashes, campaignError, results }, null, 2));
 }
 async function record(id, operation) {
   if (selectedCases.length && !selectedCases.some(prefix => id.startsWith(prefix))) return;
@@ -161,7 +174,7 @@ async function record(id, operation) {
     console.log(`PASS ${id}`);
   } catch (error) {
     const message = safeFailure(error);
-    if (message.includes('Clipboard unavailable (Windows error 5, open holder PID 0)')) {
+    if (!id.endsWith('-cleanup') && message.includes('Clipboard unavailable (Windows error 5, open holder PID 0)')) {
       clipboardDenied = message;
       results.push({ id, status: 'blocked', layer: 'installed-extension-nativehost-winui', error: message });
       console.log(`BLOCKED ${id}: the test process cannot access the Windows clipboard.`);
@@ -315,6 +328,25 @@ try {
   assert.equal(installed.id, extensionId, 'Wrong development extension identity');
   page = context.pages()[0] ?? await context.newPage();
   await load();
+  await runCases(record, false);
+  assert(results.length > 0, 'No E2E case matched the requested prefix');
+  campaignComplete = true;
+  if (results.some(result => result.status === 'blocked')) process.exitCode = 2;
+} catch (error) {
+  campaignError = safeFailure(error);
+  if (!results.some(result => result.status === 'failed')) {
+    results.push({ id: `campaign-after-${caseId}`, status: 'failed', layer: 'campaign-control', error: campaignError });
+  }
+  console.error(`FAIL CAMPAIGN: ${campaignError}`);
+  process.exitCode = 1;
+} finally {
+  const cleanup = await Promise.allSettled([context?.close(), server.listening ? new Promise(closed => server.close(closed)) : undefined,
+    relaunchedPid && desktop('closeDesktop', 20000, relaunchedPid)]);
+  for (const outcome of cleanup) if (outcome.status === 'rejected') { campaignError ??= safeFailure(outcome.reason); process.exitCode = 1; }
+  await writeEvidence();
+}
+
+async function runCases(record, planning) {
   await record('E01-integration-off', async () => {
     await desktop('minimizeDesktop');
     await page.bringToFront();
@@ -344,7 +376,7 @@ try {
     await emptyPassword();
     await desktop('unlock');
   });
-  await desktop('enable');
+  if (!planning) await desktop('enable');
   await record('E02-desktop-locked', async () => {
     await desktop('lock');
     await page.bringToFront();
@@ -510,7 +542,7 @@ try {
     await desktop('assertNoApproval');
   });
   // The following automated burst must respect the desktop's real 30/minute admission window.
-  if (['E07', 'E08', 'E09'].some(section => sectionSelected(section, selectedCases))) {
+  if (!planning && results.length && ['E07', 'E08', 'E09'].some(section => sectionSelected(section, selectedCases))) {
     console.log('PACE: waiting for the protected-request window before target and form cases.');
     await new Promise(done => setTimeout(done, 61000));
   }
@@ -597,7 +629,7 @@ try {
       await desktop(action === 'lock' ? 'unlock' : 'enable');
     });
   }
-  if (sectionSelected('E08', selectedCases)) {
+  if (!planning && results.length && sectionSelected('E08', selectedCases)) {
     console.log('PACE: waiting for the protected-request window before credential edits.');
     await new Promise(done => setTimeout(done, 61000));
   }
@@ -627,8 +659,10 @@ try {
     await emptyPassword();
     assert.doesNotMatch(await popup.locator('#status').innerText(), /^Login details filled/);
     await popup.close();
-    await desktop('restoreDeleted');
   });
+  if (!planning && results.at(-1)?.id === 'E08-delete-cancels-queued-desktop-approval') {
+    await record('E08-delete-cancels-queued-desktop-approval-cleanup', () => desktop('restoreDeleted', 60000));
+  }
   for (const mode of ['unsafe-image', 'external-image', 'mutate-image']) {
     await record(`E09-${mode}`, async () => {
       await load(mode);
@@ -639,7 +673,7 @@ try {
       await emptyPassword();
     });
   }
-  if (sectionSelected('E10', selectedCases)) {
+  if (!planning && sectionSelected('E10', selectedCases)) {
     await desktop('signIn', 60000);
     await desktop('lock');
     await desktop('unlock'); // Refresh the vault deadline before this independently paced section.
@@ -698,12 +732,13 @@ try {
     await page.bringToFront();
     await emptyPassword();
     const popup = await openPopup();
-    assert.match(await popup.locator('#status').innerText(), /locked|Unlock Vault/i);
+    assert.equal(await popup.locator('#status').getAttribute('data-state'), 'locked');
+    assert.equal(await popup.locator('.account').count(), 0);
     assert.equal(await popup.locator('#totp-code').innerText(), '');
     await popup.close();
     await desktop('unlock');
   });
-  if (sectionSelected('E12', selectedCases)) {
+  if (!planning && sectionSelected('E12', selectedCases)) {
     await desktop('signIn', 60000);
     await desktop('lock');
     await desktop('unlock');
@@ -764,19 +799,4 @@ try {
     await emptyPassword();
     await reopened.close();
   });
-  assert(results.length > 0, 'No E2E case matched the requested prefix');
-  campaignComplete = true;
-  if (results.some(result => result.status === 'blocked')) process.exitCode = 2;
-} catch (error) {
-  campaignError = safeFailure(error);
-  if (!results.some(result => result.status === 'failed')) {
-    results.push({ id: `campaign-after-${caseId}`, status: 'failed', layer: 'campaign-control', error: campaignError });
-  }
-  console.error(`FAIL CAMPAIGN: ${campaignError}`);
-  process.exitCode = 1;
-} finally {
-  const cleanup = await Promise.allSettled([context?.close(), server.listening ? new Promise(closed => server.close(closed)) : undefined,
-    relaunchedPid && desktop('closeDesktop', 20000, relaunchedPid)]);
-  for (const outcome of cleanup) if (outcome.status === 'rejected') { campaignError ??= safeFailure(outcome.reason); process.exitCode = 1; }
-  await writeEvidence();
 }

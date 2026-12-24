@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/run.mjs",
     "test:browser:build": "esbuild test/browser-smoke.ts --bundle --outfile=dist/test/browser-smoke.js",
-    "test:e2e:self-check": "node test/extension-e2e.mjs --self-check",
+    "test:e2e:self-check": "node test/extension-e2e.mjs --self-check && node test/campaign.mjs --self-check",
+    "test:campaign": "node test/campaign.mjs",
     "test:e2e": "node test/extension-e2e.mjs"
   },
   "devDependencies": {

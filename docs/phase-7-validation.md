@@ -2,7 +2,13 @@
 
 Ngày 22/12/2026, chủ dự án xác nhận hoàn tất kiểm thử 7A–7G. Bảng dưới giữ nguyên phạm vi bằng chứng tại thời điểm lập báo cáo. Các bước thủ công được giữ để tham khảo khi kiểm thử lại.
 
-Lượt chạy .NET ngày 22/12 ghi nhận Core 342 đạt, Presentation 255 đạt, 2 bỏ qua (Hello và TPM), không có lỗi. Log Chrome trước đó ghi nhận E04 đạt khi chạy lại và E08 timeout tại bước khôi phục mục thử trong Trash. Không có log chạy lại E08 thành công trong phiên này.
+Lượt chạy .NET ngày 22/12 ghi nhận Core 342 đạt, Presentation 255 đạt, 2 bỏ qua (Hello và TPM), không có lỗi.
+
+### Kiểm tra bổ sung trên Chrome và WinUI Debug
+
+- Chrome thật với extension dev, NativeHost và vault giả đã qua các nhóm E01–E12 và E14 theo từng đợt. Không chạy ca hai trình duyệt khác nhau. E04 kiểm tra trạng thái hết hạn khi mở lại popup. E08 đã qua khi khôi phục bằng nút Restore của đúng dòng trong Trash. E11 xác nhận hết phiên một phút hủy yêu cầu, mật khẩu vẫn trống, popup khóa và không hiện tài khoản hay OTP. E14 đã qua khi mở lại desktop thử trong lúc bản cài đặt đang chạy. Thay đổi xử lý tiến trình chỉ áp dụng cho Debug có thư mục UI test.
+- Đợt E11 cuối xác nhận đăng ký dev Chrome, manifest và các biến môi trường được khôi phục. Các đợt dùng profile riêng. Kết quả tổng hợp gồm những ca đã chạy lại sau khi sửa, không phải một lần chạy liên tục.
+- `pwsh -File scripts/Test-Phase7Desktop.ps1 -Scenario Editor` đạt 5/5. Hết hạn xóa bản nháp có và không có TOTP. Hủy mở khóa hoặc nhập sai không phục hồi bản nháp. Hết hạn khi đang xác nhận Settings đóng hộp thoại và giữ nguyên hash cấu hình. UI Automation không đọc được nội dung PasswordBox hoặc bộ nhớ managed.
 
 Đối chiếu [kế hoạch Phase 7](phase-7-security-review.md) với workspace hiện tại. Chưa phê duyệt phát hành. Giữ riêng hai cờ Hello và TPM theo [ma trận phần cứng](phase-6-validation.md).
 
@@ -12,7 +18,7 @@ Lượt chạy .NET ngày 22/12 ghi nhận Core 342 đạt, Presentation 255 đ�
 | 7B | Thử thiết bị giả và lỗi phiên Hello. | Hai mẫu TPM, máy thiếu TPM, khởi động lại, sleep, đổi người dùng và mất khóa trên máy thử. |
 | 7C | CSV tạo file riêng cho người dùng Windows. Thử hủy giữa các dòng, đích đã tồn tại và thoát tiến trình ngay sau flush. | Thử đầy đĩa, mất điện và thư mục đồng bộ. Kiểm tra canary trên editor, clipboard thật và log. |
 | 7D | Đọc v1 và v2. Khôi phục nhóm rỗng, màu, thứ tự, liên kết, Trash, lịch sử, TOTP và recovery codes. Từ chối đổi version, liên kết sai, backup hoặc cặp vault thay sau preview. Kiểm tra rollback hiện có. | Thử sự cố hệ thống tại từng điểm journal trên máy độc lập, mở lại và đối chiếu dữ liệu sau restart. |
-| 7E | Chrome và Edge headless trên loopback, 42 kiểm tra DOM mỗi trình duyệt và popup với worker giả. Kiểm tra worker, timeout, hủy, disconnect và native pipe trên bản publish. | Chạy toàn tuyến extension, native host và desktop bằng profile thử riêng theo [hướng dẫn extension](../browser-extension/README.md). |
+| 7E | Chrome E2E với desktop và NativeHost thật, gồm OTP, clipboard, đổi tab, khóa, hủy, hết hạn và khởi động lại. | Phạm vi E2E lần này chỉ gồm Chrome. Xem [hướng dẫn extension](../browser-extension/README.md). |
 | 7F | Ghim SHA action, kiểm tra NuGet và npm, tạo SBOM NuGet, test script release, bắt buộc chữ ký khi phát hành chính thức và chặn hạ phiên bản trong installer. | Chạy workflow trên runner có cấu hình ký hợp lệ, kiểm tra provenance, nâng cấp qua hai phiên bản và từ chối bản cũ. Xem [vận hành release](release-operations.md). |
 | 7G | Trong Security Check, chọn Run full check. Đã kiểm tra WinUI Light và Dark ở 1100 × 720 DIP, 96 DPI, focus nút và đọc trạng thái bằng UI Automation. Test xóa dữ liệu hiển thị khi khóa. | Kiểm tra bằng Tab, DPI khác và tương phản cao. |
 

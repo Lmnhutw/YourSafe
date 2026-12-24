@@ -15,7 +15,8 @@ internal static class ServiceRegistration
 #if DEBUG
         var testDirectory = Environment.GetEnvironmentVariable("PASSWORDTOOL_UI_TEST_DIRECTORY");
         if (!string.IsNullOrWhiteSpace(testDirectory))
-            services.AddSingleton(new VaultService(new VaultStorageService(testDirectory), new EncryptionService(), new TotpService()));
+            services.AddSingleton(new VaultService(new VaultStorageService(testDirectory), new EncryptionService(), new TotpService(),
+                device: PlatformDeviceKey.PasskeyTestDevice()));
         else
 #endif
             services.AddSingleton(_ => new VaultService(new VaultStorageService(), new EncryptionService(), new TotpService(),

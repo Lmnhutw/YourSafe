@@ -55,11 +55,18 @@ public sealed partial class MainPage
         _ => "Edit password"
     };
 
+    private void SecurityCheckPage_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Leave room for the results list and its actions on short windows.
+        AuditOverview.MaxHeight = Math.Max(160, e.NewSize.Height - 200);
+    }
+
     private void AuditMetrics_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is not Grid grid || e.NewSize.Width <= 0) return;
-        var columns = e.NewSize.Width >= 850 ? 5 : 3;
-        grid.RowSpacing = columns == 5 ? 0 : 12;
+        var count = grid.Children.Count;
+        var columns = e.NewSize.Width >= 850 ? count : (count + 1) / 2;
+        grid.RowSpacing = columns == count ? 0 : 12;
         for (var index = 0; index < grid.ColumnDefinitions.Count; index++)
             grid.ColumnDefinitions[index].Width = index < columns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         for (var index = 0; index < grid.Children.Count; index++)

@@ -30,13 +30,25 @@ try {
   browser = await chromium.launch({ headless: true, ...(process.env.YOURSAFE_BROWSER_EXECUTABLE ? { executablePath: process.env.YOURSAFE_BROWSER_EXECUTABLE } : {}) });
   const page = await browser.newPage({ ignoreHTTPSErrors: !!keyPath });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing smoke-test server port');
   await page.goto(`${keyPath ? 'https' : 'http'}://127.0.0.1:${address.port}/test/browser-smoke.html`);
   await page.waitForFunction(() => /^(PASS:|FAIL:)/.test(document.getElementById('results')?.textContent ?? ''), undefined, { timeout: 15000 });
   const result = await page.locator('#results').innerText();
-  if (!result.startsWith('PASS:') || errors.length) throw new Error(result + ': ' + errors.join('; '));
+  if (!result.startsWith('PASS:') || errors.length) {
+    // Diagnose only the isolated fixture. Never collect input values or page markup.
+    const context = await page.evaluate(() => ({
+      visibility: document.visibilityState,
+      visibilityTracking: 'trackVisibility' in IntersectionObserver.prototype,
+      inputs: Array.from(document.querySelectorAll('#fixture input'), field => ({
+        type: field.type,
+        connected: field.isConnected,
+        inViewport: field.getBoundingClientRect().bottom <= innerHeight,
+      })),
+    }));
+    throw new Error([result, browser.version(), JSON.stringify(context), ...errors].join('\n'));
+  }
   console.log(result);
   // The actual popup markup, bundle and styles run against a synthetic worker; no vault or native host is involved.
   await page.addInitScript(() => {

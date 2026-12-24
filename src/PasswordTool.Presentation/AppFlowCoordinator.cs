@@ -433,6 +433,7 @@ public sealed partial class AppFlowCoordinator
             var version = Interlocked.Increment(ref lifecycleVersion);
             FlowState = keepTable && IsSignedIn ? AppFlowState.TableLocked : AppFlowState.Unlock;
             CancelHello();
+            CancelPasskeys();
             CancelAuthenticatorChange();
             if (FlowState == AppFlowState.Unlock) ClearTableCache();
             try
@@ -901,24 +902,27 @@ public sealed partial class AppFlowCoordinator
     public Task<VaultSecurityReport> GetSecurityReportAsync(CancellationToken cancellationToken = default) =>
         RunVaultAsync(() => vaultService.GetSecurityReport(string.Empty), cancellationToken);
 
-    internal Task<(VaultSecurityReport Report, string Summary)> GetSecurityCenterAsync() =>
+    internal Task<(VaultSecurityReport Report, ProtectionStatus Protection)> GetSecurityCenterAsync() =>
         RunVaultAsync(() => (vaultService.GetSecurityReport(string.Empty), ReadProtectionSummary()), CancellationToken.None);
 
-    private string ReadProtectionSummary()
+    private ProtectionStatus ReadProtectionSummary()
     {
         var settings = ReadSettings();
         var needsKey = vaultService.NeedsRecoveryKey;
+        var backupDue = settings.LastVerifiedBackupAt is null || settings.LastVerifiedBackupAt < timeProvider.GetUtcNow().AddDays(-30);
         var priority = needsKey ? "Save a Recovery Key first." :
             settings.NeedsKdfUpgrade ? "Upgrade password protection in Settings." :
-            settings.LastVerifiedBackupAt is null || settings.LastVerifiedBackupAt < timeProvider.GetUtcNow().AddDays(-30)
+            backupDue
                 ? "Create and verify an encrypted backup." :
             "Keep your Recovery Key separate from backups.";
         var verified = settings.LastVerifiedBackupAt?.ToLocalTime().ToString("g") ?? "never";
-        var deadline = FlowState == AppFlowState.TableLocked ? "Table locked" : $"Vault locks at {vaultService.VaultExpiresAt?.ToLocalTime():t}";
-        return $"{priority}\nVault: {(DeviceProtected ? "TPM protected" : "standard (TPM off)")} · " +
-            $"Master Password: {(settings.NeedsKdfUpgrade ? "upgrade available" : "current")} · Sign-in OTP: configured · " +
-            $"Recovery Key: {(needsKey ? "missing" : "configured")} · Hello: {(HelloEnabled ? "enabled" : "off")}\n" +
-            $"{deadline} · Session ends at {vaultService.LoginExpiresAt?.ToLocalTime():t} · Backup verified: {verified}";
+        var deadline = FlowState == AppFlowState.TableLocked ? "Table locked" : $"Locks at {vaultService.VaultExpiresAt?.ToLocalTime():t}";
+        return new ProtectionStatus(
+            priority, DeviceProtected ? "TPM protected" : "Standard (TPM off)",
+            settings.NeedsKdfUpgrade ? "Master Password: upgrade available" : "Master Password: current",
+            "OTP configured", HelloEnabled ? "Windows Hello: enabled" : "Windows Hello: off",
+            needsKey ? "Key missing" : "Key configured", $"Backup verified: {verified}", backupDue,
+            deadline, $"Session ends at {vaultService.LoginExpiresAt?.ToLocalTime():t}");
     }
 
     public async Task<OperationResult> RestoreSnapshotAsync(

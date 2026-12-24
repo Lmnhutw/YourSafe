@@ -4,7 +4,7 @@ using PasswordTool.Core.Services;
 
 namespace PasswordTool.Presentation.Tests;
 
-public sealed class RecoveryAndActionFlowTests
+public sealed partial class RecoveryAndActionFlowTests
 {
     [Fact]
     public async Task Login_code_cannot_be_replayed_for_Hello_or_after_logout()
@@ -714,13 +714,14 @@ public sealed class RecoveryAndActionFlowTests
         using var context = new Context();
         var center = context.Shell.SecurityCheck;
         await center.RunAsync();
-        Assert.Contains("Backup verified: never", center.ProtectionSummary);
-        Assert.Contains("Recovery Key: configured", center.ProtectionSummary);
-        Assert.DoesNotContain(context.Secret, center.ProtectionSummary);
-        Assert.DoesNotContain(context.RecoveryKey, center.ProtectionSummary);
-        Assert.DoesNotContain(Context.Password, center.ProtectionSummary);
+        Assert.Equal("Backup verified: never", center.Protection.Backup);
+        Assert.True(center.Protection.BackupDue);
+        Assert.Equal("Key configured", center.Protection.Recovery);
+        Assert.DoesNotContain(context.Secret, center.Protection.ToString());
+        Assert.DoesNotContain(context.RecoveryKey, center.Protection.ToString());
+        Assert.DoesNotContain(Context.Password, center.Protection.ToString());
         await context.Shell.LockCommand.ExecuteAsync(null);
-        Assert.Empty(center.ProtectionSummary);
+        Assert.Same(ProtectionStatus.Empty, center.Protection);
         Assert.Null(center.Report);
     }
 

@@ -75,6 +75,11 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Closed += Window_Closed;
         Window.Activate();
+#if DEBUG
+        // Isolated hardware qualification must never answer the installed extension's requests.
+        if (Environment.GetEnvironmentVariable("YOURSAFE_TEST_PASSKEYS") == "1" &&
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PASSWORDTOOL_UI_TEST_DIRECTORY"))) return;
+#endif
         var flow = Services.GetRequiredService<AppFlowCoordinator>();
         var approval = Services.GetRequiredService<AutofillApprovalService>();
         approval.InitializeNotifications();

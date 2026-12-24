@@ -93,7 +93,11 @@ function AssertFreshEditor {
         if ((Ui get-property $selector -p Value).properties.Value -ne '') { throw "The new editor retained data: $selector" }
     }
     Reveal BtnEditorTotp
-    Ui wait-for BtnEditorTotp -p Name --value 'Add authenticator code' -t 5000 | Out-Null
+    Ui wait-for BtnEditorTotp -p IsEnabled --value True -t 5000 | Out-Null
+    Ui invoke BtnEditorTotp | Out-Null
+    Ui wait-for TxtTotpSecret -p IsEnabled --value True -t 5000 | Out-Null
+    Ui invoke CloseButton | Out-Null
+    Ui wait-for TxtTotpSecret --gone -t 5000 | Out-Null
     Ui wait-for BtnRemoveTotp --gone -t 5000 | Out-Null
     Reveal BtnCancelItem
     Ui invoke BtnCancelItem | Out-Null
@@ -135,6 +139,7 @@ try {
                 Ui set-value TxtTotpSecret 'JBSWY3DPEHPK3PXP' | Out-Null
                 Ui invoke PrimaryButton | Out-Null
                 Ui wait-for TxtTotpSecret --gone -t 5000 | Out-Null
+                Ui wait-for BtnRemoveTotp -p IsEnabled --value True -t 5000 | Out-Null
             }
             # Short bounded waits keep WinApp timeout semantics explicit.
             $deadline = [DateTime]::UtcNow.AddSeconds(75)

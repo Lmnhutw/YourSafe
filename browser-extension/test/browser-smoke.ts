@@ -1,6 +1,24 @@
-import { findFields, visibleFields, fillFields } from '../src/fields';
+import { findFields, visibleFields, fillFields, type Fields } from '../src/fields';
 let checks = 0;
 function check(value: boolean, label: string): void { if (!value) throw new Error(label); checks++; }
+
+// The fixture replaces the whole form between cases. Give Chrome a paint
+// before the real fill starts, never retry a fill or wait between its inputs.
+async function fillFixture(fields: Fields, username: string, password: string, expectMutation = false): Promise<void> {
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  if (document.visibilityState !== 'visible') throw new Error('Fixture tab is not visible');
+  try {
+    await fillFields(fields, username, password);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'targetChanged') throw error;
+    const usernameFilled = fields.username?.value === username;
+    if (expectMutation && usernameFilled && !fields.password.value && !findFields(fields.password, fields.username)) return;
+    const stage = !fields.username || usernameFilled ? 'password' : 'username';
+    throw new Error(`Unexpected targetChanged before ${stage} after ${checks} checks`, { cause: error });
+  }
+  if (expectMutation) throw new Error('Fill continued after the username event changed the target');
+}
+
 async function run(): Promise<void> {
 const fixture = document.getElementById('fixture');
 const results = document.getElementById('results');
@@ -14,7 +32,7 @@ try {
   fixture.addEventListener('change', () => change++);
   fixture.addEventListener('submit', () => submit++);
   if (!fields) throw new Error('Missing fields');
-  await fillFields(fields, 'synthetic@example.test', 'synthetic-password');
+  await fillFixture(fields, 'synthetic@example.test', 'synthetic-password');
   check(fields.username?.value === 'synthetic@example.test' && fields.password.value === 'synthetic-password', 'native setters fill');
   check(input === 2 && change === 2 && submit === 0, 'events emitted without submit');
   fixture.innerHTML = '<input type="password" autocomplete="new-password">';
@@ -33,14 +51,14 @@ try {
   if (!(chosen instanceof HTMLInputElement)) throw new Error('Missing username');
   const selected = findFields(chosen);
   if (!selected) throw new Error('Focus must resolve username');
-  await fillFields(selected, 'chosen-user', 'chosen-password');
+  await fillFixture(selected, 'chosen-user', 'chosen-password');
   check(chosen.value === 'chosen-user' && selected.password.value === 'chosen-password', 'focused username survives fill revalidation');
   fixture.innerHTML = '<form><input type="text" autocomplete="username"><input type="password"><input type="password"></form>';
   const chosenPassword = fixture.querySelector('input[type=password]');
   if (!(chosenPassword instanceof HTMLInputElement)) throw new Error('Missing password');
   const passwordSelection = findFields(chosenPassword);
   if (!passwordSelection) throw new Error('Focus must resolve password');
-  await fillFields(passwordSelection, 'user', 'chosen-password');
+  await fillFixture(passwordSelection, 'user', 'chosen-password');
   check(chosenPassword.value === 'chosen-password', 'focused password survives username revalidation');
   fixture.innerHTML = '<form><fieldset disabled><input type="text"><input type="password"></fieldset></form>';
   check(!findFields(), 'fieldset disabled is inherited');
@@ -52,9 +70,8 @@ try {
   const dynamic = findFields();
   if (!dynamic?.username) throw new Error('Missing dynamic fields');
   dynamic.username.addEventListener('input', () => { dynamic.password.autocomplete = 'new-password'; }, { once: true });
-  let rejected = false;
-  try { await fillFields(dynamic, 'test', 'must-not-fill'); } catch { rejected = true; }
-  check(rejected && dynamic.password.value === '', 'reclassified password rejected after username events');
+  await fillFixture(dynamic, 'test', 'must-not-fill', true);
+  check(dynamic.password.autocomplete === 'new-password', 'reclassified password rejected after username events');
   fixture.innerHTML = '<form action="https://untrusted.example/login"><input type="password"></form>';
   check(!findFields(), 'cross-origin form action rejected');
   fixture.innerHTML = '<form action="http://untrusted.example/login"><input type="password"></form>';
@@ -72,7 +89,7 @@ try {
     submitter.formAction = location.href;
     const safeImage = findFields();
     if (!safeImage) throw new Error('Same-origin image submitter must remain eligible');
-    await fillFields(safeImage, '', 'synthetic-image-password');
+    await fillFixture(safeImage, '', 'synthetic-image-password');
     check(safeImage.password.value === 'synthetic-image-password', `${external ? 'external' : 'internal'} same-origin image submit permits fill`);
     submitter.formAction = location.origin + ':invalid';
     check(!findFields(), 'invalid image submit target rejected');
@@ -99,18 +116,16 @@ try {
         }
         submitter.setAttribute('formaction', 'https://untrusted.example/collect');
       }, { once: true });
-      rejected = false;
-      try { await fillFields(imageMutation, 'synthetic', 'must-not-fill'); } catch { rejected = true; }
-      check(rejected && !imageMutation.password.value, `${mutation} ${external ? 'external' : 'internal'} image submit rejected after username events`);
+      await fillFixture(imageMutation, 'synthetic', 'must-not-fill', true);
+      check(!!fixture.querySelector('input[type=image][formaction]'), `${mutation} ${external ? 'external' : 'internal'} image submit rejected after username events`);
     }
   }
   fixture.innerHTML = '<form><input autocomplete="username"><input type="password"></form>';
   const changedAction = findFields();
   if (!changedAction?.username || !changedAction.password.form) throw new Error('Missing action-change fixture');
   changedAction.username.addEventListener('input', () => { if (changedAction.password.form) changedAction.password.form.action = 'https://untrusted.example/collect'; });
-  rejected = false;
-  try { await fillFields(changedAction, 'synthetic', 'must-not-fill'); } catch { rejected = true; }
-  check(rejected && !changedAction.password.value, 'changed form action rejected before password disclosure');
+  await fillFixture(changedAction, 'synthetic', 'must-not-fill', true);
+  check(changedAction.password.form.action === 'https://untrusted.example/collect', 'changed form action rejected before password disclosure');
   for (const hiddenStyle of ['opacity:0', 'opacity:0.01', 'filter:opacity(0)', 'filter:opacity(1%)', 'position:fixed;left:-2000px', 'content-visibility:hidden']) {
     fixture.innerHTML = `<form style="${hiddenStyle}"><input type="password"></form>`;
     check(!findFields(), 'invisible/offscreen form rejected: ' + hiddenStyle);

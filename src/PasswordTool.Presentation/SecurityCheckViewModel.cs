@@ -3,6 +3,13 @@ using PasswordTool.Core.Models;
 
 namespace PasswordTool.Presentation;
 
+public sealed record ProtectionStatus(
+    string Priority, string Vault, string Password, string SignIn, string Hello,
+    string Recovery, string Backup, bool BackupDue, string Deadline, string SessionEnd)
+{
+    public static ProtectionStatus Empty { get; } = new("", "", "", "", "", "", "", false, "", "");
+}
+
 public sealed partial class SecurityCheckViewModel(
     AppFlowCoordinator flow,
     IUserErrorMapper errorMapper) : ObservableObject
@@ -13,7 +20,7 @@ public sealed partial class SecurityCheckViewModel(
         nameof(MissingCount), nameof(PassingCount), nameof(ReuseSummary), nameof(AllFilter), nameof(ReusedFilter),
         nameof(WeakFilter), nameof(MissingFilter), nameof(OldFilter))]
     public partial VaultSecurityReport? Report { get; private set; }
-    [ObservableProperty] public partial string ProtectionSummary { get; private set; } = string.Empty;
+    [ObservableProperty] public partial ProtectionStatus Protection { get; private set; } = ProtectionStatus.Empty;
     [ObservableProperty] public partial IReadOnlyList<VaultSecurityFinding> VisibleFindings { get; private set; } = [];
     [ObservableProperty] public partial VaultSecurityFinding? SelectedFinding { get; set; }
     [ObservableProperty] public partial string SearchQuery { get; set; } = string.Empty;
@@ -74,7 +81,7 @@ public sealed partial class SecurityCheckViewModel(
         {
             var (report, protection) = await flow.GetSecurityCenterAsync();
             if (!flow.IsCurrentUnlock(version)) return;
-            ProtectionSummary = protection;
+            Protection = protection;
             Report = report;
         }
         catch (Exception exception)
@@ -119,7 +126,7 @@ public sealed partial class SecurityCheckViewModel(
     public void Clear()
     {
         Report = null;
-        ProtectionSummary = string.Empty;
+        Protection = ProtectionStatus.Empty;
         SearchQuery = string.Empty;
         SelectedType = null;
         SelectedFinding = null;

@@ -41,8 +41,9 @@ try {
     if ($Scenario -eq 'Editor') {
         pwsh -NoProfile -File scripts/Test-EditorLockSecurityUi.ps1 @target -SkipScreenshots
     } else {
-        $extra = if ($Scenario -eq 'Contrast') { '-RequireHighContrast' }
-        pwsh -NoProfile -File scripts/Test-AppearanceUi.ps1 @target -SecurityCenterOnly -SkipScreenshots $extra
+        $extra = @()
+        if ($Scenario -eq 'Contrast') { $extra += '-RequireHighContrast' }
+        pwsh -NoProfile -File scripts/Test-AppearanceUi.ps1 @target -SecurityCenterOnly -SkipScreenshots @extra
     }
     if ($LASTEXITCODE) { throw "$Scenario failed." }
 }

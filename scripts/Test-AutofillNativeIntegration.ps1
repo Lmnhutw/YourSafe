@@ -195,11 +195,15 @@ try {
         }
         $reportPath = Join-Path $testRoot 'ui-results/native-registration-cleanup.json'
         if (Test-Path -LiteralPath (Split-Path $reportPath) -PathType Container) {
-            @{ registrations = @($registrationChecks); manifestMatchesBaseline = $manifestMatchesBaseline; environment = @($environmentChecks); cleanupFailures = @($cleanupFailures) } |
+            @{ runId = $env:YOURSAFE_CAMPAIGN_RUN; registrations = @($registrationChecks); manifestMatchesBaseline = $manifestMatchesBaseline; environment = @($environmentChecks); cleanupFailures = @($cleanupFailures) } |
                 ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $reportPath -Encoding utf8
         }
     } catch { $cleanupFailures.Add("Cleanup verification report failed: $($_.Exception.Message)") }
     finally { $registry.Dispose() }
+    $checks = @($registrationChecks) + @($environmentChecks)
+    if (!$manifestMatchesBaseline -or @($checks | Where-Object { !$_.matchesBaseline }).Count) {
+        $cleanupFailures.Add('Native integration baseline mismatch.')
+    }
     if ($cleanupFailures.Count -ne 0) { throw ($cleanupFailures -join [Environment]::NewLine) }
 }
 exit $exitCode

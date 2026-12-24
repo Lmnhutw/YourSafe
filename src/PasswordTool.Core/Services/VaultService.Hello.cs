@@ -91,7 +91,7 @@ public sealed partial class VaultService
             key = encryptionService.DecryptKey(binding.WrappedKey, wrappingKey, HelloContext);
             var secret = encryptionService.DecryptString(config.EncryptedTotpSecret, key, MasterPasswordService.TotpSecretContext);
             if (string.IsNullOrWhiteSpace(secret) || !IsSignInSessionActive) return false;
-            OpenAuthenticatedVault(config, key, secret, newLogin: false, viaHello: true);
+            OpenAuthenticatedVault(config, key, secret, UnlockMethod.WindowsHello, newLogin: false);
             key = null; // Vault owns the key until the next lock.
             return true;
         }

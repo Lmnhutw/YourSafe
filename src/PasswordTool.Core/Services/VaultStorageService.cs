@@ -419,6 +419,8 @@ public sealed class VaultStorageService
         }
     }
 
+    internal void SavePasskeys(string contents) => WriteProtectedText(Path.Combine(AppDirectory, ".passkeys"), contents);
+
     private static void WriteProtectedText(string path, string contents, bool createOnly = false)
     {
         var maximumBytes = Path.GetFileName(path) switch

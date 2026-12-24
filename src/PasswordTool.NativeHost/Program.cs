@@ -97,7 +97,17 @@ static void StartDesktopIfNeeded(CancellationToken cancellationToken)
         try
         {
             // A running or starting desktop may temporarily have no available pipe listener.
-            if (desktops.Any(desktop => desktop.SessionId == host.SessionId)) return;
+            foreach (var desktop in desktops)
+            {
+                if (desktop.SessionId != host.SessionId) continue;
+#if DEBUG
+                // Disposable UI tests have a separate mutex and dev pipe. Leave the installed app alone.
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PASSWORDTOOL_UI_TEST_DIRECTORY"))
+                    && desktop.MainModule?.FileName is string path
+                    && !string.Equals(path, executable, StringComparison.OrdinalIgnoreCase)) continue;
+#endif
+                return;
+            }
         }
         finally
         {

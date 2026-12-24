@@ -26,7 +26,8 @@ public sealed partial class VaultService : IDisposable
     private bool isVaultOpen;
     private bool encryptionUsesEnvelope;
     private bool recoveryKeyRequired;
-    private bool masterPasswordAuthenticated;
+    private enum UnlockMethod { None, MasterPassword, WindowsHello, Passkey }
+    private UnlockMethod unlockMethod;
     private DateTimeOffset? signInSessionExpiresAt;
     private DateTimeOffset? vaultExpiresAt;
     private int? applicationVaultDurationMinutes;
@@ -110,7 +111,7 @@ public sealed partial class VaultService : IDisposable
     private void SaveRecoveryKeyCore(string masterPassword, string recoveryKey, bool saved, string? deviceOtp, Func<bool>? canCommit = null)
     {
         EnsureOpen(allowRecoverySetup: true);
-        if (recoveryKeyRequired && !masterPasswordAuthenticated)
+        if (recoveryKeyRequired && unlockMethod != UnlockMethod.MasterPassword)
             throw new UnauthorizedAccessException("Sign in with the Master Password before creating a Recovery Key.");
         if (!saved) throw new InvalidOperationException("Confirm that the Recovery Key has been saved.");
         var config = storageService.LoadConfig();
@@ -535,7 +536,7 @@ public sealed partial class VaultService : IDisposable
                     ClearSession();
                     return new VaultUnlockResult(VaultUnlockStatus.Failed, "The sign-in session expired. Sign in again.");
                 }
-                OpenAuthenticatedVault(config, unlockedKey, decryptedTotpSecret, newLogin: false);
+                OpenAuthenticatedVault(config, unlockedKey, decryptedTotpSecret, UnlockMethod.MasterPassword, newLogin: false);
                 unlockedKey = null;
             }
             return new VaultUnlockResult(status, message);
@@ -579,7 +580,7 @@ public sealed partial class VaultService : IDisposable
 
             cancellationToken.ThrowIfCancellationRequested();
             if (!ConsumeCode(pending.Secret, code, out var reservation)) return false;
-            try { OpenAuthenticatedVault(current, pending.Key, pending.Secret, newLogin: true); }
+            try { OpenAuthenticatedVault(current, pending.Key, pending.Secret, UnlockMethod.MasterPassword, newLogin: true); }
             catch
             {
                 lock (usedCodes) usedCodes.Remove(reservation);
@@ -598,7 +599,7 @@ public sealed partial class VaultService : IDisposable
         }
     }
 
-    private void OpenAuthenticatedVault(AppConfig config, byte[] key, string secret, bool newLogin, bool viaHello = false)
+    private void OpenAuthenticatedVault(AppConfig config, byte[] key, string secret, UnlockMethod method, bool newLogin)
     {
         if (newLogin) DisableHello();
         var payload = storageService.LoadVaultPayload();
@@ -617,7 +618,7 @@ public sealed partial class VaultService : IDisposable
         if (newLogin) sessionIdentity = Identity(config);
         encryptionKey = key;
         encryptionUsesEnvelope = config.Version >= 3;
-        masterPasswordAuthenticated = !viaHello;
+        unlockMethod = method;
         recoveryKeyRequired = config.RecoveryKeySlot is null;
         totpSecretBase32 = secret;
         vaultData = data;
@@ -1553,7 +1554,7 @@ public sealed partial class VaultService : IDisposable
         vaultData = null;
         isVaultOpen = false;
         encryptionUsesEnvelope = false;
-        masterPasswordAuthenticated = false;
+        unlockMethod = UnlockMethod.None;
         vaultExpiresAt = null;
     }
 

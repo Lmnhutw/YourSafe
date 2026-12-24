@@ -59,9 +59,9 @@ function Ui {
         $output = & $WinAppPath ui @args -a $ProcessId --json 2>&1
         try { return Read-WinAppResult $args[0] $LASTEXITCODE @($output) }
         catch {
-            if ($attempt -eq 0 -and $args[0] -in 'wait-for', 'search', 'get-property', 'get-value' -and
+            if ($attempt -eq 0 -and ($args[0] -in 'wait-for', 'search', 'get-property', 'get-value') -and
                 ($_.Exception.Data['WinAppCode'] -ceq 'stale_element' -or
-                 $_.Exception.Data['WinAppCode'] -ceq 'internal_error' -and $_.Exception.Message -match 'Element \w+ is stale')) { continue }
+                 ($_.Exception.Data['WinAppCode'] -ceq 'internal_error' -and $_.Exception.Message -match 'Element \w+ is stale'))) { continue }
             throw "WinApp $($args[0]) [$($args[1])]: $($_.Exception.Message)"
         }
     }
@@ -466,15 +466,19 @@ try {
         }
         'restoreDeleted' {
             Ui invoke NavTrash | Out-Null
-            Ui wait-for 'Autofill password only' -t 5000 | Out-Null
-            $items = @((Ui search 'Autofill password only').matches | Where-Object { -not $_.isOffscreen -and $_.type -in 'ListItem', 'DataItem' })
-            if ($items.Count -ne 1) { throw 'Expected exactly one synthetic Trash item.' }
+            Ui wait-for ListTrashItems -t 10000 | Out-Null
+            Ui wait-for TxtTrashFilter -t 10000 | Out-Null
+            Ui set-value TxtTrashFilter 'Autofill password only' | Out-Null
+            $restore = 'Restore Autofill password only'
+            Ui wait-for $restore -t 10000 | Out-Null
+            $items = @((Ui search $restore).matches | Where-Object { $_.name -ceq $restore -and $_.type -eq 'Button' -and -not $_.isOffscreen })
+            if ($items.Count -ne 1) { throw 'Expected exactly one synthetic restore button.' }
             Ui invoke $items[0].selector | Out-Null
-            Ui invoke BtnRestoreTrashSelected | Out-Null
             Ui wait-for PrimaryButton -p Name --value 'Restore' -t 5000 | Out-Null
             Ui invoke PrimaryButton | Out-Null
-            Ui wait-for 'Autofill password only' --gone -t 10000 | Out-Null
-            Ui invoke NavVault | Out-Null
+            Ui wait-for $restore --gone -t 10000 | Out-Null
+            Ui set-value TxtTrashFilter '' | Out-Null
+            SyntheticRow 'Autofill password only' 'CopyPassword' | Out-Null
         }
         'copyPassword' {
             $id = SyntheticRow 'Autofill password only' 'CopyPassword'

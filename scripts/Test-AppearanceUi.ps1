@@ -282,9 +282,10 @@ try {
                 Ui focus BtnRunSecurityCheck | Out-Null
                 Ui invoke BtnRunSecurityCheck | Out-Null
                 Ui wait-for BtnRunSecurityCheck -p IsEnabled --value True -t 10000 | Out-Null
-                $summary = (Ui get-property VaultProtectionSummary -p Name).properties.Name
-                foreach ($label in 'Vault:', 'Master Password:', 'Sign-in OTP:', 'Recovery Key:', 'Hello:', 'Session ends at', 'Backup verified:') {
-                    if (!$summary.Contains($label)) { throw "Missing status field $label" }
+                $summary = foreach ($field in 'Vault', 'Password', 'SignIn', 'Hello', 'Recovery', 'Backup', 'Deadline', 'SessionEnd') {
+                    $value = (Ui get-property "Protection$field" -p Name).properties.Name
+                    if ([string]::IsNullOrWhiteSpace($value)) { throw "Missing protection field $field" }
+                    $value
                 }
                 if ($summary -match 'JBSWY3DPEHPK3PXP|synthetic-test-password|correct horse battery staple') {
                     throw 'Synthetic secret found in the security summary.'

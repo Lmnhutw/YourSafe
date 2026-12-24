@@ -29,7 +29,7 @@ public sealed class MasterPasswordService
         this.device = device;
     }
 
-    private void BindDevice(AppConfig config, byte[] kek)
+    internal void BindDevice(AppConfig config, byte[] kek)
     {
         if (config.Version != 5 && config.DeviceSlot is null) return;
         if (config.Version != 5 || config.DeviceSlot is null || device is null)

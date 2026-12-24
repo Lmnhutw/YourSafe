@@ -82,6 +82,7 @@ public sealed partial class MainPage : Page
         ViewModel.Vault.PropertyChanged += Vault_PropertyChanged;
         Loaded += (_, _) =>
         {
+            InitializePasskeys();
             systemLockMonitor.LockRequired += SystemLockMonitor_LockRequired;
             // SystemEvents initialization must run after XAML finishes the Loaded callback.
             DispatcherQueue.TryEnqueue(systemLockMonitor.Start);
@@ -98,6 +99,7 @@ public sealed partial class MainPage : Page
         };
         Unloaded += (_, _) =>
         {
+            keySignInRequest?.Cancel();
             systemLockMonitor.LockRequired -= SystemLockMonitor_LockRequired;
             uiSettings.ColorValuesChanged -= UiSettings_ColorValuesChanged;
             appearance.Changed -= Appearance_Changed;
@@ -217,6 +219,11 @@ public sealed partial class MainPage : Page
         UnlockButton.IsEnabled = false;
         try
         {
+            if (SelectedSignInKey is { } signInKey)
+            {
+                await SignInWithKeyAsync(signInKey);
+                return;
+            }
             var password = MasterPasswordInput.Password;
             if (!await ViewModel.ValidateMasterPasswordAsync(password))
             {
@@ -1073,7 +1080,9 @@ public sealed partial class MainPage : Page
         SetupStepBody.Visibility = BoolToVisibility(setupStep > 0);
         SetupStepHeader.Visibility = BoolToVisibility(setupStep > 0);
         if (setupStep > 0) SetupStepHeader.SetStep(setupStep, animateSetup);
-        AuthenticationContent.Spacing = setupStep > 0 ? 0 : 16;
+        var recovery = ViewModel.FlowState == AppFlowState.Recover && !ViewModel.HasPartialStorage;
+        AuthenticationContent.Spacing = setupStep > 0 || recovery ? 0 : 16;
+        AuthenticationStatusInfoBar.Margin = recovery ? new Thickness(28, 0, 28, 16) : new Thickness(0);
         UnlockPanel.Visibility = Visibility.Collapsed;
         UnlockHeading.Text = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
         UnlockDescription.Text = ViewModel.HelloEnabled
@@ -1082,6 +1091,7 @@ public sealed partial class MainPage : Page
                 ? "Enter your Master Password to unlock your local vault."
                 : "Enter your Master Password, then verify your Authenticator code.";
         UnlockButton.Content = ViewModel.IsSignedIn ? "Unlock vault" : "Sign in";
+        RefreshPasskeys();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UnlockButton, ViewModel.IsSignedIn ? "Unlock vault" : "Sign in");
 
         if (!ViewModel.IsUnlocked)
@@ -1128,6 +1138,9 @@ public sealed partial class MainPage : Page
             _ => "AuthenticationSetupCardStyle"
         };
         AuthenticationCard.Style = (Style)Application.Current.Resources[authenticationCardStyle];
+        var paddedCard = authenticationCardStyle is "AuthenticationSignInCardStyle" or "AuthenticationSetupCardStyle";
+        AuthenticationVersionText.Visibility = BoolToVisibility(paddedCard);
+        AuthenticationContent.Margin = new Thickness(0, 0, 0, paddedCard ? 18 : 0);
         if (previousSetupStep != setupStep)
             UpdateSetupBodyHeight(setupStep, previousBodyHeight, animateSetup);
         ApplyRoute(ViewModel.CurrentRoute);
@@ -1182,7 +1195,8 @@ public sealed partial class MainPage : Page
         switch (ViewModel.FlowState)
         {
             case AppFlowState.Unlock:
-                MasterPasswordInput.Focus(FocusState.Programmatic);
+                if (MasterPasswordInput.Visibility == Visibility.Visible) MasterPasswordInput.Focus(FocusState.Programmatic);
+                else UnlockButton.Focus(FocusState.Programmatic);
                 break;
             case AppFlowState.CreateMasterPassword:
                 NewMasterPasswordInput.Focus(FocusState.Programmatic);

@@ -84,6 +84,19 @@ public sealed partial class ShellViewModel : ObservableObject
     public bool IsVaultSessionActive => flow.IsVaultSessionActive;
     public bool HelloEnabled => flow.HelloEnabled;
 
+    public async Task<bool> SignInWithPasskeyAsync(Guid id, string password, string otp, bool offline, CancellationToken token)
+    {
+        if (submittedUnlock != null) return false;
+        var operation = flow.SignInWithPasskeyAsync(id, password, otp, offline, token);
+        var version = LifecycleVersion;
+        await operation;
+        if (!IsCurrentNormalUnlock(version)) return false;
+        FlowState = flow.FlowState;
+        ClearAuthenticationStatus();
+        await CompleteUnlockAsync(new VaultUnlockResult(VaultUnlockStatus.Unlocked));
+        return IsCurrentNormalUnlock(version);
+    }
+
     public async Task<bool> UnlockWithHelloAsync(CancellationToken token = default)
     {
         if (submittedUnlock is not null) return false;

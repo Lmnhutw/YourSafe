@@ -183,7 +183,7 @@
                     HorizontalAlignment="Stretch"
                     Style="{StaticResource AuthenticationSetupCardStyle}">
 					<Grid>
-					<StackPanel x:Name="AuthenticationContent" Spacing="16" Margin="0,0,0,18">
+					<StackPanel x:Name="AuthenticationContent" Spacing="16">
 						<StackPanel x:Name="LoadingPanel" Spacing="12">
 							<ProgressRing IsActive="True" />
 							<TextBlock HorizontalAlignment="Center" Text="Opening YourSafe…" />
@@ -313,16 +313,6 @@
 									<TextBlock Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" Text="Verification runs on this device. Your source files stay unchanged." />
 								</StackPanel>
 							</StackPanel>
-							<Border Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
-							        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-								<Grid ColumnSpacing="8">
-									<Button Style="{StaticResource AuthenticationOnboardingBackButtonStyle}" HorizontalAlignment="Left"
-									        AutomationProperties.AutomationId="BtnBackRecoverySetup" Click="BackToWelcomeButton_Click" Content="Back" />
-									<Button x:Name="VerifyAndContinueRecoveryButton" Style="{StaticResource AuthenticationRecoveryButtonStyle}" HorizontalAlignment="Right"
-									        AutomationProperties.AutomationId="BtnContinueRecovery" Click="VerifyAndContinueRecoveryButton_Click"
-									        Content="Verify &amp; continue" />
-								</Grid>
-							</Border>
 						</StackPanel>
 
 						<local:OnboardingStepHeader x:Name="SetupStepHeader" Visibility="Collapsed" />
@@ -523,6 +513,9 @@
 								<TextBlock x:Name="UnlockDescription" TextAlignment="Center"
 								           Style="{StaticResource AuthenticationDescriptionStyle}" />
 							</StackPanel>
+							<ComboBox x:Name="KeySignInMethod" Visibility="Collapsed" Header="Sign-in method"
+							          AutomationProperties.AutomationId="KeySignInMethod" HorizontalAlignment="Stretch"
+							          SelectionChanged="KeySignInMethod_Changed" />
 							<PasswordBox x:Name="MasterPasswordInput" MinHeight="40" CornerRadius="8"
 							             AutomationProperties.AutomationId="TxtMasterPassword" AutomationProperties.Name="Master Password"
 							             Header="Master Password" PlaceholderText="Enter your Master Password" PasswordRevealMode="Peek"
@@ -553,6 +546,16 @@
                             Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                             Severity="Error"
                             Title="YourSafe could not continue" />
+						<Border Visibility="{x:Bind RecoveryPanel.Visibility, Mode=OneWay}" Padding="28,14" CornerRadius="0,0,15,15" BorderThickness="0,1,0,0"
+						        Background="{ThemeResource AuthenticationOnboardingSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+							<Grid ColumnSpacing="8">
+								<Button Style="{StaticResource AuthenticationOnboardingBackButtonStyle}" HorizontalAlignment="Left"
+								        AutomationProperties.AutomationId="BtnBackRecoverySetup" Click="BackToWelcomeButton_Click" Content="Back" />
+								<Button x:Name="VerifyAndContinueRecoveryButton" Style="{StaticResource AuthenticationRecoveryButtonStyle}" HorizontalAlignment="Right"
+								        AutomationProperties.AutomationId="BtnContinueRecovery" Click="VerifyAndContinueRecoveryButton_Click"
+								        Content="Verify &amp; continue" />
+							</Grid>
+						</Border>
 					</StackPanel>
 					<TextBlock x:Name="AuthenticationVersionText" VerticalAlignment="Bottom" Margin="0,0,-12,-16"
 					           AutomationProperties.AutomationId="TxtAuthenticationVersion" HorizontalAlignment="Right"
@@ -2075,37 +2078,103 @@
 					</StackPanel>
 				</ScrollViewer>
 
-				<Grid x:Name="SecurityCheckPage" Grid.Row="1" Padding="24,16,24,18" MaxWidth="1280" Visibility="Collapsed">
+				<Grid x:Name="SecurityCheckPage" SizeChanged="SecurityCheckPage_SizeChanged" Grid.Row="1" Padding="24,16,24,18" MaxWidth="1280" Visibility="Collapsed">
 					<Grid.RowDefinitions>
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="*" />
 						<RowDefinition Height="Auto" />
 						<RowDefinition Height="Auto" />
 					</Grid.RowDefinitions>
-					
-							<StackPanel Margin="{StaticResource AuditScrollGutter}">
-								<Grid Margin="0,8,0,18" ColumnSpacing="20">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="Auto" />
-									</Grid.ColumnDefinitions>
-									<StackPanel Spacing="6">
-										<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Security Center" />
-										<TextBlock AutomationProperties.AutomationId="VaultProtectionSummary" TextWrapping="Wrap"
-											Text="{x:Bind ViewModel.SecurityCheck.ProtectionSummary, Mode=OneWay}" />
-										<TextBlock MaxWidth="500" HorizontalAlignment="Left" Style="{StaticResource PasswordToolHintStyle}"
-												   Text="Passwords are checked on this device. Results show findings without exposing passwords." />
+					<ScrollViewer x:Name="AuditOverview" VerticalScrollBarVisibility="Auto">
+						<StackPanel Margin="{StaticResource AuditScrollGutter}">
+							<Grid Margin="0,8,0,16" ColumnSpacing="16">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="Auto" />
+								</Grid.ColumnDefinitions>
+								<StackPanel Spacing="4">
+									<TextBlock Style="{StaticResource PasswordToolPageTitleStyle}" Text="Security Center" />
+									<TextBlock Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+										Text="{x:Bind ViewModel.SecurityCheck.Protection.Priority, Mode=OneWay}" />
+								</StackPanel>
+								<StackPanel Grid.Column="1" Spacing="4">
+									<Button AutomationProperties.AutomationId="BtnRunSecurityCheck" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right"
+																	IsEnabled="{x:Bind local:MainPage.Not(ViewModel.SecurityCheck.IsBusy), Mode=OneWay}"
+																	Click="RunSecurityCheckButton_Click" Content="Run full check" />
+									<TextBlock Text="{x:Bind ViewModel.SecurityCheck.LastCheck, Mode=OneWay}" Style="{StaticResource PasswordToolHintStyle}" TextAlignment="Right" />
+								</StackPanel>
+							</Grid>
+							<Grid ColumnSpacing="12" Margin="0,0,0,16" SizeChanged="AuditMetrics_SizeChanged">
+								<Grid.RowDefinitions>
+									<RowDefinition Height="Auto" />
+									<RowDefinition Height="Auto" />
+								</Grid.RowDefinitions>
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="*" />
+								</Grid.ColumnDefinitions>
+								<Border Grid.Column="0" Style="{StaticResource AuditMetricCardStyle}">
+									<StackPanel Spacing="5">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<FontIcon Glyph="&#xE72E;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Style="{StaticResource AuditMetricLabelStyle}" Text="Vault" />
+										</StackPanel>
+										<TextBlock AutomationProperties.AutomationId="ProtectionVault" Style="{StaticResource AuditProtectionValueStyle}"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Vault, Mode=OneWay}" />
+										<TextBlock AutomationProperties.AutomationId="ProtectionPassword" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Password, Mode=OneWay}" />
 									</StackPanel>
-									<StackPanel Grid.Column="1" Spacing="6">
-								<Border Style="{StaticResource AuditSuccessPillStyle}" HorizontalAlignment="Right">
-											<TextBlock Text="Checked on this device" Foreground="{ThemeResource AuditSuccessTextBrush}" FontSize="12" />
-										</Border>
-								<TextBlock Text="{x:Bind ViewModel.SecurityCheck.LastCheck, Mode=OneWay}" Style="{StaticResource PasswordToolHintStyle}" TextAlignment="Right" />
-								<Button AutomationProperties.AutomationId="BtnRunSecurityCheck" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right"
-												IsEnabled="{x:Bind local:MainPage.Not(ViewModel.SecurityCheck.IsBusy), Mode=OneWay}"
-												Click="RunSecurityCheckButton_Click" Content="Run full check" />
+								</Border>
+								<Border Grid.Column="1" Style="{StaticResource AuditMetricCardStyle}">
+									<StackPanel Spacing="5">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<FontIcon Glyph="&#xE77B;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Style="{StaticResource AuditMetricLabelStyle}" Text="Sign-in" />
+										</StackPanel>
+										<TextBlock AutomationProperties.AutomationId="ProtectionSignIn" Style="{StaticResource AuditProtectionValueStyle}"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.SignIn, Mode=OneWay}" />
+										<TextBlock AutomationProperties.AutomationId="ProtectionHello" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Hello, Mode=OneWay}" />
+										<TextBlock x:Name="KeyProtectionSummary" Visibility="Collapsed" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" />
 									</StackPanel>
-								</Grid>
+								</Border>
+								<Border Grid.Column="2" Style="{StaticResource AuditMetricCardStyle}">
+									<StackPanel Spacing="5">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<FontIcon Glyph="&#xE8D7;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Style="{StaticResource AuditMetricLabelStyle}" Text="Recovery" />
+										</StackPanel>
+										<TextBlock AutomationProperties.AutomationId="ProtectionRecovery" Style="{StaticResource AuditProtectionValueStyle}"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Recovery, Mode=OneWay}" />
+										<Grid>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<FontIcon Glyph="&#xE7BA;" FontSize="14" Margin="0,0,6,0" AutomationProperties.Name="Backup verification due"
+												Foreground="{ThemeResource SystemFillColorCautionBrush}"
+												Visibility="{x:Bind local:MainPage.BoolToVisibility(ViewModel.SecurityCheck.Protection.BackupDue), Mode=OneWay}" />
+											<TextBlock Grid.Column="1" AutomationProperties.AutomationId="ProtectionBackup" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Backup, Mode=OneWay}" />
+										</Grid>
+									</StackPanel>
+								</Border>
+								<Border Grid.Column="3" Style="{StaticResource AuditMetricCardStyle}">
+									<StackPanel Spacing="5">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<FontIcon Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+											<TextBlock Style="{StaticResource AuditMetricLabelStyle}" Text="Session" />
+										</StackPanel>
+										<TextBlock AutomationProperties.AutomationId="ProtectionDeadline" Style="{StaticResource AuditProtectionValueStyle}"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.Deadline, Mode=OneWay}" />
+										<TextBlock AutomationProperties.AutomationId="ProtectionSessionEnd" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap"
+											Text="{x:Bind ViewModel.SecurityCheck.Protection.SessionEnd, Mode=OneWay}" />
+									</StackPanel>
+								</Border>
+							</Grid>
+							<TextBlock Style="{StaticResource AuditMetricLabelStyle}" Margin="0,0,0,8" Text="Password health · Checked on this device" />
 							<Grid x:Name="AuditMetrics" ColumnSpacing="12" Margin="0,0,0,18" SizeChanged="AuditMetrics_SizeChanged">
 									<Grid.RowDefinitions>
 										<RowDefinition Height="Auto" />
@@ -2246,6 +2315,7 @@
 								</Border>
 							</StackPanel>
 						
+					</ScrollViewer>
 					<ListView Grid.Row="1" AutomationProperties.AutomationId="SecurityFindingsList" AutomationProperties.Name="Security Check results"
 							  ItemsSource="{x:Bind ViewModel.SecurityCheck.VisibleFindings, Mode=OneWay}"
 							  SelectedItem="{x:Bind ViewModel.SecurityCheck.SelectedFinding, Mode=TwoWay}" Margin="{StaticResource AuditScrollGutter}"
@@ -2444,6 +2514,34 @@
 											           AutomationProperties.LiveSetting="Polite" Style="{StaticResource PasswordToolHintStyle}" TextWrapping="Wrap" />
 											<Button x:Name="DeviceEnable" Visibility="Collapsed" AutomationProperties.AutomationId="BtnEnableDeviceProtection"
 											        Content="Enable TPM device protection…" Click="DeviceEnable_Click" />
+										</StackPanel>
+									</Border>
+									<Border x:Name="KeySettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardStyle}">
+										<StackPanel Spacing="10">
+											<TextBlock Text="Passkeys and security keys" Style="{StaticResource SettingsSectionTitleStyle}" />
+											<TextBlock Text="Keys work with this Windows profile. Keep your Master Password and Authenticator for recovery. Changing vault credentials can require registering again."
+											           TextWrapping="Wrap" Style="{StaticResource PasswordToolHintStyle}" />
+											<StackPanel x:Name="KeySettingsActions" Spacing="10">
+												<ComboBox x:Name="ManagedKey" Header="Registered keys" HorizontalAlignment="Stretch"
+												          AutomationProperties.AutomationId="ManagedKey" SelectionChanged="ManagedKey_Changed" />
+												<TextBlock x:Name="KeyCapabilities" TextWrapping="Wrap" Style="{StaticResource PasswordToolHintStyle}" />
+												<TextBox x:Name="KeyLabel" Header="Key name" MaxLength="48" PlaceholderText="For example, Work laptop" />
+												<StackPanel x:Name="NewKeyOptions" Spacing="8">
+													<CheckBox x:Name="ExternalKey" Content="Use an external security key" />
+													<CheckBox x:Name="ReplaceCode" Content="Use this key instead of a sign-in code" />
+													<Button Content="Register passkey" Tag="Register" Click="ManageKey_Click" AutomationProperties.AutomationId="RegisterPasskey" />
+												</StackPanel>
+												<StackPanel x:Name="ExistingKeyOptions" Spacing="8" Visibility="Collapsed">
+													<Button Content="Test this key" Tag="Test" Click="ManageKey_Click" AutomationProperties.AutomationId="TestRegisteredKey" />
+													<Button Content="Save name" Tag="Rename" Click="ManageKey_Click" />
+													<Button x:Name="KeyPreference" Click="ManageKey_Click" />
+													<Button x:Name="KeyOtpPolicy" Click="ManageKey_Click" />
+													<Button x:Name="KeyOffline" Click="ManageKey_Click" />
+													<Button Content="Remove from YourSafe" Tag="Remove" Click="ManageKey_Click" />
+												</StackPanel>
+											</StackPanel>
+											<TextBlock x:Name="KeySettingsStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+											           Style="{StaticResource PasswordToolHintStyle}" />
 										</StackPanel>
 									</Border>
 									<Border x:Name="HelloSettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardStyle}">

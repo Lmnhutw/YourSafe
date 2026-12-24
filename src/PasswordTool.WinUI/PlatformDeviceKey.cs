@@ -49,6 +49,13 @@ internal sealed class PlatformDeviceKey : IDeviceKeyProvider
     }
 
 #if DEBUG
+    internal static PlatformDeviceKey? PasskeyTestDevice()
+    {
+        var id = Environment.GetEnvironmentVariable("YOURSAFE_TEST_PASSKEY_TPM");
+        if (!Guid.TryParseExact(id, "N", out var testId)) return null;
+        return new PlatformDeviceKey($"YourSafe.Passkeys.Test.{testId:N}");
+    }
+
     internal static void VerifyIsolatedDevice()
     {
         var probe = new PlatformDeviceKey($"YourSafe.Test.{Guid.NewGuid():N}");
